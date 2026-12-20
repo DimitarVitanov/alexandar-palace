@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the current commit to the Alexandar Palace server.
 #
-#   scripts/deploy.sh staging       -> https://staging.aleksandarpalace.com.mk (current branch)
+#   scripts/deploy.sh staging       -> https://staging.aleksandarpalace.com.mk.aleksandarpalace.com.mk (current branch)
 #   scripts/deploy.sh production    -> https://aleksandarpalace.com.mk (main only; asks for confirmation, -y skips it)
 #
 # Both environments on the server are git checkouts of this repo. This pushes the branch,
