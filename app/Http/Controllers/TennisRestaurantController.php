@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SeoService;
 use Inertia\Inertia;
 
 class TennisRestaurantController extends Controller
@@ -25,10 +26,7 @@ class TennisRestaurantController extends Controller
         return Inertia::render('TennisRestaurant', [
             'galleryImages' => $galleryImages,
             'dishes' => $dishes,
-            'seo' => [
-                'title' => 'Tennis Court Restaurant | Aleksandar Palace',
-                'description' => 'Enjoy tasty food, great coffee and lovely service at our Tennis Court Restaurant.',
-            ],
+            'seo' => app(SeoService::class)->forPage('tennis-restaurant'),
         ]);
     }
 }

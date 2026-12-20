@@ -1,102 +1,92 @@
 <script setup>
 import { useForm, Link } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { groupLabel } from '@/Components/Admin/translationGroups.js';
 
 const props = defineProps({
-    groups: Array,
+    groups: { type: Array, default: () => [] },
+    locales: { type: Array, default: () => [] },
 });
 
 const form = useForm({
     group: '',
     key: '',
-    value_en: '',
-    value_mk: '',
+    values: Object.fromEntries(props.locales.map((locale) => [locale.code, ''])),
 });
 
 const submit = () => {
     form.post('/admin/translations');
 };
+
+const inputClass = 'w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500';
 </script>
 
 <template>
     <AdminLayout>
-        <template #title>Add Translation</template>
+        <template #title>Add translation key</template>
+        <template #actions>
+            <Link href="/admin/translations" class="inline-flex items-center px-4 py-2 bg-white text-slate-700 text-sm font-medium rounded-lg border border-slate-300 hover:bg-slate-50 transition-colors">
+                <i class="bi bi-arrow-left mr-2"></i> Back
+            </Link>
+        </template>
 
         <div class="max-w-4xl">
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <form @submit.prevent="submit" class="space-y-6">
-                    <div class="grid grid-cols-2 gap-6">
+                <p class="text-sm text-slate-500 mb-6">
+                    New keys are only shown on the website once a developer uses them in the code
+                    (<code class="text-xs">t('group.key')</code>). To change existing texts, edit the key instead.
+                </p>
+                <form @submit.prevent="submit" class="space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-2">Group</label>
-                            <input 
-                                v-model="form.group" 
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Section (group) *</label>
+                            <input
+                                v-model="form.group"
                                 type="text"
-                                list="groups"
-                                placeholder="e.g., nav, footer, home"
-                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-                                :class="{ 'border-red-500': form.errors.group }"
+                                list="translation-groups"
+                                placeholder="e.g. nav, footer, home"
+                                :class="[inputClass, form.errors.group ? 'border-red-500' : 'border-slate-300']"
                             >
-                            <datalist id="groups">
-                                <option v-for="g in groups" :key="g" :value="g">{{ g }}</option>
+                            <datalist id="translation-groups">
+                                <option v-for="g in groups" :key="g" :value="g">{{ groupLabel(g) }}</option>
                             </datalist>
                             <p v-if="form.errors.group" class="mt-1 text-sm text-red-500">{{ form.errors.group }}</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-2">Key</label>
-                            <input 
-                                v-model="form.key" 
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Key *</label>
+                            <input
+                                v-model="form.key"
                                 type="text"
-                                placeholder="e.g., hero_title, submit_button"
-                                class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-                                :class="{ 'border-red-500': form.errors.key }"
+                                placeholder="e.g. hero_title"
+                                :class="[inputClass, form.errors.key ? 'border-red-500' : 'border-slate-300']"
                             >
                             <p v-if="form.errors.key" class="mt-1 text-sm text-red-500">{{ form.errors.key }}</p>
                         </div>
                     </div>
 
-                    <div>
-                        <label class="flex items-center gap-2 text-sm font-medium text-slate-700 mb-2">
-                            <span class="px-2 py-0.5 text-xs font-bold rounded bg-blue-100 text-blue-700">EN</span>
-                            English
+                    <div v-for="locale in locales" :key="locale.code">
+                        <label class="flex items-center gap-2 text-sm font-medium text-slate-700 mb-1.5">
+                            <span class="px-2 py-0.5 text-xs font-bold uppercase rounded bg-slate-800 text-white">{{ locale.code }}</span>
+                            {{ locale.label }}
+                            <span v-if="locale.code === 'en'" class="text-red-500">*</span>
                         </label>
-                        <textarea 
-                            v-model="form.value_en" 
-                            rows="3"
-                            class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-                            :class="{ 'border-red-500': form.errors.value_en }"
+                        <textarea
+                            v-model="form.values[locale.code]"
+                            rows="2"
+                            :lang="locale.code"
+                            :class="[inputClass, form.errors[`values.${locale.code}`] ? 'border-red-500' : 'border-slate-300']"
                         ></textarea>
-                        <p v-if="form.errors.value_en" class="mt-1 text-sm text-red-500">{{ form.errors.value_en }}</p>
+                        <p v-if="form.errors[`values.${locale.code}`]" class="mt-1 text-sm text-red-500">{{ form.errors[`values.${locale.code}`] }}</p>
                     </div>
 
-                    <div>
-                        <label class="flex items-center gap-2 text-sm font-medium text-slate-700 mb-2">
-                            <span class="px-2 py-0.5 text-xs font-bold rounded bg-red-100 text-red-700">MK</span>
-                            Macedonian
-                        </label>
-                        <textarea 
-                            v-model="form.value_mk" 
-                            rows="3"
-                            class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-                            :class="{ 'border-red-500': form.errors.value_mk }"
-                        ></textarea>
-                        <p v-if="form.errors.value_mk" class="mt-1 text-sm text-red-500">{{ form.errors.value_mk }}</p>
-                    </div>
-
-                    <div class="flex items-center gap-4 pt-4 border-t border-slate-200">
-                        <button 
-                            type="submit" 
-                            class="px-6 py-2.5 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors flex items-center gap-2"
+                    <div class="pt-4 border-t border-slate-200">
+                        <button
+                            type="submit"
+                            class="px-6 py-2.5 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors flex items-center gap-2 disabled:opacity-60"
                             :disabled="form.processing"
                         >
-                            <i class="bi bi-plus-lg"></i>
-                            Create Translation
+                            <i class="bi bi-plus-lg"></i> Create
                         </button>
-                        <Link 
-                            href="/admin/translations" 
-                            class="px-6 py-2.5 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors"
-                        >
-                            Cancel
-                        </Link>
                     </div>
                 </form>
             </div>

@@ -1,5 +1,7 @@
 <script setup>
 import { usePage } from '@inertiajs/vue3';
+import { useSite } from '@/composables/useSite';
+import { useHero } from '@/composables/useResponsiveImage';
 import Layout from '@/Components/Frontend/Layout.vue';
 import { useLocale } from '@/composables/useLocale';
 
@@ -10,7 +12,16 @@ const props = defineProps({
     seo: Object,
 });
 
+// Contact details, opening hours and map from Admin → Settings
+const site = useSite();
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
+
 const { locale, ml } = useLocale();
+
+// The À La Carte menu is hidden until the real dishes, photos and prices are in.
+const showMenu = false;
 
 const img = (path) => `/assets/paradise/${path}`;
 
@@ -36,7 +47,7 @@ const getLocalized = (obj, field) => {
     >
         <!-- Hero Section -->
         <div class="hero small-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img" :src="img('img/restaurant/restaurant_hero.webp')" alt="">
+            <img class="jarallax-img" v-bind="heroImg(img('img/restaurant/restaurant_hero.webp'))" alt="">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">Alexandar Palace Hotel</small>
@@ -63,16 +74,15 @@ const getLocalized = (obj, field) => {
                     <div>
                         <ul class="list-unstyled mb-4">
                             <li class="d-flex justify-content-between mb-2 text-end">
-                                <strong>{{ ml({ en: 'Breakfast', mk: 'Појадок', sr: 'Doručak', tr: 'Kahvaltı', sq: 'Mëngjesi' }) }}</strong> <span>06:30 – 10:00</span>
+                                <strong>{{ ml({ en: 'Breakfast', mk: 'Појадок', sr: 'Doručak', tr: 'Kahvaltı', sq: 'Mëngjesi' }) }}</strong> <span>{{ site.hours?.breakfast || '06:30 – 10:00' }}</span>
                             </li>
                         </ul>
-                        <p>{{ ml({ en: 'The kitchen is open until 23:00.', mk: 'Кујната работи до 23:00ч.', sr: 'Kuhinja radi do 23:00č.', tr: 'Mutfak 23:00\'a kadar açıktır.', sq: 'Kuzhina punon deri në orën 23:00.' }) }}</p>
+                        <p>{{ ml({ en: `The kitchen is open until ${site.hours?.kitchen_closes || '23:00'}.`, mk: `Кујната работи до ${site.hours?.kitchen_closes || '23:00'}ч.`, sr: `Kuhinja radi do ${site.hours?.kitchen_closes || '23:00'}č.`, tr: `Mutfak ${site.hours?.kitchen_closes || '23:00'}'a kadar açıktır.`, sq: `Kuzhina punon deri në orën ${site.hours?.kitchen_closes || '23:00'}.` }) }}</p>
                         <div class="phone_element">
                             <i class="bi bi-telephone"></i>
                             <div class="phone_numbers">
                                 <em>{{ ml({ en: 'Reservations', mk: 'Резервации', sr: 'Rezervacije', tr: 'Rezervasyonlar', sq: 'Rezervime' }) }}</em>
-                                <a href="tel:+38923092156">+389 2 3092-156</a>
-                                <a href="tel:+38923092167">+389 2 3092-167</a>
+                                <a v-for="p in site.contact?.restaurant_phones" :key="p.href" :href="p.href">{{ p.number }}</a>
                             </div>
                         </div>
                     </div>
@@ -80,8 +90,8 @@ const getLocalized = (obj, field) => {
             </div>
         </div>
 
-        <!-- Restaurant Menu -->
-        <div class="pattern_3">
+        <!-- Restaurant Menu (hidden until the real dishes, photos and prices are in) -->
+        <div v-if="showMenu" class="pattern_3">
             <div class="container margin_120_95">
                 <div class="title text-center mb-5">
                     <small data-cue="slideInUp">Alexandar Palace Hotel</small>
@@ -96,9 +106,9 @@ const getLocalized = (obj, field) => {
                             </a>
                         </li>
                     </ul>
-                    <div class="tab-content add_bottom_25" role="tablist">
+                    <div class="tab-content add_bottom_25">
                         <div v-for="(category, catIndex) in menuCategories" :key="category.id" :id="`pane-${category.slug}`" class="card tab-pane fade" :class="{ 'show active': catIndex === 0 }" role="tabpanel" :aria-labelledby="`tab-${category.slug}`">
-                            <div class="card-header" role="tab" :id="`heading-${category.slug}`">
+                            <div class="card-header" :id="`heading-${category.slug}`">
                                 <h5>
                                     <a class="collapsed" data-bs-toggle="collapse" :href="`#collapse-${category.slug}`" :aria-expanded="catIndex === 0" :aria-controls="`collapse-${category.slug}`">
                                         {{ getLocalized(category, 'name') }}
@@ -114,7 +124,7 @@ const getLocalized = (obj, field) => {
                                                 <h3>{{ getLocalized(category, 'banner_title') }}</h3>
                                                 <p>{{ getLocalized(category, 'banner_description') }}</p>
                                             </div>
-                                            <figure class="d-none d-lg-block"><img :src="img('img/restaurant/banner.svg')" alt="" width="200" height="200" class="img-fluid"></figure>
+                                            <figure class="d-none d-lg-block"><img v-defer loading="lazy" decoding="async" :src="img('img/restaurant/banner.svg')" alt="" width="200" height="200" class="img-fluid"></figure>
                                         </div>
                                     </div>
                                     <div class="row magnific-gallery add_top_30">
@@ -122,7 +132,7 @@ const getLocalized = (obj, field) => {
                                             <div class="menu_item">
                                                 <figure v-if="item.image">
                                                     <a :href="img(item.large_image || item.image)" :title="getLocalized(item, 'name')" :data-fslightbox="`gallery_${category.slug}`" data-type="image">
-                                                        <img :src="img(item.image)" :alt="getLocalized(item, 'name')">
+                                                        <img v-defer loading="lazy" decoding="async" :src="img(item.image)" :alt="getLocalized(item, 'name')">
                                                     </a>
                                                 </figure>
                                                 <div class="menu_title">

@@ -41,7 +41,7 @@ const destroy = (item) => {
                     class="group relative aspect-square bg-slate-100 rounded-lg overflow-hidden"
                 >
                     <img 
-                        :src="`/assets/paradise/${item.image}`" 
+                        :src="item.image_url" 
                         :alt="item.title" 
                         class="w-full h-full object-cover"
                     >

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SerializesDatesWithOffset;
 use Illuminate\Database\Eloquent\Model;
 
 class NewsletterSubscriber extends Model
 {
+    use SerializesDatesWithOffset;
+
     protected $fillable = [
         'email',
         'is_active',

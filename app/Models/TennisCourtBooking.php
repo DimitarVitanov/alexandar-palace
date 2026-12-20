@@ -2,12 +2,36 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasStatusTransitions;
+use App\Models\Concerns\SerializesDatesWithOffset;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class TennisCourtBooking extends Model
 {
     use HasFactory;
+    use HasStatusTransitions;
+    use SerializesDatesWithOffset;
+
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_CONFIRMED = 'confirmed';
+    public const STATUS_CANCELLED = 'cancelled';
+    public const STATUS_COMPLETED = 'completed';
+
+    /**
+     * Statuses that do not hold the court.
+     */
+    public const NON_OCCUPYING_STATUSES = [self::STATUS_CANCELLED, 'rejected'];
+
+    /**
+     * Allowed status changes. Re-activating a cancelled booking re-checks the slot.
+     */
+    public const TRANSITIONS = [
+        self::STATUS_PENDING => [self::STATUS_CONFIRMED, self::STATUS_CANCELLED],
+        self::STATUS_CONFIRMED => [self::STATUS_COMPLETED, self::STATUS_CANCELLED],
+        self::STATUS_CANCELLED => [self::STATUS_PENDING, self::STATUS_CONFIRMED],
+        self::STATUS_COMPLETED => [],
+    ];
 
     protected $fillable = [
         'name',
@@ -40,6 +64,21 @@ class TennisCourtBooking extends Model
         'total_price' => 'decimal:2',
     ];
 
+    public static function statusOccupiesCourt(?string $status): bool
+    {
+        return ! in_array($status, self::NON_OCCUPYING_STATUSES, true);
+    }
+
+    /**
+     * The court configuration (CourtSetting) this booking belongs to.
+     */
+    public function courtSetting(): ?CourtSetting
+    {
+        return CourtSetting::where('court_type', $this->court_type)
+            ->where('court_number', $this->court_number)
+            ->first();
+    }
+
     public function scopePending($query)
     {
         return $query->where('status', 'pending');
@@ -52,7 +91,7 @@ class TennisCourtBooking extends Model
 
     public function scopeUpcoming($query)
     {
-        return $query->where('booking_date', '>=', now()->toDateString());
+        return $query->whereDate('booking_date', '>=', now()->toDateString());
     }
 
     public function getCourtTypeLabelAttribute(): string

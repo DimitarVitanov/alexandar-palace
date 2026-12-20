@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\PageSection;
+use App\Support\PublicAsset;
 use App\Traits\HandlesBilingualFields;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class HomepageController extends Controller
@@ -64,8 +64,8 @@ class HomepageController extends Controller
             'sections.*.title' => 'nullable|array',
             'sections.*.subtitle' => 'nullable|array',
             'sections.*.content' => 'nullable|array',
-            'sections.*.image' => 'nullable|string',
-            'sections.*.video' => 'nullable|string',
+            'sections.*.image' => 'nullable|string|max:2048',
+            'sections.*.video' => 'nullable|string|max:2048',
             'sections.*.data' => 'nullable|array',
             'sections.*.is_active' => 'boolean',
         ]);
@@ -80,7 +80,7 @@ class HomepageController extends Controller
                     'title' => $sectionData['title'] ?? null,
                     'subtitle' => $sectionData['subtitle'] ?? null,
                     'content' => $sectionData['content'] ?? null,
-                    'image' => $sectionData['image'] ?? null,
+                    'image' => PublicAsset::normalize($sectionData['image'] ?? null),
                     'video' => $sectionData['video'] ?? null,
                     'data' => $sectionData['data'] ?? null,
                     'is_active' => $sectionData['is_active'] ?? true,
@@ -89,20 +89,6 @@ class HomepageController extends Controller
         }
 
         return back()->with('success', 'Homepage updated successfully.');
-    }
-
-    public function uploadImage(Request $request)
-    {
-        $request->validate([
-            'image' => 'required|image|max:5120',
-        ]);
-
-        $path = $request->file('image')->store('homepage', 'public');
-
-        return response()->json([
-            'path' => $path,
-            'url' => Storage::url($path),
-        ]);
     }
 
     private function getSectionTypes(): array

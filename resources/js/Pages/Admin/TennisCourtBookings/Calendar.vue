@@ -2,6 +2,10 @@
 import { ref, computed } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+const { can } = useCan();
+const canManage = can('court_bookings.manage');
 
 const props = defineProps({
     schedule: Object,
@@ -67,6 +71,16 @@ const getStatusColor = (status) => {
     return colors[status] || 'bg-gray-100 border-gray-300 text-gray-600';
 };
 
+// Colour by occupancy: free, partly used (shared courts), full
+const slotClass = (slot, blocked) => {
+    if (blocked) return 'bg-red-50 border-red-200 border-dashed';
+    if (!slot.bookings.length) return 'bg-slate-50 border-slate-200 border-dashed';
+    if (slot.free > 0) return 'bg-sky-50 border-sky-300 text-sky-900';
+    return slot.bookings.some((b) => b.status === 'pending')
+        ? 'bg-amber-100 border-amber-300 text-amber-800'
+        : 'bg-green-100 border-green-300 text-green-800';
+};
+
 const confirmBooking = (id) => {
     if (confirm('Confirm this booking?')) {
         router.post(`/admin/tennis-court-bookings/${id}/confirm`, {}, { preserveState: true });
@@ -102,6 +116,9 @@ const confirmedCount = computed(() => {
                     <p class="text-slate-500">Visual overview of all court bookings</p>
                 </div>
                 <div class="flex items-center gap-3">
+                    <Link v-if="can('courts.manage')" href="/admin/court-settings" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
+                        <i class="bi bi-gear mr-2"></i> Courts & Pricing
+                    </Link>
                     <Link href="/admin/tennis-court-bookings" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
                         <i class="bi bi-list-ul mr-2"></i> List View
                     </Link>
@@ -200,13 +217,14 @@ const confirmedCount = computed(() => {
                             <div class="flex-1">
                                 <h3 class="text-xl font-bold">{{ data.court.name || data.court.display_name }}</h3>
                                 <p class="text-white/80">
-                                    {{ data.court.slot_duration }} min slots • Max {{ data.court.max_players }} players
+                                    {{ data.court.slot_duration }} min slots • Capacity {{ data.court.capacity }} • Max {{ data.court.max_players }} players
                                     <span v-if="data.court.price_per_slot"> • from {{ Number(data.court.price_per_slot) }} MKD/hour</span>
                                 </p>
                             </div>
                             <div class="text-right">
-                                <p class="text-3xl font-bold">{{ Object.values(data.slots).filter(s => s).length }}</p>
-                                <p class="text-white/80 text-sm">bookings today</p>
+                                <p class="text-3xl font-bold">{{ data.bookings_count }}</p>
+                                <p class="text-white/80 text-sm">bookings this day</p>
+                                <p v-if="data.blocked" class="mt-1 inline-block px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-bold uppercase">Blocked</p>
                             </div>
                         </div>
                     </div>
@@ -215,63 +233,65 @@ const confirmedCount = computed(() => {
                     <div class="p-4">
                         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
                             <div 
-                                v-for="(booking, time) in data.slots" 
+                                v-for="(slot, time) in data.slots" 
                                 :key="time"
                                 :class="[
                                     'rounded-xl p-3 border-2 transition-all',
-                                    booking ? getStatusColor(booking.status) : 'bg-slate-50 border-slate-200 border-dashed'
+                                    slotClass(slot, data.blocked)
                                 ]"
                             >
-                                <div class="text-center mb-2">
+                                <div class="flex items-center justify-between mb-2">
                                     <span class="text-lg font-bold">{{ time }}</span>
+                                    <span class="text-xs font-semibold" :title="`${slot.used} of ${slot.capacity} unit(s) booked`">
+                                        {{ slot.used }}/{{ slot.capacity }}
+                                    </span>
                                 </div>
-                                
-                                <template v-if="booking">
-                                    <div class="text-center">
-                                        <p class="font-semibold text-sm truncate">{{ booking.name }}</p>
-                                        <p class="text-xs opacity-75">{{ booking.players }} players</p>
+
+                                <div v-for="booking in slot.bookings" :key="booking.id" class="mb-2 last:mb-0 rounded-lg bg-white/70 p-2">
+                                    <p class="font-semibold text-sm truncate" :title="booking.name">{{ booking.name }}</p>
+                                    <p class="text-xs opacity-75">
+                                        {{ booking.start_time?.substring(0, 5) }}–{{ booking.end_time?.substring(0, 5) }} · {{ booking.players }} players<span v-if="(booking.units || 1) > 1"> · {{ booking.units }} units</span>
+                                    </p>
+                                    <div class="flex items-center justify-between mt-1">
                                         <span :class="[
-                                            'inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-bold uppercase',
+                                            'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
                                             booking.status === 'pending' ? 'bg-amber-200 text-amber-800' : 'bg-green-200 text-green-800'
                                         ]">
                                             {{ booking.status }}
                                         </span>
+                                        <div class="flex gap-1">
+                                            <Link 
+                                                :href="`/admin/tennis-court-bookings/${booking.id}`"
+                                                class="p-1 bg-white rounded hover:bg-slate-100 transition-colors"
+                                                title="View Details"
+                                            >
+                                                <i class="bi bi-eye text-slate-600"></i>
+                                            </Link>
+                                            <button 
+                                                v-if="canManage && booking.status === 'pending'"
+                                                @click="confirmBooking(booking.id)"
+                                                class="p-1 bg-white rounded hover:bg-green-100 transition-colors"
+                                                title="Confirm"
+                                            >
+                                                <i class="bi bi-check-lg text-green-600"></i>
+                                            </button>
+                                            <button 
+                                                v-if="canManage && ['pending', 'confirmed'].includes(booking.status)"
+                                                @click="cancelBooking(booking.id)"
+                                                class="p-1 bg-white rounded hover:bg-red-100 transition-colors"
+                                                title="Cancel"
+                                            >
+                                                <i class="bi bi-x-lg text-red-600"></i>
+                                            </button>
+                                        </div>
                                     </div>
-                                    
-                                    <!-- Quick Actions -->
-                                    <div class="flex justify-center gap-1 mt-2">
-                                        <Link 
-                                            :href="`/admin/tennis-court-bookings/${booking.id}`"
-                                            class="p-1.5 bg-white rounded-lg hover:bg-slate-100 transition-colors"
-                                            title="View Details"
-                                        >
-                                            <i class="bi bi-eye text-slate-600"></i>
-                                        </Link>
-                                        <button 
-                                            v-if="booking.status === 'pending'"
-                                            @click="confirmBooking(booking.id)"
-                                            class="p-1.5 bg-white rounded-lg hover:bg-green-100 transition-colors"
-                                            title="Confirm"
-                                        >
-                                            <i class="bi bi-check-lg text-green-600"></i>
-                                        </button>
-                                        <button 
-                                            v-if="booking.status === 'pending'"
-                                            @click="cancelBooking(booking.id)"
-                                            class="p-1.5 bg-white rounded-lg hover:bg-red-100 transition-colors"
-                                            title="Cancel"
-                                        >
-                                            <i class="bi bi-x-lg text-red-600"></i>
-                                        </button>
-                                    </div>
-                                </template>
-                                
-                                <template v-else>
-                                    <div class="text-center text-slate-400">
-                                        <i class="bi bi-calendar-check text-2xl"></i>
-                                        <p class="text-xs mt-1">Available</p>
-                                    </div>
-                                </template>
+                                </div>
+
+                                <div v-if="!slot.bookings.length" class="text-center text-slate-400">
+                                    <i :class="['bi text-2xl', data.blocked ? 'bi-slash-circle' : 'bi-calendar-check']"></i>
+                                    <p class="text-xs mt-1">{{ data.blocked ? 'Blocked' : 'Available' }}</p>
+                                </div>
+                                <p v-else-if="slot.free > 0" class="text-center text-xs text-slate-500 mt-1">{{ slot.free }} unit(s) free</p>
                             </div>
                         </div>
                     </div>
@@ -281,7 +301,7 @@ const confirmedCount = computed(() => {
             <!-- Today's Bookings Summary -->
             <div v-if="todayBookings.length > 0" class="mt-6 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                 <div class="p-4 border-b border-slate-200">
-                    <h3 class="text-lg font-bold text-slate-800">Today's Bookings Summary</h3>
+                    <h3 class="text-lg font-bold text-slate-800">Bookings Summary</h3>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full">
@@ -331,14 +351,14 @@ const confirmedCount = computed(() => {
                                             <i class="bi bi-eye"></i>
                                         </Link>
                                         <button 
-                                            v-if="booking.status === 'pending'"
+                                            v-if="canManage && booking.status === 'pending'"
                                             @click="confirmBooking(booking.id)"
                                             class="p-1.5 text-green-500 hover:text-green-700 hover:bg-green-50 rounded"
                                         >
                                             <i class="bi bi-check-lg"></i>
                                         </button>
                                         <button 
-                                            v-if="booking.status === 'pending'"
+                                            v-if="canManage && booking.status === 'pending'"
                                             @click="cancelBooking(booking.id)"
                                             class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
                                         >
@@ -357,7 +377,7 @@ const confirmedCount = computed(() => {
                 <div class="text-6xl mb-4">🏟️</div>
                 <h3 class="text-xl font-bold text-slate-800 mb-2">No Courts Configured</h3>
                 <p class="text-slate-500 mb-4">Set up your courts and time slots to start accepting bookings.</p>
-                <Link href="/admin/tennis/courts" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors">
+                <Link href="/admin/court-settings" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors">
                     <i class="bi bi-gear"></i> Configure Courts
                 </Link>
             </div>

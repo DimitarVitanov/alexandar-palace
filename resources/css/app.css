@@ -1,3 +1,7 @@
+/* Cascade layer order. `bootstrap` is only used by the admin (resources/css/admin.css):
+   above Tailwind's reset, below its utilities, so utility classes always win. */
+@layer theme, base, bootstrap, components, utilities;
+
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

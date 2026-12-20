@@ -38,8 +38,14 @@ class RoomController extends Controller
         
         $rooms = $query->get();
         
-        // Filter by availability using the room units system
+        // Filter by availability. Malformed, past or over-long stays are ignored instead of
+        // crashing (Carbon::parse) or looping over thousands of nights.
+        if (! $this->isValidStay($checkIn, $checkOut)) {
+            $checkIn = $checkOut = null;
+        }
+
         if ($checkIn && $checkOut) {
+            $rooms->load('inventories');
             $rooms = $rooms->filter(fn (Room $room) => $room->isAvailable($checkIn, $checkOut))->values();
         }
         
@@ -73,35 +79,7 @@ class RoomController extends Controller
             'rooms' => $rooms,
             'searchParams' => $searchParams,
             'featuredImage' => $page?->featured_image,
-            'seo' => [
-                'title' => __('Rooms & Suites') . ' | ' . $siteName,
-                'description' => __('Discover our luxury rooms and suites at :hotel. Experience comfort and elegance with world-class amenities.', ['hotel' => $siteName]),
-                'keywords' => 'hotel rooms, luxury suites, accommodation, ' . strtolower($siteName) . ', skopje hotel',
-                'canonical' => route('rooms.index'),
-                'image' => $rooms->first()?->featured_image ? asset('assets/paradise/' . $rooms->first()->featured_image) : null,
-                'schema' => [
-                    $this->seoService->getBreadcrumbSchema($breadcrumbs),
-                    [
-                        '@context' => 'https://schema.org',
-                        '@type' => 'ItemList',
-                        'itemListElement' => $rooms->map(fn($room, $index) => [
-                            '@type' => 'ListItem',
-                            'position' => $index + 1,
-                            'item' => [
-                                '@type' => 'HotelRoom',
-                                'name' => $room->name,
-                                'description' => strip_tags($room->short_description ?? ''),
-                                'url' => route('rooms.show', $room),
-                                'image' => $room->featured_image ? asset('assets/paradise/' . $room->featured_image) : null,
-                            ],
-                        ])->toArray(),
-                    ],
-                ],
-                'alternateUrls' => [
-                    'en' => route('rooms.index', ['locale' => 'en']),
-                    'mk' => route('rooms.index', ['locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forPage('rooms'),
         ]);
     }
 
@@ -123,28 +101,36 @@ class RoomController extends Controller
             ['name' => $room->name],
         ];
 
-        $roomName = $this->getTranslatedValue($room->name, $locale) ?: $room->name;
-        $roomDescription = $this->getTranslatedValue($room->description, $locale) ?: $room->description;
-
         return Inertia::render('Rooms/Show', [
             'room' => $room,
             'relatedRooms' => $relatedRooms,
-            'seo' => [
-                'title' => ($room->meta_title ?? $roomName) . ' | ' . $siteName,
-                'description' => $room->meta_description ?? strip_tags(substr($roomDescription ?? '', 0, 160)),
-                'keywords' => $room->meta_keywords ?? 'hotel room, ' . strtolower($roomName) . ', luxury accommodation, ' . strtolower($siteName),
-                'image' => $room->featured_image ? asset('assets/paradise/' . $room->featured_image) : null,
-                'canonical' => route('rooms.show', $room),
-                'schema' => [
-                    $this->seoService->getBreadcrumbSchema($breadcrumbs),
-                    $this->seoService->getRoomSchema($room),
-                ],
-                'alternateUrls' => [
-                    'en' => route('rooms.show', ['room' => $room, 'locale' => 'en']),
-                    'mk' => route('rooms.show', ['room' => $room, 'locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forRoom($room),
         ]);
+    }
+
+    /**
+     * A searchable stay: Y-m-d dates, check-in today or later, 1..MAX_STAY_NIGHTS nights.
+     */
+    private function isValidStay($checkIn, $checkOut): bool
+    {
+        if (! is_string($checkIn) || ! is_string($checkOut)) {
+            return false;
+        }
+
+        try {
+            $in = Carbon::createFromFormat('!Y-m-d', $checkIn) ?: null;
+            $out = Carbon::createFromFormat('!Y-m-d', $checkOut) ?: null;
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if (! $in || ! $out || $in->format('Y-m-d') !== $checkIn || $out->format('Y-m-d') !== $checkOut) {
+            return false;
+        }
+
+        $nights = $in->diffInDays($out, false);
+
+        return $in->gte(Carbon::today()) && $nights >= 1 && $nights <= Room::MAX_STAY_NIGHTS;
     }
 
     private function parseDateRange(?string $dates): array
@@ -177,12 +163,4 @@ class RoomController extends Controller
         return $value ?? $default;
     }
 
-    private function getTranslatedValue($value, string $locale)
-    {
-        if (!$value) return null;
-        if (is_array($value)) {
-            return $value[$locale] ?? $value['en'] ?? null;
-        }
-        return $value;
-    }
 }

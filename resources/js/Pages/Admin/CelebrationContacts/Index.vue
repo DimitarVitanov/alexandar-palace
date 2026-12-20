@@ -2,6 +2,11 @@
 import { ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+// Deleting and changing recipients needs inquiries.manage (inquiries.view can only read)
+const { can } = useCan();
+const canManage = can('inquiries.manage');
 
 const props = defineProps({
     contacts: Object,
@@ -60,6 +65,7 @@ const eventTypeLabels = {
         <template #title>Celebration Inquiries</template>
         <template #actions>
             <button 
+                v-if="canManage"
                 @click="showSettings = !showSettings" 
                 class="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2"
             >
@@ -69,7 +75,7 @@ const eventTypeLabels = {
         </template>
 
         <!-- Email Settings Panel -->
-        <div v-if="showSettings" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+        <div v-if="canManage && showSettings" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
             <h3 class="text-lg font-semibold text-slate-800 mb-4">
                 <i class="bi bi-envelope-at me-2"></i>
                 Email Recipients
@@ -179,6 +185,7 @@ const eventTypeLabels = {
                                         <i class="bi bi-eye"></i>
                                     </Link>
                                     <button 
+                                        v-if="canManage"
                                         @click="deleteContact(contact)" 
                                         class="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Delete"

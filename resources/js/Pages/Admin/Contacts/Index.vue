@@ -1,6 +1,11 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+// Deleting and changing recipients needs inquiries.manage (inquiries.view can only read)
+const { can } = useCan();
+const canManage = can('inquiries.manage');
 
 const props = defineProps({
     contacts: Object,
@@ -93,6 +98,7 @@ const formatDate = (date) => {
                                         <i class="bi bi-eye"></i>
                                     </Link>
                                     <button 
+                                        v-if="canManage"
                                         @click="destroy(item)" 
                                         class="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Delete"

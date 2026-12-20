@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SiteSettings;
 use App\Traits\Translatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,13 @@ class Setting extends Model
         'label',
     ];
 
+    protected static function booted(): void
+    {
+        // Keep SiteSettings::publicPayload() / SeoService in sync with admin edits.
+        static::saved(fn () => SiteSettings::clearCache());
+        static::deleted(fn () => SiteSettings::clearCache());
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
         $setting = static::where('key', $key)->first();
@@ -40,7 +48,7 @@ class Setting extends Model
         $value = $setting->value;
 
         if (is_array($value)) {
-            return $value[app()->getLocale()] ?? $value['en'] ?? $value[array_key_first($value)] ?? $default;
+            return \App\Support\Locales::resolve($value) ?? $default;
         }
 
         return $value ?? $default;

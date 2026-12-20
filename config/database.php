@@ -41,7 +41,9 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // IMMEDIATE takes the write lock at BEGIN, so booking transactions (availability re-check +
+            // insert) are serialised on SQLite, where SELECT ... FOR UPDATE is not supported.
+            'transaction_mode' => env('DB_SQLITE_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [

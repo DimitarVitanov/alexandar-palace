@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Models\Room;
 use App\Models\Translation;
+use App\Services\SiteSettings;
+use App\Support\Locales;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -39,27 +41,32 @@ class HandleInertiaRequests extends Middleware
                 'location' => $request->url(),
             ],
             'locale' => fn () => app()->getLocale(),
-            'dbTranslations' => fn () => [
-                'en' => Translation::getAll('en'),
-                'mk' => Translation::getAll('mk'),
-            ],
+            'onlineBooking' => fn () => (bool) config('booking.online'),
+            // Admin-edited UI text, current language only (app.js merges it over messages.js)
+            'dbTranslations' => fn () => Translation::payloadFor(),
+            // Contact details, social links, opening hours, logos (Admin → Settings)
+            'site' => fn () => app(SiteSettings::class)->publicPayload(),
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
             ],
             'seo' => fn () => [
-                'site_name' => config('app.name'),
-                'default_description' => config('seo.default_description'),
-                'default_image' => config('seo.default_image'),
+                'site_name' => app(SiteSettings::class)->get('site_name', config('app.name')),
+                'default_description' => app(SiteSettings::class)->get('default_meta_description', config('seo.default_description')),
+                'default_image' => app(SiteSettings::class)->publicPayload()['default_og_image'] ?? null,
                 'locale' => app()->getLocale(),
-                'alternate_locales' => ['en', 'mk'],
+                'alternate_locales' => Locales::all(),
             ],
+            // role + resolved permission keys drive the admin menu and useCan() (config/permissions.php)
             'auth' => fn () => [
                 'user' => $request->user() ? [
                     'id' => $request->user()->id,
                     'name' => $request->user()->name,
                     'email' => $request->user()->email,
-                    'is_admin' => $request->user()->is_admin ?? false,
+                    'is_admin' => $request->user()->isAdmin(),
+                    'role' => $request->user()->effectiveRole(),
+                    'role_label' => $request->user()->roleLabel(),
+                    'permissions' => $request->user()->permissionList(),
                 ] : null,
             ],
             'rooms' => fn () => Room::where('is_active', true)

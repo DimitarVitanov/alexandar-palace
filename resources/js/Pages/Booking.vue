@@ -1,8 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { effectivePrice } from '@/utils/roomPrice';
+import Honeypot from '@/Components/Frontend/Honeypot.vue';
+import { responsiveImage } from '@/composables/useResponsiveImage';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import Layout from '@/Components/Frontend/Layout.vue';
 import { useLocale } from '@/composables/useLocale';
+import { useOnlineBooking } from '@/composables/useOnlineBooking';
+import { useSite } from '@/composables/useSite';
 
 const props = defineProps({
     rooms: Array,
@@ -13,6 +18,8 @@ const props = defineProps({
 
 const page = usePage();
 const { locale, ml } = useLocale();
+const { onlineBooking, comingSoon } = useOnlineBooking();
+const site = useSite();
 
 const asset = (path) => `/assets/paradise/${path}`;
 
@@ -57,6 +64,7 @@ const t = computed(() => ({
 }));
 
 const form = useForm({
+    website: '', // honeypot (see Honeypot.vue)
     room_id: props.selectedRoomId || '',
     rooms_count: 1,
     name: '',
@@ -132,7 +140,7 @@ const nights = computed(() => {
 
 const totalPrice = computed(() => {
     if (!selectedRoom.value || !nights.value) return 0;
-    return Number(selectedRoom.value.discounted_price || selectedRoom.value.price_per_night)
+    return effectivePrice(selectedRoom.value)
         * nights.value
         * Math.max(1, form.rooms_count || 1);
 });
@@ -153,20 +161,34 @@ const submit = () => {
         :canonical="seo.canonical"
         :schema="seo.schema"
         :alternateUrls="seo.alternateUrls"
+        :hideBookingSection="!onlineBooking"
     >
         <div class="hero medium-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img" :src="asset(selectedRoom?.featured_image || 'img/about-us-modified.webp')" :alt="ml({ en: 'Reservation', mk: 'Резервација', sr: 'Rezervacija', tr: 'Rezervasyon', sq: 'Rezervim' })">
+            <img class="jarallax-img" v-bind="responsiveImage(selectedRoom?.featured_image || 'img/about-us-modified.webp')" fetchpriority="high" :alt="ml({ en: 'Reservation', mk: 'Резервација', sr: 'Rezervacija', tr: 'Rezervasyon', sq: 'Rezervim' })">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.55)">
                 <div class="container">
                     <small class="slide-animated one">{{ t.hotelName }}</small>
-                    <h1 class="slide-animated two">{{ t.requestReservation }}</h1>
-                    <p class="slide-animated three">{{ t.heroSubtitle }}</p>
+                    <h1 class="slide-animated two">{{ onlineBooking ? t.requestReservation : comingSoon.title }}</h1>
+                    <p class="slide-animated three">{{ onlineBooking ? t.heroSubtitle : comingSoon.text }}</p>
                 </div>
             </div>
         </div>
 
         <div class="container margin_120_95">
-            <div v-if="$page.props.flash?.success" class="booking-success">
+            <div v-if="!onlineBooking" class="booking-coming-soon">
+                <small>{{ t.hotelName }}</small>
+                <h2>{{ comingSoon.title }}</h2>
+                <p>{{ comingSoon.text }}</p>
+                <p class="contact-lines">
+                    <a v-if="site.contact?.phone" :href="site.contact.phone_href">{{ site.contact.phone }}</a>
+                    <a v-if="site.contact?.email" :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a>
+                </p>
+                <div class="d-flex flex-column flex-sm-row gap-3 justify-content-center align-items-center mt-4">
+                    <Link href="/contacts" class="btn_1">{{ comingSoon.contact }}</Link>
+                    <Link href="/rooms" class="btn_1 outline">{{ t.exploreRooms }}</Link>
+                </div>
+            </div>
+            <div v-else-if="$page.props.flash?.success" class="booking-success">
                 <div class="success-envelope" aria-hidden="true">
                     <div class="envelope-flap"></div>
                     <div class="envelope-letter">
@@ -184,14 +206,14 @@ const submit = () => {
                     <div class="booking-summary">
                         <h3>{{ t.yourStay }}</h3>
                         <div v-if="selectedRoom" class="selected-room">
-                            <img :src="asset(selectedRoom.featured_image)" :alt="selectedRoom.name">
+                            <img v-defer loading="lazy" decoding="async" :src="asset(selectedRoom.featured_image)" :alt="selectedRoom.name">
                             <h4>{{ selectedRoom.name }}</h4>
-                            <p>{{ t.fromPerNight }} €{{ formatPrice(selectedRoom.discounted_price || selectedRoom.price_per_night) }} {{ t.perNight }}</p>
+                            <p>{{ t.fromPerNight }} €{{ formatPrice(effectivePrice(selectedRoom)) }} {{ t.perNight }}</p>
                         </div>
                         <div v-if="selectedRoom && nights > 0" class="price-breakdown">
                             <div><span>{{ t.totalRooms }}</span><strong>{{ form.rooms_count }}</strong></div>
                             <div><span>{{ t.nights }}</span><strong>{{ nights }}</strong></div>
-                            <div><span>{{ t.ratePerNight }}</span><strong>€{{ formatPrice(selectedRoom.discounted_price || selectedRoom.price_per_night) }}</strong></div>
+                            <div><span>{{ t.ratePerNight }}</span><strong>€{{ formatPrice(effectivePrice(selectedRoom)) }}</strong></div>
                             <div class="total"><span>{{ t.estimatedTotal }}</span><strong>€{{ formatPrice(totalPrice) }}</strong></div>
                         </div>
                         <p class="mb-0">{{ t.reservationNote }}</p>
@@ -205,12 +227,13 @@ const submit = () => {
                     </div>
 
                     <form @submit.prevent="submit" novalidate>
+                        <Honeypot v-model="form.website" />
                         <div class="row">
                             <div class="col-12 mb-4">
                                 <label for="room_id" class="form-label">{{ t.roomOrSuite }}</label>
                                 <select id="room_id" v-model="form.room_id" class="form-select" required>
                                     <option value="" disabled>{{ t.selectRoom }}</option>
-                                    <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }} — {{ t.fromPerNight }} €{{ room.price_per_night }}/{{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</option>
+                                    <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.name }} — {{ t.fromPerNight }} €{{ formatPrice(effectivePrice(room)) }}/{{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</option>
                                 </select>
                                 <div v-if="form.errors.room_id" class="field-error">{{ form.errors.room_id }}</div>
                             </div>
@@ -322,6 +345,11 @@ const submit = () => {
 .form-control, .form-select { border: 1px solid #dedede; border-radius: 0; min-height: 52px; }
 textarea.form-control { min-height: auto; }
 .field-error { color: #b42318; font-size: .875rem; margin-top: 6px; }
+.booking-coming-soon { margin: 0 auto; max-width: 620px; padding: 20px; text-align: center; }
+.booking-coming-soon small { color: #626262; font-size: .75rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+.booking-coming-soon h2 { font-size: clamp(2rem, 5vw, 3.25rem); margin: 18px 0; }
+.booking-coming-soon p { color: #5c5c5c; font-size: 1.05rem; margin: 0 auto 10px; max-width: 520px; }
+.booking-coming-soon .contact-lines a { color: inherit; display: block; font-weight: 600; margin-top: 6px; }
 .booking-success { margin: 0 auto; max-width: 620px; padding: 40px 20px; text-align: center; }
 .booking-success small { color: #626262; font-size: .75rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
 .booking-success h2 { font-size: clamp(2rem, 5vw, 3.25rem); margin: 18px 0; }

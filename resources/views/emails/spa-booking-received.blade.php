@@ -20,7 +20,7 @@
         </div>
         <div class="details-row">
             <span class="details-label">Treatment:</span>
-            <span class="details-value">{{ $booking->spaService?->name['en'] ?? 'Spa Treatment' }}</span>
+            <span class="details-value">{{ $booking->spaService?->getTranslation('name', 'en') ?? 'Spa Treatment' }}</span>
         </div>
         <div class="details-row">
             <span class="details-label">Date:</span>

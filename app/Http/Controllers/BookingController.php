@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SeoService;
 use App\Mail\BookingAdminNotification;
 use App\Mail\BookingRequestReceived;
 use App\Models\Booking;
 use App\Models\Room;
+use App\Rules\MaxStayLength;
 use App\Services\NotificationService;
-use Carbon\Carbon;
+use App\Services\RoomBookingService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class BookingController extends Controller
@@ -27,86 +31,58 @@ class BookingController extends Controller
                 'adults' => max(1, (int) $request->query('adults', 1)),
                 'children' => max(0, (int) $request->query('children', 0)),
             ],
-            'seo' => [
-                'title' => 'Request a Reservation | Alexandar Palace',
-                'description' => 'Request your stay at Alexandar Palace Hotel. Book your luxury accommodation in Skopje, Macedonia.',
-                'keywords' => 'hotel reservation, book hotel, Alexandar Palace, Skopje accommodation',
-                'canonical' => route('booking.create'),
-                'schema' => [
-                    [
-                        '@context' => 'https://schema.org',
-                        '@type' => 'ReserveAction',
-                        'target' => [
-                            '@type' => 'EntryPoint',
-                            'urlTemplate' => route('booking.create'),
-                            'actionPlatform' => [
-                                'http://schema.org/DesktopWebPlatform',
-                                'http://schema.org/MobileWebPlatform',
-                            ],
-                        ],
-                        'object' => [
-                            '@type' => 'LodgingReservation',
-                            'reservationFor' => [
-                                '@type' => 'LodgingBusiness',
-                                'name' => 'Alexandar Palace Hotel',
-                            ],
-                        ],
-                    ],
-                ],
-            ],
+            'seo' => app(SeoService::class)->forPage('booking'),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, RoomBookingService $bookings)
     {
+        abort_unless(config('booking.online'), 404);
+
         $validated = $request->validate([
-            'room_id' => 'required|exists:rooms,id',
+            'room_id' => ['required', 'integer', Rule::exists('rooms', 'id')->where('is_active', true)],
             'rooms_count' => 'required|integer|min:1|max:100',
             'name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'phone' => 'required|string|max:50',
             'passport_id' => 'required|string|max:100',
-            'check_in' => 'required|date|after_or_equal:today',
-            'check_out' => 'required|date|after:check_in',
-            'adults' => 'required|integer|min:1|max:10',
-            'children' => 'required|integer|min:0|max:10',
+            'check_in' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in', new MaxStayLength()],
+            'adults' => 'required|integer|min:1|max:100',
+            'children' => 'required|integer|min:0|max:100',
             'special_requests' => 'nullable|string|max:5000',
         ]);
 
-        $validated['locale'] = app()->getLocale();
-
-        $room = Room::with('inventories')->findOrFail($validated['room_id']);
-        $roomsCount = max(1, (int) $validated['rooms_count']);
+        $room = Room::active()->findOrFail($validated['room_id']);
+        $roomsCount = (int) $validated['rooms_count'];
         $totalGuests = $validated['adults'] + $validated['children'];
 
-        if ($totalGuests > $room->max_guests * $roomsCount) {
-            return back()->withErrors(['adults' => 'The selected rooms accommodate a maximum of ' . ($room->max_guests * $roomsCount) . ' guests.']);
-        }
-
-        $availableRooms = $room->getAvailableUnits($validated['check_in'], $validated['check_out']);
-
-        if ($availableRooms < $roomsCount) {
-            return back()->withErrors([
-                'check_in' => $availableRooms > 0
-                    ? 'Only ' . $availableRooms . ' room(s) of this type are available for the selected dates.'
-                    : 'This room type is no longer available for the selected dates.',
+        if ($validated['adults'] < $roomsCount) {
+            throw ValidationException::withMessages([
+                'adults' => 'Each room needs at least one adult (' . $roomsCount . ' room(s) requested).',
             ]);
         }
 
-        $checkIn = new \DateTime($validated['check_in']);
-        $checkOut = new \DateTime($validated['check_out']);
-        $nights = $checkIn->diff($checkOut)->days;
-        $pricePerNight = $room->discounted_price ?? $room->price_per_night;
-        $validated['total_price'] = $pricePerNight * $nights * $roomsCount;
-        $validated['rooms_count'] = $roomsCount;
+        if ($totalGuests > $room->max_guests * $roomsCount) {
+            throw ValidationException::withMessages([
+                'adults' => 'The selected rooms accommodate a maximum of ' . ($room->max_guests * $roomsCount) . ' guests.',
+            ]);
+        }
 
-        $booking = Booking::create($validated);
+        // Availability is re-checked inside a locked transaction; the price is computed server-side.
+        $booking = $bookings->create([
+            ...$validated,
+            'locale' => app()->getLocale(),
+            'status' => Booking::STATUS_PENDING,
+            'total_price' => null,
+        ], activeRoomOnly: true, errorField: 'check_in');
+
         $booking->load('room');
 
         // Send confirmation email to guest
         NotificationService::notifyGuest($booking->email, new BookingRequestReceived($booking, $booking->locale));
-        
+
         // Send notification to admins (using booking_admin_notification template recipients)
         NotificationService::notifyAdmins(new BookingAdminNotification($booking), 'booking_admin_notification');
 
@@ -115,13 +91,23 @@ class BookingController extends Controller
 
     public function checkAvailability(Request $request, Room $room)
     {
-        $checkIn = $request->query('check_in');
-        $checkOut = $request->query('check_out');
-        $roomsCount = max(1, (int) $request->query('rooms_count', 1));
+        if (! $room->is_active) {
+            abort(404);
+        }
 
-        if (!$checkIn || !$checkOut) {
+        if (! $request->filled('check_in') || ! $request->filled('check_out')) {
             return response()->json(['available' => false, 'available_rooms' => 0, 'message' => 'Dates are required']);
         }
+
+        $validated = $request->validate([
+            'check_in' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in', new MaxStayLength()],
+            'rooms_count' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        $checkIn = $validated['check_in'];
+        $checkOut = $validated['check_out'];
+        $roomsCount = (int) ($validated['rooms_count'] ?? 1);
 
         $room->load('inventories');
 
@@ -148,28 +134,6 @@ class BookingController extends Controller
             'available_rooms' => $availableRooms,
             'requested_rooms' => $roomsCount,
             'message' => $message,
-        ]);
-    }
-
-    /**
-     * Per-date availability for the mini calendars on the booking page.
-     */
-    public function availabilityCalendar(Request $request, Room $room)
-    {
-        $start = $request->query('start')
-            ? Carbon::parse($request->query('start'))->startOfMonth()
-            : Carbon::today()->startOfMonth();
-
-        $months = min(12, max(1, (int) $request->query('months', 3)));
-        $end = $start->copy()->addMonths($months - 1)->endOfMonth();
-
-        $room->load('inventories');
-
-        return response()->json([
-            'room_id' => $room->id,
-            'start' => $start->format('Y-m-d'),
-            'end' => $end->format('Y-m-d'),
-            'days' => array_values($room->getAvailabilityCalendar($start, $end)),
         ]);
     }
 }

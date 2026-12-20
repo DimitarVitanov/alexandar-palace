@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CelebrationContact;
 use App\Models\Setting;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -27,8 +28,7 @@ class CelebrationContactController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $emailRecipients = Setting::where('key', 'celebration_contact_emails')->first()?->value 
-            ?? 'vitanov1@yahoo.com';
+        $emailRecipients = NotificationService::recipientsAsString('celebration_contact_emails');
 
         return Inertia::render('Admin/CelebrationContacts/Index', [
             'contacts' => $contacts,
@@ -59,8 +59,16 @@ class CelebrationContactController extends Controller
     public function updateRecipients(Request $request)
     {
         $validated = $request->validate([
-            'emails' => 'required|string',
+            'emails' => 'required|string|max:2000',
         ]);
+
+        $emails = NotificationService::normaliseEmails($validated['emails']);
+
+        if (! $emails) {
+            return back()->withErrors(['emails' => 'Enter at least one valid email address.']);
+        }
+
+        $validated['emails'] = implode(', ', $emails);
 
         Setting::updateOrCreate(
             ['key' => 'celebration_contact_emails'],

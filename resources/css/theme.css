@@ -1,0 +1,38 @@
+/*
+ * Public theme stylesheet, bundled by Vite into one minified, cache-busted file
+ * (replaces the separate <link> tags that used to block rendering).
+ * Order matters: it matches the original load order in app.blade.php.
+ * Edit the files in public/assets/paradise/css as before, then `npm run build`.
+ */
+@import '../../public/assets/paradise/css/fonts.css';
+@import '../../public/assets/paradise/css/bs-icon-font/bootstrap-icons-subset.css';
+@import '../../public/assets/paradise/css/bootstrap.min.css';
+@import '../../public/assets/paradise/css/style.css';
+@import '../../public/assets/paradise/css/vendors.min.css';
+@import '../../public/assets/paradise/css/custom.css';
+
+/* Pinned images (Home, Rooms): zoom in and fade the overlay/text in once they
+   reach mid-screen. Was a GSAP ScrollTrigger timeline; resources/js/theme adds
+   .is-active. */
+.pinned-image__container {
+    transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.pinned-image .pinned_over_content,
+.pinned-image .pinned-image__container-overlay {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s ease-out, visibility 0.5s;
+}
+.pinned-image.is-active .pinned-image__container {
+    transform: scale(1.05);
+}
+.pinned-image.is-active .pinned_over_content,
+.pinned-image.is-active .pinned-image__container-overlay {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Newsletter submit icon: a slightly wider hit area (min. 24px touch target), same look */
+#newsletter button[type=submit] {
+    min-width: 30px;
+}

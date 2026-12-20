@@ -2,6 +2,10 @@
 import { Link, useForm, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+const { can } = useCan();
+const canManage = can('bookings.manage');
 
 const props = defineProps({
     bookings: Object,
@@ -110,7 +114,7 @@ const getRoomName = (room) => {
             <Link href="/admin/bookings/calendar" class="btn-secondary mr-2">
                 <i class="bi bi-calendar3 mr-2"></i> Calendar View
             </Link>
-            <Link href="/admin/bookings/create" class="btn-primary">
+            <Link v-if="canManage" href="/admin/bookings/create" class="btn-primary">
                 <i class="bi bi-plus-lg mr-2"></i> New Booking
             </Link>
         </template>
@@ -306,22 +310,22 @@ const getRoomName = (room) => {
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="flex items-center justify-end gap-1">
-                                    <button v-if="item.status === 'pending'" @click="confirmBooking(item)" class="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Confirm">
+                                    <button v-if="canManage && item.status === 'pending'" @click="confirmBooking(item)" class="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Confirm">
                                         <i class="bi bi-check-lg"></i>
                                     </button>
-                                    <button v-if="item.status === 'confirmed'" @click="checkInGuest(item)" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Check In">
+                                    <button v-if="canManage && item.status === 'confirmed'" @click="checkInGuest(item)" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Check In">
                                         <i class="bi bi-box-arrow-in-right"></i>
                                     </button>
-                                    <button v-if="item.status === 'checked_in'" @click="checkOutGuest(item)" class="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Check Out">
+                                    <button v-if="canManage && item.status === 'checked_in'" @click="checkOutGuest(item)" class="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Check Out">
                                         <i class="bi bi-box-arrow-right"></i>
                                     </button>
                                     <Link :href="`/admin/bookings/${item.id}`" class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors" title="View">
                                         <i class="bi bi-eye"></i>
                                     </Link>
-                                    <button v-if="!['cancelled', 'checked_out'].includes(item.status)" @click="cancelBooking(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Cancel">
+                                    <button v-if="canManage && !['cancelled', 'checked_out'].includes(item.status)" @click="cancelBooking(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Cancel">
                                         <i class="bi bi-x-circle"></i>
                                     </button>
-                                    <button @click="destroy(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
+                                    <button v-if="canManage" @click="destroy(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>

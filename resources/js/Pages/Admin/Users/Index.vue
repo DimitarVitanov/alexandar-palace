@@ -9,6 +9,14 @@ const props = defineProps({
 const page = usePage();
 const currentUserId = page.props.auth?.user?.id;
 
+// Badge colours per role (config/permissions.php)
+const roleBadge = {
+    admin: 'bg-purple-100 text-purple-700',
+    manager: 'bg-blue-100 text-blue-700',
+    receptionist: 'bg-emerald-100 text-emerald-700',
+    custom: 'bg-amber-100 text-amber-700',
+};
+
 const deleteForm = useForm({});
 const destroy = (user) => {
     if (user.id === currentUserId) {
@@ -69,15 +77,19 @@ const destroy = (user) => {
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <span :class="[
-                                    'px-2.5 py-1 text-xs font-medium rounded-full',
-                                    user.is_admin ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-600'
+                                    'px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap',
+                                    roleBadge[user.role] || 'bg-slate-100 text-slate-500'
                                 ]">
-                                    {{ user.is_admin ? 'Admin' : 'User' }}
+                                    <i v-if="!user.role" class="bi bi-slash-circle mr-1"></i>{{ user.role_label }}
                                 </span>
+                                <div v-if="user.role === 'custom'" class="text-xs text-slate-400 mt-1">
+                                    {{ user.permissions_count }} {{ user.permissions_count === 1 ? 'permission' : 'permissions' }}
+                                </div>
                             </td>
                             <td class="px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-2">
                                     <Link 
+                                        v-if="user.can_edit"
                                         :href="`/admin/users/${user.id}/edit`" 
                                         class="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
                                         title="Edit"
@@ -85,7 +97,7 @@ const destroy = (user) => {
                                         <i class="bi bi-pencil"></i>
                                     </Link>
                                     <button 
-                                        v-if="user.id !== currentUserId"
+                                        v-if="user.can_delete"
                                         @click="destroy(user)" 
                                         class="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Delete"

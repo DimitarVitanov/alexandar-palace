@@ -12,8 +12,8 @@ class PageSeeder extends Seeder
         $home = Page::create([
             'slug' => 'home',
             'title' => ['en' => 'Home', 'mk' => 'Дома'],
-            'meta_title' => ['en' => 'Alexandar Palace - Luxury Hotel', 'mk' => 'Александар Палас - Луксузен Хотел'],
-            'meta_description' => ['en' => 'A unique luxury hotel experience.', 'mk' => 'Уникатно луксузно хотелско искуство.'],
+            'meta_title' => ['en' => 'Alexandar Palace - Luxury Hotel & Spa in Skopje', 'mk' => 'Александар Палас - Луксузен хотел и спа во Скопје'],
+            'meta_description' => ['en' => 'Luxury hotel in Skopje with elegant rooms and suites, spa and indoor pool, à la carte restaurant, tennis courts and one of the largest congress centers in Macedonia.', 'mk' => 'Луксузен хотел во Скопје со елегантни соби и апартмани, спа и затворен базен, à la carte ресторан, тениски терени и еден од најголемите конгресни центри во Македонија.'],
             'template' => 'home',
         ]);
 
@@ -75,21 +75,21 @@ class PageSeeder extends Seeder
             'slug' => 'about',
             'title' => ['en' => 'About Us', 'mk' => 'За Нас'],
             'meta_title' => ['en' => 'About Us - Alexandar Palace', 'mk' => 'За Нас - Александар Палас'],
-            'meta_description' => ['en' => 'Learn more about Alexandar Palace.', 'mk' => 'Дознајте повеќе за Александар Палас.'],
+            'meta_description' => ['en' => 'Discover Alexandar Palace in Skopje: our story, refined rooms and suites, wellness, dining and event spaces, and the hospitality our guests return for.', 'mk' => 'Запознајте го Александар Палас во Скопје: нашата приказна, рафинирани соби и апартмани, велнес, ресторани, простори за настани и гостопримство поради кое гостите се враќаат.'],
         ]);
 
         Page::create([
             'slug' => 'restaurant',
             'title' => ['en' => 'Restaurant', 'mk' => 'Ресторан'],
             'meta_title' => ['en' => 'Restaurant - Alexandar Palace', 'mk' => 'Ресторан - Александар Палас'],
-            'meta_description' => ['en' => 'Fine dining at Alexandar Palace.', 'mk' => 'Врвна гастрономија во Александар Палас.'],
+            'meta_description' => ['en' => 'À la carte restaurant at Alexandar Palace in Skopje: traditional Macedonian flavours and contemporary cuisine. Breakfast from 06:30, kitchen open until 23:00.', 'mk' => 'À la carte ресторан во Александар Палас во Скопје: традиционални македонски вкусови и современа кујна. Појадок од 06:30, кујната работи до 23:00.'],
         ]);
 
         Page::create([
             'slug' => 'contacts',
             'title' => ['en' => 'Contacts', 'mk' => 'Контакт'],
             'meta_title' => ['en' => 'Contact Us - Alexandar Palace', 'mk' => 'Контакт - Александар Палас'],
-            'meta_description' => ['en' => 'Get in touch with Alexandar Palace.', 'mk' => 'Стапете во контакт со Александар Палас.'],
+            'meta_description' => ['en' => 'Contact Alexandar Palace in Skopje for reservations, events and spa. Call +389 2 3092 392 or email info@aleksandarpalace.com.mk.', 'mk' => 'Контактирајте го Александар Палас во Скопје за резервации, настани и спа. Јавете се на +389 2 3092 392 или пишете на info@aleksandarpalace.com.mk.'],
         ]);
     }
 }

@@ -26,27 +26,7 @@ class NewsController extends Controller
 
         return Inertia::render('News/Index', [
             'news' => $news,
-            'seo' => [
-                'title' => __('News & Events') . ' | ' . $siteName,
-                'description' => __('Stay updated with the latest news, events, and happenings at :hotel. Discover special offers, seasonal events, and hotel updates.', ['hotel' => $siteName]),
-                'keywords' => 'hotel news, events, ' . strtolower($siteName) . ', special offers, hotel updates',
-                'canonical' => route('news.index'),
-                'image' => $news->first()?->featured_image ? asset('assets/paradise/' . $news->first()->featured_image) : null,
-                'schema' => [
-                    $this->seoService->getBreadcrumbSchema($breadcrumbs),
-                    [
-                        '@context' => 'https://schema.org',
-                        '@type' => 'CollectionPage',
-                        'name' => 'News & Events',
-                        'description' => 'Latest news and events from ' . $siteName,
-                        'url' => route('news.index'),
-                    ],
-                ],
-                'alternateUrls' => [
-                    'en' => route('news.index', ['locale' => 'en']),
-                    'mk' => route('news.index', ['locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forPage('news'),
         ]);
     }
 
@@ -68,33 +48,10 @@ class NewsController extends Controller
             ['name' => $this->getTranslatedValue($news->title, $locale) ?: $news->title],
         ];
 
-        $newsTitle = $this->getTranslatedValue($news->title, $locale) ?: $news->title;
-        $newsExcerpt = $this->getTranslatedValue($news->excerpt, $locale) ?: $news->excerpt;
-        $newsContent = $this->getTranslatedValue($news->content, $locale) ?: $news->content;
-
         return Inertia::render('News/Show', [
             'news' => $news,
             'related' => $related,
-            'seo' => [
-                'title' => ($news->meta_title ?? $newsTitle) . ' | ' . $siteName,
-                'description' => $news->meta_description ?? strip_tags(substr($newsExcerpt ?? $newsContent ?? '', 0, 160)),
-                'keywords' => $news->meta_keywords ?? $news->category . ', hotel news, ' . strtolower($siteName),
-                'image' => $news->featured_image ? asset('assets/paradise/' . $news->featured_image) : null,
-                'canonical' => route('news.show', $news),
-                'ogType' => 'article',
-                'publishedTime' => $news->published_at?->toIso8601String(),
-                'modifiedTime' => $news->updated_at?->toIso8601String(),
-                'section' => $news->category,
-                'tags' => $news->tags ?? [],
-                'schema' => [
-                    $this->seoService->getBreadcrumbSchema($breadcrumbs),
-                    $this->seoService->getArticleSchema($news),
-                ],
-                'alternateUrls' => [
-                    'en' => route('news.show', ['news' => $news, 'locale' => 'en']),
-                    'mk' => route('news.show', ['news' => $news, 'locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forNews($news),
         ]);
     }
 

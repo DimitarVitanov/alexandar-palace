@@ -21,6 +21,8 @@ class Page extends Model
         'meta_description',
         'meta_keywords',
         'meta_image',
+        'canonical_url',
+        'noindex',
         'template',
         'is_active',
         'sort_order',
@@ -33,6 +35,7 @@ class Page extends Model
         'meta_description' => 'array',
         'meta_keywords' => 'array',
         'is_active' => 'boolean',
+        'noindex' => 'boolean',
     ];
 
     protected array $translatable = [

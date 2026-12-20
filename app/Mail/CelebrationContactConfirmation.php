@@ -13,6 +13,11 @@ class CelebrationContactConfirmation extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /**
+     * Discard the queued email if its booking/inquiry was deleted before it was sent.
+     */
+    public $deleteWhenMissingModels = true;
+
     public function __construct(
         public CelebrationContact $contact,
         public string $userLocale = 'en'

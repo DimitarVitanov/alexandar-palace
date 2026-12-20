@@ -1,10 +1,12 @@
 <script setup>
+// Public theme stylesheet (Bootstrap + Paradise), see resources/css/theme.css
+import '../../../css/theme.css';
 import { onMounted, onUnmounted, computed } from 'vue';
 import { Head, usePage } from '@inertiajs/vue3';
 import Header from './Header.vue';
 import Footer from './Footer.vue';
 import BookingSection from './BookingSection.vue';
-import { initParadise } from '@/init-paradise';
+import { initTheme, destroyTheme } from '@/theme';
 
 const props = defineProps({
     title: { type: String, default: '' },
@@ -26,8 +28,21 @@ const props = defineProps({
 });
 
 const page = usePage();
+
+// Page SEO (Admin → SEO): props passed by the page win, otherwise the page's `seo` prop
+const pageSeo = computed(() => page.props.seo || {});
+const meta = computed(() => ({
+    title: props.title || pageSeo.value.title || '',
+    description: props.description || pageSeo.value.description || '',
+    keywords: props.keywords || pageSeo.value.keywords || '',
+    image: props.image || pageSeo.value.image || '',
+    canonical: props.canonical || pageSeo.value.canonical || '',
+    alternateUrls: Object.keys(props.alternateUrls).length ? props.alternateUrls : (pageSeo.value.alternateUrls || {}),
+    noIndex: props.noIndex || !!pageSeo.value.noindex,
+    schema: props.schema || pageSeo.value.schema || null,
+}));
 const siteName = computed(() => page.props.seo?.site_name || 'Alexandar Palace');
-const defaultImage = computed(() => page.props.seo?.default_image || '/assets/paradise/img/hero_home_1.jpg');
+const defaultImage = computed(() => page.props.seo?.default_image || page.props.site?.default_og_image || '/assets/paradise/img/contact_hero.webp');
 const locale = computed(() => page.props.locale || 'en');
 const ogLocaleMap = { en: 'en_US', mk: 'mk_MK', sr: 'sr_RS', tr: 'tr_TR', sq: 'sq_AL' };
 const alternateLocales = computed(() => ['en', 'mk', 'sr', 'tr', 'sq'].filter((loc) => loc !== locale.value));
@@ -35,13 +50,14 @@ const alternateLocales = computed(() => ['en', 'mk', 'sr', 'tr', 'sq'].filter((l
 let schemaScript = null;
 
 onMounted(() => {
-    initParadise();
+    initTheme();
     
     // Inject schema.org JSON-LD manually to avoid re-render loops
-    if (props.schema) {
+    const schema = meta.value.schema;
+    if (schema) {
         schemaScript = document.createElement('script');
         schemaScript.type = 'application/ld+json';
-        schemaScript.textContent = JSON.stringify(Array.isArray(props.schema) ? props.schema : [props.schema]);
+        schemaScript.textContent = JSON.stringify(Array.isArray(schema) ? schema : [schema]);
         document.head.appendChild(schemaScript);
     }
 });
@@ -51,49 +67,31 @@ onUnmounted(() => {
         schemaScript.parentNode.removeChild(schemaScript);
     }
     
-    // Reset hero animation for next page
-    const hero = document.querySelector('.animate_hero');
-    if (hero) {
-        hero.classList.remove('is-transitioned');
-    }
-    
-    // Clean up jarallax instances
-    if (typeof window.jarallax !== 'undefined') {
-        document.querySelectorAll('[data-jarallax], [data-jarallax-video]').forEach((el) => {
-            if (el._jarallax) {
-                el._jarallax.destroy();
-            }
-        });
-    }
-    
-    // Clean up ScrollTrigger instances
-    if (typeof window.ScrollTrigger !== 'undefined') {
-        window.ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-    }
+    destroyTheme();
 });
 </script>
 
 <template>
     <Head>
-        <title>{{ title }}</title>
+        <title>{{ meta.title }}</title>
         
         <!-- Primary Meta Tags -->
-        <meta v-if="description" name="description" :content="description">
-        <meta v-if="keywords" name="keywords" :content="keywords">
+        <meta v-if="meta.description" name="description" :content="meta.description">
+        <meta v-if="meta.keywords" name="keywords" :content="meta.keywords">
         <meta v-if="author" name="author" :content="author">
-        <meta v-if="noIndex" name="robots" content="noindex, nofollow">
+        <meta v-if="meta.noIndex" name="robots" content="noindex, nofollow">
         <meta v-else name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-        <link v-if="canonical" rel="canonical" :href="canonical">
+        <link v-if="meta.canonical" rel="canonical" :href="meta.canonical">
         
         <!-- Open Graph / Facebook -->
         <meta property="og:type" :content="ogType">
         <meta property="og:site_name" :content="siteName">
-        <meta property="og:title" :content="title">
-        <meta v-if="description" property="og:description" :content="description">
-        <meta property="og:image" :content="image || defaultImage">
+        <meta property="og:title" :content="meta.title">
+        <meta v-if="meta.description" property="og:description" :content="meta.description">
+        <meta property="og:image" :content="meta.image || defaultImage">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
-        <meta v-if="canonical" property="og:url" :content="canonical">
+        <meta v-if="meta.canonical" property="og:url" :content="meta.canonical">
         <meta property="og:locale" :content="ogLocaleMap[locale] ?? 'en_US'">
         <meta v-for="loc in alternateLocales" :key="loc" property="og:locale:alternate" :content="ogLocaleMap[loc]">
         
@@ -105,13 +103,13 @@ onUnmounted(() => {
         
         <!-- Twitter -->
         <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" :content="title">
-        <meta v-if="description" name="twitter:description" :content="description">
-        <meta name="twitter:image" :content="image || defaultImage">
+        <meta name="twitter:title" :content="meta.title">
+        <meta v-if="meta.description" name="twitter:description" :content="meta.description">
+        <meta name="twitter:image" :content="meta.image || defaultImage">
         
         <!-- Alternate Languages -->
-        <link v-for="(url, loc) in alternateUrls" :key="loc" rel="alternate" :hreflang="loc" :href="url">
-        <link v-if="Object.keys(alternateUrls).length > 0" rel="alternate" hreflang="x-default" :href="alternateUrls.en || canonical">
+        <link v-for="(url, loc) in meta.alternateUrls" :key="loc" rel="alternate" :hreflang="loc" :href="url">
+        <link v-if="Object.keys(meta.alternateUrls).length > 0" rel="alternate" hreflang="x-default" :href="meta.alternateUrls.en || meta.canonical">
         
         <!-- Additional SEO -->
         <meta name="format-detection" content="telephone=no">

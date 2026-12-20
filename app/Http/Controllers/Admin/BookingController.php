@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Mail\BookingCancelled;
-use App\Mail\BookingConfirmed;
 use App\Models\Booking;
 use App\Models\Room;
-use App\Services\NotificationService;
+use App\Rules\MaxStayLength;
+use App\Services\RoomBookingService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class BookingController extends Controller
@@ -39,12 +40,12 @@ class BookingController extends Controller
             });
         }
 
-        if ($request->filled('date_from')) {
-            $query->where('check_in', '>=', $request->date_from);
+        if ($request->filled('date_from') && strtotime((string) $request->date_from)) {
+            $query->whereDate('check_in', '>=', $request->date_from);
         }
 
-        if ($request->filled('date_to')) {
-            $query->where('check_out', '<=', $request->date_to);
+        if ($request->filled('date_to') && strtotime((string) $request->date_to)) {
+            $query->whereDate('check_out', '<=', $request->date_to);
         }
 
         $bookings = $query->latest()->paginate(20)->withQueryString();
@@ -72,43 +73,47 @@ class BookingController extends Controller
     {
         return Inertia::render('Admin/Bookings/Create', [
             'rooms' => Room::active()->orderBy('sort_order')->get(),
+            'paymentMethods' => Booking::PAYMENT_METHODS,
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, RoomBookingService $bookings)
     {
         $validated = $request->validate([
             'room_id' => 'required|exists:rooms,id',
             'rooms_count' => 'required|integer|min:1|max:100',
             'name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'phone' => 'nullable|string|max:50',
             'passport_id' => 'nullable|string|max:100',
-            'check_in' => 'required|date|after_or_equal:today',
-            'check_out' => 'required|date|after:check_in',
-            'adults' => 'required|integer|min:1',
-            'children' => 'nullable|integer|min:0',
+            'check_in' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in', new MaxStayLength(maxNights: Room::MAX_QUERY_NIGHTS)],
+            'adults' => 'required|integer|min:1|max:500',
+            'children' => 'nullable|integer|min:0|max:500',
             'total_price' => 'nullable|numeric|min:0',
             'deposit_amount' => 'nullable|numeric|min:0',
-            'notes' => 'nullable|string',
-            'special_requests' => 'nullable|string',
-            'status' => 'nullable|string',
-            'payment_status' => 'nullable|string',
-            'payment_method' => 'nullable|string',
+            'notes' => 'nullable|string|max:5000',
+            'special_requests' => 'nullable|string|max:5000',
+            'status' => ['nullable', Rule::in([Booking::STATUS_PENDING, Booking::STATUS_CONFIRMED])],
+            'payment_status' => ['nullable', Rule::in(Booking::PAYMENT_STATUSES)],
+            'payment_method' => ['nullable', Rule::in(Booking::PAYMENT_METHODS)],
         ]);
 
-        $room = Room::with('inventories')->findOrFail($validated['room_id']);
-        $availableRooms = $room->getAvailableUnits($validated['check_in'], $validated['check_out']);
+        $room = Room::findOrFail($validated['room_id']);
+        $this->assertGuestsFit($room, (int) $validated['adults'], (int) ($validated['children'] ?? 0), (int) $validated['rooms_count']);
 
-        if ($availableRooms < $validated['rooms_count']) {
-            return back()->withInput()->withErrors([
-                'rooms_count' => $availableRooms > 0
-                    ? 'Only ' . $availableRooms . ' room(s) of this type are available for these dates.'
-                    : 'No rooms of this type are available for these dates.',
-            ]);
+        $validated['children'] = $validated['children'] ?? 0;
+        $validated['status'] = $validated['status'] ?? Booking::STATUS_PENDING;
+        $validated['payment_status'] = $validated['payment_status'] ?? Booking::PAYMENT_UNPAID;
+        $validated['locale'] = $validated['locale'] ?? 'en';
+
+        // Admins may book inactive room types too; availability is re-checked under a lock.
+        $booking = $bookings->create($validated, activeRoomOnly: false);
+
+        if ($booking->status === Booking::STATUS_CONFIRMED) {
+            $bookings->notifyStatusChange($booking, Booking::STATUS_PENDING);
         }
-
-        $booking = Booking::create($validated);
 
         return redirect()->route('admin.bookings.show', $booking)
             ->with('success', __('Booking created successfully.'));
@@ -118,71 +123,109 @@ class BookingController extends Controller
     {
         return Inertia::render('Admin/Bookings/Show', [
             'booking' => $booking->load(['room', 'roomUnit']),
-            'rooms' => Room::active()->get(),
+            'rooms' => Room::orderBy('sort_order')->get(['id', 'name', 'slug', 'price_per_night', 'discounted_price', 'max_guests', 'quantity', 'is_active']),
+            'allowedTransitions' => $booking->allowedTransitions(),
+            'statuses' => Booking::statuses(),
+            'paymentStatuses' => Booking::PAYMENT_STATUSES,
+            'paymentMethods' => Booking::PAYMENT_METHODS,
         ]);
     }
 
-    public function update(Request $request, Booking $booking)
+    public function update(Request $request, Booking $booking, RoomBookingService $bookings)
     {
         $validated = $request->validate([
-            'room_id' => 'sometimes|exists:rooms,id',
-            'rooms_count' => 'sometimes|integer|min:1|max:100',
-            'name' => 'sometimes|string|max:255',
-            'email' => 'sometimes|email|max:255',
+            'room_id' => 'sometimes|required|exists:rooms,id',
+            'rooms_count' => 'sometimes|required|integer|min:1|max:100',
+            'name' => 'sometimes|required|string|max:255',
+            'last_name' => 'sometimes|nullable|string|max:255',
+            'email' => 'sometimes|required|email|max:255',
             'phone' => 'nullable|string|max:50',
             'passport_id' => 'nullable|string|max:100',
-            'check_in' => 'sometimes|date',
-            'check_out' => 'sometimes|date|after:check_in',
-            'adults' => 'sometimes|integer|min:1',
-            'children' => 'nullable|integer|min:0',
+            'check_in' => 'sometimes|required|date_format:Y-m-d',
+            'check_out' => 'sometimes|required|date_format:Y-m-d',
+            'adults' => 'sometimes|required|integer|min:1|max:500',
+            'children' => 'nullable|integer|min:0|max:500',
             'total_price' => 'nullable|numeric|min:0',
             'deposit_amount' => 'nullable|numeric|min:0',
-            'notes' => 'nullable|string',
-            'special_requests' => 'nullable|string',
-            'status' => 'nullable|string',
-            'payment_status' => 'nullable|string',
-            'payment_method' => 'nullable|string',
+            'notes' => 'nullable|string|max:5000',
+            'special_requests' => 'nullable|string|max:5000',
+            'status' => ['sometimes', 'required', Rule::in(Booking::statuses())],
+            'cancellation_reason' => 'nullable|string|max:255',
+            'payment_status' => ['nullable', Rule::in(Booking::PAYMENT_STATUSES)],
+            'payment_method' => ['nullable', Rule::in(Booking::PAYMENT_METHODS)],
         ]);
 
-        $booking->update($validated);
+        if (array_key_exists('children', $validated) && $validated['children'] === null) {
+            $validated['children'] = 0;
+        }
+
+        $room = Room::find($validated['room_id'] ?? $booking->room_id);
+
+        if ($room) {
+            $this->assertGuestsFit(
+                $room,
+                (int) ($validated['adults'] ?? $booking->adults),
+                (int) ($validated['children'] ?? $booking->children),
+                (int) ($validated['rooms_count'] ?? $booking->rooms_count)
+            );
+        }
+
+        $bookings->update($booking, $validated);
 
         return back()->with('success', __('Booking updated successfully.'));
     }
 
-    public function confirm(Booking $booking)
+    public function confirm(Booking $booking, RoomBookingService $bookings)
     {
-        $booking->confirm();
-        
-        // Load relationships for email
-        $booking->load(['room', 'roomUnit']);
-        
-        // Send confirmation email to guest
-        NotificationService::notifyGuest($booking->email, new BookingConfirmed($booking, $booking->locale ?? 'en'));
-
-        return back()->with('success', __('Booking confirmed successfully.'));
+        return $this->transition($bookings, $booking, Booking::STATUS_CONFIRMED, __('Booking confirmed successfully.'));
     }
 
-    public function cancel(Request $request, Booking $booking)
+    public function cancel(Request $request, Booking $booking, RoomBookingService $bookings)
     {
-        $booking->cancel($request->cancellation_reason);
-        $booking->load('room');
-        NotificationService::notifyGuest($booking->email, new BookingCancelled($booking, $booking->locale ?? 'en'));
+        $request->validate(['cancellation_reason' => 'nullable|string|max:255']);
 
-        return back()->with('success', __('Booking cancelled successfully.'));
+        return $this->transition($bookings, $booking, Booking::STATUS_CANCELLED, __('Booking cancelled successfully.'), $request->cancellation_reason);
     }
 
-    public function checkIn(Booking $booking)
+    public function checkIn(Booking $booking, RoomBookingService $bookings)
     {
-        $booking->checkIn();
-
-        return back()->with('success', __('Guest checked in successfully.'));
+        return $this->transition($bookings, $booking, Booking::STATUS_CHECKED_IN, __('Guest checked in successfully.'));
     }
 
-    public function checkOut(Booking $booking)
+    public function checkOut(Booking $booking, RoomBookingService $bookings)
     {
-        $booking->checkOut();
+        return $this->transition($bookings, $booking, Booking::STATUS_CHECKED_OUT, __('Guest checked out successfully.'));
+    }
 
-        return back()->with('success', __('Guest checked out successfully.'));
+    /**
+     * Run a status change; invalid moves come back as a flash error plus a "status" validation error.
+     */
+    protected function transition(RoomBookingService $bookings, Booking $booking, string $status, string $success, ?string $reason = null)
+    {
+        try {
+            $bookings->transition($booking, $status, $reason);
+        } catch (ValidationException $e) {
+            return back()
+                ->with('error', collect($e->errors())->flatten()->first())
+                ->withErrors($e->errors());
+        }
+
+        return back()->with('success', $success);
+    }
+
+    protected function assertGuestsFit(Room $room, int $adults, int $children, int $roomsCount): void
+    {
+        if ($adults < $roomsCount) {
+            throw ValidationException::withMessages(['adults' => 'Each room needs at least one adult.']);
+        }
+
+        $maxGuests = (int) $room->max_guests * max(1, $roomsCount);
+
+        if ($room->max_guests && $adults + $children > $maxGuests) {
+            throw ValidationException::withMessages([
+                'adults' => 'The selected rooms accommodate a maximum of ' . $maxGuests . ' guests.',
+            ]);
+        }
     }
 
     public function destroy(Booking $booking)

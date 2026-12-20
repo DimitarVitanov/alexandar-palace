@@ -2,6 +2,9 @@
 import { Link } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+const { can } = useCan();
 
 const props = defineProps({
     bookings: Array,
@@ -106,7 +109,7 @@ const getRoomName = (room) => {
             <Link href="/admin/bookings" class="btn-secondary mr-2">
                 <i class="bi bi-list-ul mr-2"></i> List View
             </Link>
-            <Link href="/admin/bookings/create" class="btn-primary">
+            <Link v-if="can('bookings.manage')" href="/admin/bookings/create" class="btn-primary">
                 <i class="bi bi-plus-lg mr-2"></i> New Booking
             </Link>
         </template>

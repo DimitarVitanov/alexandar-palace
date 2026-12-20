@@ -29,24 +29,6 @@ class HomeController extends Controller
         }
 
         $settings = Setting::all()->keyBy('key');
-        $locale = app()->getLocale();
-        
-        $siteName = $this->getSettingValue($settings, 'site_name', config('app.name'));
-        $siteDescription = $this->getSettingValue($settings, 'site_description', 'Luxury Hotel Experience');
-
-        $metaTitle = $this->getTranslatedValue($page->meta_title, $locale) 
-            ?: $siteName . ' - ' . $siteDescription;
-        $metaDescription = $this->getTranslatedValue($page->meta_description, $locale)
-            ?: $siteDescription;
-        $metaKeywords = $this->getTranslatedValue($page->meta_keywords, $locale)
-            ?: 'luxury hotel, accommodation, spa, restaurant, skopje, macedonia';
-
-        $schema = [
-            $this->seoService->getWebsiteSchema(),
-            $this->seoService->getOrganizationSchema(),
-            $this->seoService->getHotelSchema(),
-            $this->seoService->getLocalBusinessSchema(),
-        ];
 
         return Inertia::render('Home', [
             'page' => $page,
@@ -55,39 +37,7 @@ class HomeController extends Controller
             'news' => News::published()->latest()->limit(3)->get(),
             'testimonials' => Testimonial::active()->latest()->limit(6)->get(),
             'settings' => $settings,
-            'seo' => [
-                'title' => $metaTitle,
-                'description' => $metaDescription,
-                'keywords' => $metaKeywords,
-                'image' => $page->meta_image ?: asset('assets/paradise/img/hero_home_1.jpg'),
-                'canonical' => route('home'),
-                'schema' => $schema,
-                'alternateUrls' => [
-                    'en' => route('home', ['locale' => 'en']),
-                    'mk' => route('home', ['locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forPage('home'),
         ]);
-    }
-
-    private function getSettingValue($settings, string $key, $default = '')
-    {
-        $setting = $settings->get($key);
-        if (!$setting) return $default;
-        
-        $value = $setting->value;
-        if (is_array($value)) {
-            return $value[app()->getLocale()] ?? $value['en'] ?? $default;
-        }
-        return $value ?? $default;
-    }
-
-    private function getTranslatedValue($value, string $locale)
-    {
-        if (!$value) return null;
-        if (is_array($value)) {
-            return $value[$locale] ?? $value['en'] ?? null;
-        }
-        return $value;
     }
 }

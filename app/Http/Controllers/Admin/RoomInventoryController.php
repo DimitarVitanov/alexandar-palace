@@ -13,7 +13,7 @@ class RoomInventoryController extends Controller
 {
     public function index(Request $request)
     {
-        $rooms = Room::with(['inventories' => fn ($query) => $query->orderBy('date_from')])
+        $rooms = Room::with(['inventories' => fn ($query) => $query->orderBy('date_from')->orderBy('id')])
             ->orderBy('sort_order')
             ->get();
 
@@ -21,7 +21,7 @@ class RoomInventoryController extends Controller
             ? $rooms->firstWhere('id', (int) $request->room_id)
             : $rooms->first();
 
-        $start = $request->filled('start')
+        $start = $request->filled('start') && strtotime((string) $request->start)
             ? Carbon::parse($request->start)->startOfMonth()
             : Carbon::today()->startOfMonth();
 
@@ -32,7 +32,7 @@ class RoomInventoryController extends Controller
             'rooms' => $rooms->map(fn (Room $room) => [
                 'id' => $room->id,
                 'name' => $room->name,
-                'total_units' => $room->total_units,
+                'base_capacity' => $room->base_capacity,
                 'max_guests' => $room->max_guests,
                 'inventories' => $room->inventories->map(fn (RoomInventory $inventory) => [
                     'id' => $inventory->id,
@@ -40,6 +40,7 @@ class RoomInventoryController extends Controller
                     'date_to' => $inventory->date_to->format('Y-m-d'),
                     'quantity' => $inventory->quantity,
                     'notes' => $inventory->notes,
+                    'updated_at' => optional($inventory->updated_at)->format('Y-m-d H:i'),
                 ]),
             ]),
             'selectedRoomId' => $selectedRoom?->id,

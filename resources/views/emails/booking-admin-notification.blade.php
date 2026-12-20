@@ -39,7 +39,7 @@
         </div>
         <div class="details-row">
             <span class="details-label">Room:</span>
-            <span class="details-value">{{ $booking->room?->name['en'] ?? 'Not specified' }}</span>
+            <span class="details-value">{{ $booking->room?->getTranslation('name', 'en') ?? 'Not specified' }}</span>
         </div>
         @if($booking->roomUnit)
         <div class="details-row">

@@ -2,25 +2,32 @@
 
 namespace App\Traits;
 
+use App\Support\Locales;
+
+/**
+ * Translatable JSON attributes ({"en": "...", "mk": "...", "sr": ..., "tr": ..., "sq": ...}).
+ *
+ * - Reading `$model->title` returns the value for the current locale, falling
+ *   back to the fallback locale (en) when the current locale is missing/empty.
+ * - `$model->getTranslations('title')` returns the full map with every
+ *   configured locale (config/locales.php) - use this in admin forms.
+ * - Locales are additive: older rows that only contain en/mk keep working.
+ */
 trait Translatable
 {
     public function getTranslation(string $attribute, ?string $locale = null): mixed
     {
         $locale = $locale ?? app()->getLocale();
-        $value = $this->getAttributeValue($attribute);
 
-        if (is_array($value)) {
-            return $value[$locale] ?? $value['en'] ?? $value[array_key_first($value)] ?? null;
-        }
+        return Locales::resolve($this->getAttributeValue($attribute), $locale);
+    }
 
-        if (is_string($value)) {
-            $decoded = json_decode($value, true);
-            if (is_array($decoded)) {
-                return $decoded[$locale] ?? $decoded['en'] ?? $decoded[array_key_first($decoded)] ?? null;
-            }
-        }
-
-        return $value;
+    /**
+     * Full translation map for an attribute: ['en' => '...', 'mk' => '...', ...].
+     */
+    public function getTranslations(string $attribute): array
+    {
+        return Locales::normalize($this->getAttributeValue($attribute));
     }
 
     public function getAttribute($key)
@@ -70,7 +77,7 @@ trait Translatable
 
         // Admin edit forms need the raw translation arrays to populate inputs.
         // Check for any admin route that needs raw arrays
-        return ! ($request->routeIs('admin.*.edit') || 
+        return ! ($request->routeIs('admin.*.edit') ||
                   $request->routeIs('admin.homepage.*') ||
                   $request->routeIs('admin.menu.*'));
     }
@@ -78,7 +85,7 @@ trait Translatable
     protected function localizeArrayValue(mixed $value): mixed
     {
         if (is_string($value)) {
-            $decoded = json_decode($value, true);
+            $decoded = Locales::decode($value);
 
             if (is_array($decoded) && $this->isTranslationMap($decoded)) {
                 return $this->resolveTranslationMap($decoded);
@@ -100,33 +107,11 @@ trait Translatable
 
     protected function isTranslationMap(array $value): bool
     {
-        if ($value === []) {
-            return false;
-        }
-
-        $validLocales = ['en', 'mk'];
-
-        foreach ($value as $key => $item) {
-            if (! is_string($key) || ! in_array(strtolower($key), $validLocales, true)) {
-                return false;
-            }
-
-            if (! is_string($item) && ! is_null($item)) {
-                return false;
-            }
-        }
-
-        return true;
+        return Locales::isMap($value);
     }
 
     protected function resolveTranslationMap(array $value): ?string
     {
-        $locale = app()->getLocale();
-        $fallback = config('app.fallback_locale', 'en');
-
-        return $value[$locale]
-            ?? $value[$fallback]
-            ?? $value[array_key_first($value)]
-            ?? null;
+        return Locales::resolve($value, app()->getLocale());
     }
 }

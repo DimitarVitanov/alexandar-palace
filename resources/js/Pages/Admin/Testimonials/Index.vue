@@ -1,6 +1,7 @@
 <script setup>
 import { Link, useForm } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { assetUrl } from '@/Components/Admin/media.js';
 
 const props = defineProps({
     testimonials: Array,
@@ -61,12 +62,13 @@ const destroy = (item) => {
                 
                 <!-- Quote -->
                 <p class="text-slate-600 mb-4 line-clamp-3">
-                    "{{ item.content?.en || item.content || 'No content' }}"
+                    "{{ item.comment || 'No content' }}"
                 </p>
                 
                 <!-- Author -->
                 <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
-                    <div class="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center text-slate-500 font-medium">
+                    <img v-if="item.photo" :src="assetUrl(item.photo)" alt="" class="w-10 h-10 rounded-full object-cover" />
+                    <div v-else class="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center text-slate-500 font-medium">
                         {{ item.name?.charAt(0)?.toUpperCase() || 'A' }}
                     </div>
                     <div class="flex-1">

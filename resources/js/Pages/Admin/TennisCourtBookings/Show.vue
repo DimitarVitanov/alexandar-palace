@@ -1,11 +1,24 @@
 <script setup>
-import { ref } from 'vue';
-import { router, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+// View-only staff (court_bookings.view without court_bookings.manage) cannot change the booking
+const { can } = useCan();
+const canManage = can('court_bookings.manage');
 
 const props = defineProps({
     booking: Object,
+    court: { type: Object, default: null },
+    allowedTransitions: { type: Array, default: () => [] },
 });
+
+const page = usePage();
+const statusError = computed(() => page.props.errors?.status);
+
+// Only the current status and the moves allowed from it
+const statusOptions = computed(() => [props.booking.status, ...props.allowedTransitions]);
 
 const form = useForm({
     status: props.booking.status,
@@ -25,7 +38,7 @@ const confirmBooking = () => {
 };
 
 const cancelBooking = () => {
-    if (confirm('Are you sure you want to cancel this booking?')) {
+    if (confirm('Cancel this booking? The customer will be notified by email.')) {
         router.post(`/admin/tennis-court-bookings/${props.booking.id}/cancel`);
     }
 };
@@ -75,8 +88,12 @@ const formatDateTime = (datetime) => {
 </script>
 
 <template>
-    <AdminLayout title="Booking Details">
+    <AdminLayout>
+        <template #title>Court Booking #{{ booking.id }}</template>
         <div class="container-fluid py-4">
+            <div v-if="statusError" class="alert alert-danger mb-4 px-4 py-3 rounded-xl text-sm bg-red-50 border border-red-200 text-red-700">
+                {{ statusError }}
+            </div>
             <div class="row">
                 <div class="col-lg-8">
                     <!-- Booking Details Card -->
@@ -133,8 +150,12 @@ const formatDateTime = (datetime) => {
                                             <td>{{ formatTime(booking.start_time) }} - {{ formatTime(booking.end_time) }}</td>
                                         </tr>
                                         <tr>
+                                            <th>Court:</th>
+                                            <td>{{ court?.name || `#${booking.court_number}` }}<span v-if="(booking.units || 1) > 1" class="text-muted"> ({{ booking.units }} units)</span></td>
+                                        </tr>
+                                        <tr>
                                             <th>Players:</th>
-                                            <td>{{ booking.players }}</td>
+                                            <td>{{ booking.players }}<span v-if="court?.max_players" class="text-muted"> / max {{ court.max_players }}</span></td>
                                         </tr>
                                         <tr v-if="booking.total_price !== null">
                                             <th>Total price:</th>
@@ -173,14 +194,15 @@ const formatDateTime = (datetime) => {
                         </div>
                         <div class="card-body">
                             <form @submit.prevent="updateBooking">
+                              <fieldset :disabled="!canManage">
                                 <div class="mb-3">
                                     <label class="form-label">Status</label>
                                     <select v-model="form.status" class="form-select">
-                                        <option value="pending">Pending</option>
-                                        <option value="confirmed">Confirmed</option>
-                                        <option value="cancelled">Cancelled</option>
-                                        <option value="completed">Completed</option>
+                                        <option v-for="status in statusOptions" :key="status" :value="status">
+                                            {{ status.charAt(0).toUpperCase() + status.slice(1) }}{{ status === booking.status ? ' (current)' : '' }}
+                                        </option>
                                     </select>
+                                    <small class="text-muted">Confirming or cancelling here also emails the customer.</small>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label">Internal Notes</label>
@@ -191,9 +213,10 @@ const formatDateTime = (datetime) => {
                                         placeholder="Add internal notes about this booking..."
                                     ></textarea>
                                 </div>
-                                <button type="submit" class="btn btn-primary" :disabled="form.processing">
+                                <button v-if="canManage" type="submit" class="btn btn-primary" :disabled="form.processing">
                                     <i class="bi bi-save me-1"></i> Save Changes
                                 </button>
+                              </fieldset>
                             </form>
                         </div>
                     </div>
@@ -208,14 +231,14 @@ const formatDateTime = (datetime) => {
                         <div class="card-body">
                             <div class="d-grid gap-2">
                                 <button 
-                                    v-if="booking.status === 'pending'"
+                                    v-if="canManage && allowedTransitions.includes('confirmed')"
                                     class="btn btn-success" 
                                     @click="confirmBooking"
                                 >
                                     <i class="bi bi-check-circle me-1"></i> Confirm Booking
                                 </button>
                                 <button 
-                                    v-if="booking.status === 'pending'"
+                                    v-if="canManage && allowedTransitions.includes('cancelled')"
                                     class="btn btn-warning" 
                                     @click="cancelBooking"
                                 >

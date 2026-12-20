@@ -33,6 +33,47 @@ class UserFactory extends Factory
         ];
     }
 
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_admin' => true,
+            'role' => 'admin',
+        ]);
+    }
+
+    /**
+     * Staff role from config/permissions.php: admin, manager, receptionist or custom.
+     *
+     * @param  array<int, string>|null  $permissions  only used by the custom role
+     */
+    public function role(string $role, ?array $permissions = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => $role,
+            'permissions' => $role === 'custom' ? ($permissions ?? []) : null,
+        ]);
+    }
+
+    public function manager(): static
+    {
+        return $this->role('manager');
+    }
+
+    public function receptionist(): static
+    {
+        return $this->role('receptionist');
+    }
+
+    /**
+     * "Specific user" with exactly these permissions.
+     *
+     * @param  array<int, string>  $permissions
+     */
+    public function withPermissions(array $permissions): static
+    {
+        return $this->role('custom', $permissions);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */

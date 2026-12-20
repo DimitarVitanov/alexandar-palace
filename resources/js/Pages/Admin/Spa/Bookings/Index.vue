@@ -2,6 +2,10 @@
 import { Link, useForm, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import AdminLayout from '../../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+const { can } = useCan();
+const canManage = can('spa_bookings.manage');
 
 const props = defineProps({
     bookings: Object,
@@ -88,10 +92,10 @@ const getServiceName = (service) => {
             <Link href="/admin/spa/bookings/calendar" class="btn-secondary mr-2">
                 <i class="bi bi-calendar3 mr-2"></i> Calendar
             </Link>
-            <Link href="/admin/spa/services" class="btn-secondary mr-2">
+            <Link v-if="can('spa_services.manage')" href="/admin/spa/services" class="btn-secondary mr-2">
                 <i class="bi bi-flower1 mr-2"></i> Services
             </Link>
-            <Link href="/admin/spa/bookings/create" class="btn-primary">
+            <Link v-if="canManage" href="/admin/spa/bookings/create" class="btn-primary">
                 <i class="bi bi-plus-lg mr-2"></i> New Booking
             </Link>
         </template>
@@ -234,16 +238,16 @@ const getServiceName = (service) => {
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="flex items-center justify-end gap-1">
-                                    <button v-if="item.status === 'pending'" @click="confirmBooking(item)" class="p-1.5 text-green-600 hover:bg-green-50 rounded-lg" title="Confirm">
+                                    <button v-if="canManage && item.status === 'pending'" @click="confirmBooking(item)" class="p-1.5 text-green-600 hover:bg-green-50 rounded-lg" title="Confirm">
                                         <i class="bi bi-check-lg"></i>
                                     </button>
                                     <Link :href="`/admin/spa/bookings/${item.id}`" class="p-1.5 text-slate-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg" title="View">
                                         <i class="bi bi-eye"></i>
                                     </Link>
-                                    <button v-if="item.status !== 'cancelled'" @click="cancelBooking(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Cancel">
+                                    <button v-if="canManage && ['pending', 'confirmed'].includes(item.status)" @click="cancelBooking(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Cancel">
                                         <i class="bi bi-x-circle"></i>
                                     </button>
-                                    <button @click="destroy(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Delete">
+                                    <button v-if="canManage" @click="destroy(item)" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg" title="Delete">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>

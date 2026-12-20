@@ -20,7 +20,7 @@
         </div>
         <div class="details-row">
             <span class="details-label">{{ $isMk ? 'Соба:' : 'Room:' }}</span>
-            <span class="details-value">{{ $booking->room?->name['en'] ?? 'Selected room' }}</span>
+            <span class="details-value">{{ $booking->room?->getTranslation('name', $bookingLocale) ?? ($isMk ? 'Избрана соба' : 'Selected room') }}</span>
         </div>
         <div class="details-row">
             <span class="details-label">{{ $isMk ? 'Баран престој:' : 'Requested stay:' }}</span>

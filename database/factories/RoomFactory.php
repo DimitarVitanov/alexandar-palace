@@ -17,7 +17,7 @@ class RoomFactory extends Factory
         ];
 
         return [
-            'slug' => Str::slug($name['en']),
+            'slug' => Str::slug($name['en']) . '-' . Str::lower(Str::random(6)),
             'name' => $name,
             'description' => [
                 'en' => fake()->paragraphs(3, true),
@@ -29,6 +29,10 @@ class RoomFactory extends Factory
             ],
             'amenities' => fake()->randomElements(['wifi', 'parking', 'pool', 'tv', 'ac', 'minibar'], 4),
             'price_per_night' => fake()->numberBetween(80, 500),
+            'discounted_price' => null,
+            'quantity' => 5,
+            'total_units' => 5,
+            'available_quantity' => 5,
             'max_guests' => fake()->numberBetween(2, 6),
             'bedrooms' => fake()->numberBetween(1, 3),
             'bathrooms' => fake()->numberBetween(1, 2),
@@ -37,5 +41,22 @@ class RoomFactory extends Factory
             'is_active' => true,
             'is_featured' => fake()->boolean(30),
         ];
+    }
+
+    /**
+     * Number of rooms of this type (base capacity).
+     */
+    public function quantity(int $quantity): static
+    {
+        return $this->state(fn () => [
+            'quantity' => $quantity,
+            'total_units' => $quantity,
+            'available_quantity' => $quantity,
+        ]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn () => ['is_active' => false]);
     }
 }

@@ -2,7 +2,10 @@
 import { ref } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import Layout from '../Layout.vue';
-import BilingualInput from '@/Components/Admin/BilingualInput.vue';
+import LocaleInput from '@/Components/Admin/LocaleInput.vue';
+import ImagePicker from '@/Components/Admin/ImagePicker.vue';
+import { localeMap } from '@/Components/Admin/locales.js';
+import { assetUrl } from '@/Components/Admin/media.js';
 
 const props = defineProps({
     categories: Array,
@@ -15,18 +18,18 @@ const editingItem = ref(null);
 const selectedCategoryId = ref(null);
 
 const categoryForm = useForm({
-    name: { en: '', mk: '' },
-    banner_title: { en: '', mk: '' },
-    banner_subtitle: { en: '', mk: '' },
-    banner_description: { en: '', mk: '' },
+    name: localeMap(),
+    banner_title: localeMap(),
+    banner_subtitle: localeMap(),
+    banner_description: localeMap(),
     banner_image: '',
     sort_order: 0,
     is_active: true,
 });
 
 const itemForm = useForm({
-    name: { en: '', mk: '' },
-    description: { en: '', mk: '' },
+    name: localeMap(),
+    description: localeMap(),
     price: 0,
     image: '',
     large_image: '',
@@ -37,10 +40,10 @@ const itemForm = useForm({
 const openCategoryModal = (category = null) => {
     editingCategory.value = category;
     if (category) {
-        categoryForm.name = category.name || { en: '', mk: '' };
-        categoryForm.banner_title = category.banner_title || { en: '', mk: '' };
-        categoryForm.banner_subtitle = category.banner_subtitle || { en: '', mk: '' };
-        categoryForm.banner_description = category.banner_description || { en: '', mk: '' };
+        categoryForm.name = localeMap(category.name);
+        categoryForm.banner_title = localeMap(category.banner_title);
+        categoryForm.banner_subtitle = localeMap(category.banner_subtitle);
+        categoryForm.banner_description = localeMap(category.banner_description);
         categoryForm.banner_image = category.banner_image || '';
         categoryForm.sort_order = category.sort_order || 0;
         categoryForm.is_active = category.is_active ?? true;
@@ -54,8 +57,8 @@ const openItemModal = (categoryId, item = null) => {
     selectedCategoryId.value = categoryId;
     editingItem.value = item;
     if (item) {
-        itemForm.name = item.name || { en: '', mk: '' };
-        itemForm.description = item.description || { en: '', mk: '' };
+        itemForm.name = localeMap(item.name);
+        itemForm.description = localeMap(item.description);
         itemForm.price = item.price || 0;
         itemForm.image = item.image || '';
         itemForm.large_image = item.large_image || '';
@@ -159,7 +162,7 @@ const deleteItem = (item) => {
                         <tbody>
                             <tr v-for="item in category.items" :key="item.id" class="border-b last:border-0">
                                 <td class="py-2">
-                                    <img v-if="item.image" :src="`/assets/paradise/${item.image}`" class="w-12 h-12 object-cover rounded" />
+                                    <img v-if="item.image" :src="assetUrl(item.image)" class="w-12 h-12 object-cover rounded" />
                                     <div v-else class="w-12 h-12 bg-slate-200 rounded flex items-center justify-center text-slate-400">
                                         <i class="bi bi-image"></i>
                                     </div>
@@ -205,13 +208,12 @@ const deleteItem = (item) => {
                         <h3 class="text-lg font-semibold">{{ editingCategory ? 'Edit Category' : 'Add Category' }}</h3>
                     </div>
                     <form @submit.prevent="saveCategory" class="p-6 space-y-4">
-                        <BilingualInput v-model="categoryForm.name" label="Category Name" required />
-                        <BilingualInput v-model="categoryForm.banner_subtitle" label="Banner Subtitle" />
-                        <BilingualInput v-model="categoryForm.banner_title" label="Banner Title" />
-                        <BilingualInput v-model="categoryForm.banner_description" label="Banner Description" />
+                        <LocaleInput v-model="categoryForm.name" name="name" :errors="categoryForm.errors" label="Category Name" required />
+                        <LocaleInput v-model="categoryForm.banner_subtitle" label="Banner Subtitle" />
+                        <LocaleInput v-model="categoryForm.banner_title" label="Banner Title" />
+                        <LocaleInput v-model="categoryForm.banner_description" label="Banner Description" />
                         <div>
-                            <label class="block text-sm font-medium mb-1">Banner Image Path</label>
-                            <input v-model="categoryForm.banner_image" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="img/restaurant/banner_bg.jpg" />
+                            <ImagePicker v-model="categoryForm.banner_image" label="Banner Image" placeholder="img/restaurant/banner_bg.jpg" :error="categoryForm.errors.banner_image" />
                         </div>
                         <div class="flex gap-4">
                             <div class="flex-1">
@@ -242,21 +244,15 @@ const deleteItem = (item) => {
                         <h3 class="text-lg font-semibold">{{ editingItem ? 'Edit Menu Item' : 'Add Menu Item' }}</h3>
                     </div>
                     <form @submit.prevent="saveItem" class="p-6 space-y-4">
-                        <BilingualInput v-model="itemForm.name" label="Item Name" required />
-                        <BilingualInput v-model="itemForm.description" label="Description" />
+                        <LocaleInput v-model="itemForm.name" name="name" :errors="itemForm.errors" label="Item Name" required />
+                        <LocaleInput v-model="itemForm.description" label="Description" />
                         <div>
-                            <label class="block text-sm font-medium mb-1">Price ($)</label>
+                            <label class="block text-sm font-medium mb-1">Price</label>
                             <input v-model="itemForm.price" type="number" step="0.01" min="0" class="w-full border border-slate-300 rounded-lg px-3 py-2" required />
                         </div>
                         <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Image Path</label>
-                                <input v-model="itemForm.image" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="img/restaurant/1.jpg" />
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-1">Large Image Path</label>
-                                <input v-model="itemForm.large_image" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="img/restaurant/large/1.jpg" />
-                            </div>
+                            <ImagePicker v-model="itemForm.image" label="Image" aspect="square" placeholder="img/restaurant/1.jpg" :error="itemForm.errors.image" />
+                            <ImagePicker v-model="itemForm.large_image" label="Large Image" aspect="square" placeholder="img/restaurant/large/1.jpg" :error="itemForm.errors.large_image" />
                         </div>
                         <div class="flex gap-4">
                             <div class="flex-1">

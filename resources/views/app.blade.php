@@ -5,11 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
+    @php
+        $isAdmin = str_starts_with($page['component'], 'Admin/');
+        // Hero image (Largest Contentful Paint): preloaded here so it downloads
+        // alongside the JavaScript, and passed to the page as the `lcp` prop.
+        $lcp = $isAdmin ? null : \App\Support\HeroImage::forPage($page['component'], $page['props']);
+        if ($lcp) {
+            $page['props']['lcp'] = $lcp;
+        }
+    @endphp
+
+    @if ($lcp)
+        <link rel="preload" as="image" fetchpriority="high" href="{{ $lcp['src'] }}" @if ($lcp['srcset']) imagesrcset="{{ $lcp['srcset'] }}" imagesizes="{{ $lcp['sizes'] }}" @endif>
+    @endif
+    @unless ($isAdmin)
+        <link rel="preload" as="font" type="font/woff2" href="/assets/paradise/fonts/montserrat-{{ app()->getLocale() === 'mk' ? 'cyrillic' : 'latin' }}-wght-normal.woff2" crossorigin>
+    @endunless
+
+    @unless ($isAdmin)
+        @include('partials.seo-head')
+    @endunless
     @inertiaHead
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    @if ($page['component'] === 'MenuOfTheDay')
+        {{-- Page-specific stylesheet (has global rules, so not bundled); loaded up front to avoid a layout jump --}}
+        <link rel="stylesheet" href="{{ asset('assets/paradise/css/day_menu.css') }}" data-day-menu="true">
+    @endif
 
     <link rel="shortcut icon" href="{{ asset('assets/paradise/img/favicon.png') }}" type="image/png">
     <link rel="apple-touch-icon" href="{{ asset('assets/paradise/img/apple-touch-icon-57x57-precomposed.png') }}">
@@ -17,52 +38,18 @@
     <link rel="apple-touch-icon" sizes="114x114" href="{{ asset('assets/paradise/img/apple-touch-icon-114x114-precomposed.png') }}">
     <link rel="apple-touch-icon" sizes="144x144" href="{{ asset('assets/paradise/img/apple-touch-icon-144x144-precomposed.png') }}">
 
-    @vite(['resources/js/app.js'])
-
-    <link href="{{ asset('assets/paradise/css/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('assets/paradise/css/style.css') }}" rel="stylesheet">
-    <link href="{{ asset('assets/paradise/css/vendors.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('assets/paradise/css/custom.css') }}" rel="stylesheet">
+    {{-- One bundled stylesheet (Tailwind + theme CSS, see resources/css/theme.css) and the scripts for this page --}}
+    @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
 </head>
 <body class="@yield('body_class', '')">
-    <div id="preloader">
-        <div data-loader="circle-side"></div>
-    </div>
-
     @inertia
 
-    <div class="progress-wrap">
-        <svg class="progress-circle svg-content" width="100%" height="100%" viewBox="-1 -1 102 102">
-            <path d="M50,1 a49,49 0 0,1 0,98 a49,49 0 0,1 0,-98"/>
-        </svg>
-    </div>
-
-    <script>
-        (function () {
-            function hidePreloader() {
-                var preloader = document.getElementById('preloader');
-                if (preloader) {
-                    preloader.classList.add('loaded');
-                }
-                var loader = document.querySelector('[data-loader="circle-side"]');
-                if (loader) {
-                    loader.style.opacity = '0';
-                    loader.style.transition = 'opacity 0.2s ease';
-                }
-                var hero = document.querySelector('.animate_hero');
-                if (hero) {
-                    hero.classList.add('is-transitioned');
-                }
-            }
-            if (document.readyState === 'complete') {
-                hidePreloader();
-            } else {
-                window.addEventListener('load', hidePreloader);
-                setTimeout(hidePreloader, 800);
-            }
-        })();
-    </script>
-    <script src="{{ asset('assets/paradise/js/common_scripts.js') }}" defer></script>
-    <script src="{{ asset('assets/paradise/js/easepick.js') }}" defer></script>
+    @unless ($isAdmin)
+        <div class="progress-wrap">
+            <svg class="progress-circle svg-content" width="100%" height="100%" viewBox="-1 -1 102 102" aria-hidden="true">
+                <path d="M50,1 a49,49 0 0,1 0,98 a49,49 0 0,1 0,-98"/>
+            </svg>
+        </div>
+    @endunless
 </body>
 </html>

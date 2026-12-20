@@ -21,9 +21,21 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            $user = $request->user();
+
+            // Only staff (any role) may sign in; the site has no public accounts.
+            if (! $user->isStaff()) {
+                Auth::logout();
+
+                return back()->withErrors([
+                    'email' => 'This account does not have access to the admin panel.',
+                ])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
 
-            return redirect()->intended('/admin');
+            // Dashboard when allowed, otherwise the first page the role may open.
+            return redirect()->intended($user->adminHomeUrl() ?? '/admin');
         }
 
         return back()->withErrors([

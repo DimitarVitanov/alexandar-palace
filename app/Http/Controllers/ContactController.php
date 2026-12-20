@@ -24,51 +24,14 @@ class ContactController extends Controller
         $page = Page::with('sections')->where('slug', 'contacts')->active()->first();
         $settings = Setting::all()->keyBy('key');
         $rooms = Room::where('is_active', true)->orderBy('sort_order')->get();
-        $siteName = $this->getSettingValue($settings, 'site_name', config('app.name'));
-
-        $breadcrumbs = [
-            ['name' => 'Home', 'url' => route('home')],
-            ['name' => 'Contact Us'],
-        ];
 
         return Inertia::render('Contact', [
             'page' => $page,
             'sections' => $page?->sections->keyBy('key'),
             'rooms' => $rooms,
             'settings' => $settings,
-            'seo' => [
-                'title' => __('Contact Us') . ' | ' . $siteName,
-                'description' => __('Contact :hotel for reservations, inquiries, and information. We are here to help you plan your perfect stay.', ['hotel' => $siteName]),
-                'keywords' => 'contact hotel, reservations, ' . strtolower($siteName) . ', hotel inquiry, book hotel',
-                'canonical' => route('contacts'),
-                'schema' => [
-                    $this->seoService->getBreadcrumbSchema($breadcrumbs),
-                    $this->seoService->getLocalBusinessSchema(),
-                    [
-                        '@context' => 'https://schema.org',
-                        '@type' => 'ContactPage',
-                        'name' => 'Contact ' . $siteName,
-                        'url' => route('contacts'),
-                    ],
-                ],
-                'alternateUrls' => [
-                    'en' => route('contacts', ['locale' => 'en']),
-                    'mk' => route('contacts', ['locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forPage('contacts', ['schema' => [$this->seoService->getLocalBusinessSchema()]]),
         ]);
-    }
-
-    private function getSettingValue($settings, string $key, $default = '')
-    {
-        $setting = $settings->get($key);
-        if (!$setting) return $default;
-        
-        $value = $setting->value;
-        if (is_array($value)) {
-            return $value[app()->getLocale()] ?? $value['en'] ?? $default;
-        }
-        return $value ?? $default;
     }
 
     public function store(Request $request)

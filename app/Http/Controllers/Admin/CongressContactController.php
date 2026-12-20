@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CongressContact;
 use App\Models\Setting;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -28,8 +29,7 @@ class CongressContactController extends Controller
             ->withQueryString();
 
         // Get current email recipients setting
-        $emailRecipients = Setting::where('key', 'congress_contact_emails')->first()?->value 
-            ?? 'vitanov1@yahoo.com';
+        $emailRecipients = NotificationService::recipientsAsString('congress_contact_emails');
 
         return Inertia::render('Admin/CongressContacts/Index', [
             'contacts' => $contacts,
@@ -60,8 +60,16 @@ class CongressContactController extends Controller
     public function updateRecipients(Request $request)
     {
         $validated = $request->validate([
-            'emails' => 'required|string',
+            'emails' => 'required|string|max:2000',
         ]);
+
+        $emails = NotificationService::normaliseEmails($validated['emails']);
+
+        if (! $emails) {
+            return back()->withErrors(['emails' => 'Enter at least one valid email address.']);
+        }
+
+        $validated['emails'] = implode(', ', $emails);
 
         Setting::updateOrCreate(
             ['key' => 'congress_contact_emails'],

@@ -305,6 +305,10 @@ class RoomsAndSuitesSeeder extends Seeder
         ];
 
         foreach ($rooms as $roomData) {
+            // "quantity" is the base capacity used for availability; keep the legacy columns equal to it
+            $roomData['quantity'] ??= $roomData['total_units'] ?? 1;
+            $roomData['total_units'] = $roomData['available_quantity'] = $roomData['quantity'];
+
             Room::create($roomData);
         }
 

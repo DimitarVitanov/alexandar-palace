@@ -1,10 +1,14 @@
 <script setup>
-import { ref, onMounted, nextTick } from 'vue';
+import { ref, onMounted } from 'vue';
+import { effectivePrice } from '@/utils/roomPrice';
 import { useForm, Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/Components/Frontend/Layout.vue';
 import BookingSection from '@/Components/Frontend/BookingSection.vue';
 import { useLocale } from '@/composables/useLocale';
+import { useOnlineBooking } from '@/composables/useOnlineBooking';
+import { responsiveImage, responsiveUrl } from '@/composables/useResponsiveImage';
+import { afterLoad, loadEasepick, labelEasepick } from '@/theme/loader';
 
 const props = defineProps({
     page: Object,
@@ -14,10 +18,13 @@ const props = defineProps({
     testimonials: Array,
     settings: Object,
     seo: Object,
+    // Hero poster (preloaded in app.blade.php, see App\Support\HeroImage)
+    lcp: Object,
 });
 
 const { t } = useI18n();
 const { locale, ml } = useLocale();
+const { onlineBooking, comingSoon } = useOnlineBooking();
 
 const hero = props.sections?.hero;
 const about = props.sections?.about;
@@ -59,63 +66,54 @@ const submitHeroBooking = () => {
     window.location.href = `/rooms?${params.toString()}`;
 };
 
-// Initialize hero date picker
-onMounted(() => {
-    nextTick(() => {
-        if (typeof window.easepick !== 'undefined') {
-            const element = document.getElementById('hero_dates');
-            if (element) {
-                new window.easepick.create({
-                    element: element,
-                    css: ['/assets/paradise/css/daterangepicker_v2.css'],
-                    format: 'DD/MM/YYYY',
-                    calendars: 2,
-                    grid: 2,
-                    zIndex: 9999,
-                    plugins: ['RangePlugin', 'LockPlugin'],
-                    RangePlugin: {
-                        tooltipNumber(num) {
-                            return num - 1;
-                        },
-                        locale: {
-                            one: 'night',
-                            other: 'nights',
-                        },
-                    },
-                    LockPlugin: {
-                        minDate: new Date(),
-                        minDays: 1,
-                    },
-                    setup(picker) {
-                        picker.on('select', (e) => {
-                            if (e.detail.start) {
-                                heroCheckIn.value = e.detail.start.format('YYYY-MM-DD');
-                            }
-                            if (e.detail.end) {
-                                heroCheckOut.value = e.detail.end.format('YYYY-MM-DD');
-                            }
-                        });
-                    }
-                });
-            }
-        }
-    });
-});
-
-const asset = (path) => `/assets/paradise/${path}`;
-
-const mobileVideo = ref(null);
-
-// Force play mobile video on mount
-onMounted(() => {
-    nextTick(() => {
-        if (mobileVideo.value && isMobile()) {
-            mobileVideo.value.play().catch(() => {
-                // Autoplay blocked, video will show poster
+// Hero date picker: the script loads after the page has loaded (or right away
+// if the visitor taps the field first)
+let heroPicker = null;
+const initHeroPicker = async () => {
+    if (heroPicker) return heroPicker;
+    const easepick = await loadEasepick();
+    const element = document.getElementById('hero_dates');
+    if (!element || heroPicker) return heroPicker;
+    heroPicker = new easepick.create({
+        element: element,
+        css: ['/assets/paradise/css/daterangepicker_v2.css'],
+        format: 'DD/MM/YYYY',
+        calendars: 2,
+        grid: 2,
+        zIndex: 9999,
+        plugins: ['RangePlugin', 'LockPlugin'],
+        RangePlugin: {
+            tooltipNumber(num) {
+                return num - 1;
+            },
+            locale: {
+                one: 'night',
+                other: 'nights',
+            },
+        },
+        LockPlugin: {
+            minDate: new Date(),
+            minDays: 1,
+        },
+        setup(picker) {
+            labelEasepick(picker);
+            picker.on('select', (e) => {
+                if (e.detail.start) {
+                    heroCheckIn.value = e.detail.start.format('YYYY-MM-DD');
+                }
+                if (e.detail.end) {
+                    heroCheckOut.value = e.detail.end.format('YYYY-MM-DD');
+                }
             });
         }
     });
-});
+    return heroPicker;
+};
+const openHeroPicker = async () => (await initHeroPicker())?.show();
+onMounted(() => afterLoad().then(initHeroPicker));
+
+const asset = (path) => `/assets/paradise/${path}`;
+
 
 const formatPrice = (price) => {
     const num = Number(price);
@@ -131,6 +129,15 @@ const getHeroVideo = () => {
     return hero?.video || 'video/hero_video.mp4';
 };
 
+// Hero video: a plain <video> in the poster's box, added after the page has loaded.
+// (Jarallax resized its video player once the video's size was known, a large layout shift.)
+const heroVideo = ref(null);
+const heroVideoPlaying = ref(false);
+onMounted(() => afterLoad().then(() => {
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reducedMotion && !navigator.connection?.saveData) heroVideo.value = asset(getHeroVideo());
+}));
+
 const getRoomImage = (room) => {
     if (isMobile()) {
         if (room.slug === 'single-room') return 'img/rooms/single-two-mobile.webp';
@@ -138,6 +145,9 @@ const getRoomImage = (room) => {
     }
     return room.featured_image;
 };
+
+// Room card backgrounds are applied lazily (data-background) at a fitting size
+const roomBackground = (room, index) => `url(${responsiveUrl(getRoomImage(room), index === 0 && !isMobile() ? 1200 : 768)})`;
 </script>
 
 <template>
@@ -151,17 +161,24 @@ const getRoomImage = (room) => {
         :alternateUrls="seo.alternateUrls"
         :hideBookingSection="true"
     >
-        <div class="hero home-search full-height jarallax" :data-jarallax-video="`mp4:/assets/paradise/${getHeroVideo()}`" data-speed="0.2">
+        <div class="hero home-search full-height jarallax">
+            <!-- Poster frame: shown immediately, the video fades in over it once it plays -->
+            <img v-if="lcp" class="jarallax-img" :src="lcp.src" :srcset="lcp.srcset" :sizes="lcp.sizes" alt="" fetchpriority="high">
+            <video v-if="heroVideo" class="jarallax-img hero-video" :class="{ 'is-playing': heroVideoPlaying }" muted autoplay loop playsinline preload="auto" aria-hidden="true" tabindex="-1" :src="heroVideo" @loadeddata="(e) => e.target.play().catch(() => {})" @playing="heroVideoPlaying = true"></video>
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">{{ hero?.subtitle || t('home.hero_small') }}</small>
                     <h3 class="slide-animated two" v-html="hero?.title || t('home.hero_title')"></h3>
-                    <div class="row justify-content-center slide-animated three">
+                    <div v-if="!onlineBooking" class="slide-animated three">
+                        <p class="hero-coming-soon">{{ comingSoon.title }}</p>
+                        <Link href="/contacts" class="btn_1">{{ comingSoon.contact }}</Link>
+                    </div>
+                    <div v-else class="row justify-content-center slide-animated three">
                         <div class="col-xl-12">
                             <form class="row g-0 booking_form" @submit.prevent="submitHeroBooking">
                                 <div class="col-lg-5">
                                     <div class="form-group">
-                                        <input class="form-control" type="text" id="hero_dates" :placeholder="t('home.check_in_out')" readonly>
+                                        <input class="form-control" type="text" id="hero_dates" :placeholder="t('home.check_in_out')" :aria-label="t('home.check_in_out')" readonly @click="openHeroPicker" @focus="openHeroPicker">
                                         <i class="bi bi-calendar2"></i>
                                     </div>
                                 </div>
@@ -189,7 +206,7 @@ const getRoomImage = (room) => {
                     </div>
                 </div>
                 <div class="mouse_wp slide-animated four">
-                    <a href="#first_section" class="btn_scrollto">
+                    <a href="#first_section" class="btn_scrollto" aria-label="Scroll down">
                         <div class="mouse"></div>
                     </a>
                 </div>
@@ -202,10 +219,10 @@ const getRoomImage = (room) => {
                     <div class="col-lg-5">
                         <div class="parallax_wrapper">
 
-                            <img :src="asset('img/about-1.webp')" :alt="about?.title || ml({ en: 'About Us', mk: 'За Нас', sr: 'O Nama', tr: 'Hakkımızda', sq: 'Rreth Nesh' })" class="img-fluid rounded-img">
+                            <img v-defer loading="lazy" decoding="async" :src="asset('img/about-1.webp')" :alt="about?.title || ml({ en: 'About Us', mk: 'За Нас', sr: 'O Nama', tr: 'Hakkımızda', sq: 'Rreth Nesh' })" class="img-fluid rounded-img">
                             <div data-cue="slideInUp" class="img_over">
                                 <span>
-                                    <img :src="asset('img/about-us-two.webp')" :alt="about?.title || ml({ en: 'About Us', mk: 'За Нас', sr: 'O Nama', tr: 'Hakkımızda', sq: 'Rreth Nesh' })" class="rounded-img">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/about-us-two.webp')" :alt="about?.title || ml({ en: 'About Us', mk: 'За Нас', sr: 'O Nama', tr: 'Hakkımızda', sq: 'Rreth Nesh' })" class="rounded-img">
                                 </span>
                             </div>
                         </div>
@@ -225,15 +242,12 @@ const getRoomImage = (room) => {
             <div class="pinned-image pinned-image--medium">
                 <div class="pinned-image__container" id="section_video">
                     <!-- Desktop video (hidden on mobile) -->
-                    <video autoplay loop muted playsinline id="video_home" class="d-none d-md-block">
+                    <video loop muted playsinline preload="none" id="video_home" class="d-none d-md-block">
                         <source :src="asset('video/swimming_pool_2.mp4')" type="video/mp4">
-                        <source :src="asset('video/swimming_pool_2.webm')" type="video/webm">
-                        <source :src="asset('video/swimming_pool_2.ogv')" type="video/ogg">
                     </video>
                     <!-- Mobile video (smaller file, shown only on mobile) -->
-                    <video ref="mobileVideo" autoplay loop muted playsinline webkit-playsinline id="video_home_mobile" class="d-block d-md-none" :poster="asset('video/edited1-scaled.jpg')" style="width: 100%; height: 100%; object-fit: cover;">
+                    <video loop muted playsinline webkit-playsinline preload="none" id="video_home_mobile" class="d-block d-md-none" style="width: 100%; height: 100%; object-fit: cover;">
                         <source :src="asset('video/swimming_pool_2.mp4')" type="video/mp4">
-                        <source :src="asset('video/swimming_pool_2.webm')" type="video/webm">
                     </video>
                     <div class="pinned-image__container-overlay"></div>
                 </div>
@@ -255,9 +269,9 @@ const getRoomImage = (room) => {
                 <div v-for="(room, index) in rooms.slice(0, 3)" :key="room.id" :class="index === 0 ? 'col-xl-6 col-lg-12 col-md-12 col-sm-12' : 'col-xl-3 col-lg-6 col-md-6 col-sm-6'">
                     <Link :href="`/rooms/${room.slug}`" class="box_cat_rooms">
                         <figure>
-                            <div class="background-image" :style="{ backgroundImage: `url(${asset(getRoomImage(room))})` }"></div>
+                            <div class="background-image" :data-background="roomBackground(room, index)"></div>
                             <div class="info">
-                                <small>{{ ml({ en: `From €${formatPrice(room.price_per_night)}/night`, mk: `Од €${formatPrice(room.price_per_night)}/ноќ`, sr: `Od €${formatPrice(room.price_per_night)}/noć`, tr: `Gecelik €${formatPrice(room.price_per_night)}'dan itibaren`, sq: `Nga €${formatPrice(room.price_per_night)}/nata` }) }}</small>
+                                <small>{{ ml({ en: `From €${formatPrice(effectivePrice(room))}/night`, mk: `Од €${formatPrice(effectivePrice(room))}/ноќ`, sr: `Od €${formatPrice(effectivePrice(room))}/noć`, tr: `Gecelik €${formatPrice(effectivePrice(room))}'dan itibaren`, sq: `Nga €${formatPrice(effectivePrice(room))}/nata` }) }}</small>
                                 <h3>{{ room.name }}</h3>
                                 <span>{{ t('home.read_more') }}</span>
                             </div>
@@ -300,7 +314,7 @@ const getRoomImage = (room) => {
                     <div class="col-lg-6">
                         <div class="pinned-image rounded_container pinned-image--small mb-4">
                             <div class="pinned-image__container">
-                                <img :src="asset('img/restaurant/restaurant_hero.webp')" :alt="t('restaurant.title')">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/restaurant/restaurant_hero.webp')" :alt="t('restaurant.title')">
                             </div>
                         </div>
                     </div>
@@ -318,7 +332,7 @@ const getRoomImage = (room) => {
                     <div class="col-lg-6 order-lg-2">
                         <div class="pinned-image rounded_container pinned-image--small mb-4">
                             <div class="pinned-image__container">
-                                <img :src="asset('img/activities/teniski-teren-scaled.webp')" :alt="t('home.activities_sport')">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/teniski-teren-scaled.webp')" :alt="t('home.activities_sport')">
                             </div>
                         </div>
                     </div>
@@ -336,7 +350,7 @@ const getRoomImage = (room) => {
                     <div class="col-lg-6">
                         <div class="pinned-image rounded_container pinned-image--small mb-4">
                             <div class="pinned-image__container">
-                                <img :src="asset('img/spa/DSC_4700-scaled.webp')" :alt="t('home.activities_spa')">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/DSC_4700-scaled.webp')" :alt="t('home.activities_spa')">
                             </div>
                         </div>
                     </div>
@@ -406,3 +420,19 @@ const getRoomImage = (room) => {
     </Layout>
 </template>
 
+
+<style scoped>
+.hero-video {
+    opacity: 0;
+    transition: opacity .8s ease;
+}
+.hero-video.is-playing {
+    opacity: 1;
+}
+.hero-coming-soon {
+    color: #fff;
+    font-size: 1.35rem;
+    letter-spacing: .04em;
+    margin: 0 0 25px;
+}
+</style>

@@ -4,6 +4,7 @@ import AdminLayout from '../Layout.vue';
 
 const props = defineProps({
     news: Array,
+    locales: { type: Array, default: () => [] },
 });
 
 const deleteForm = useForm({});
@@ -56,8 +57,8 @@ const formatDate = (date) => {
                                 <div class="flex items-center gap-4">
                                     <div class="w-16 h-12 bg-slate-200 rounded-lg overflow-hidden flex-shrink-0">
                                         <img 
-                                            v-if="item.featured_image" 
-                                            :src="`/assets/paradise/${item.featured_image}`" 
+                                            v-if="item.image_url" 
+                                            :src="item.image_url" 
                                             :alt="item.title"
                                             class="w-full h-full object-cover"
                                         >
@@ -68,6 +69,9 @@ const formatDate = (date) => {
                                     <div>
                                         <div class="font-medium text-slate-800">{{ item.title }}</div>
                                         <div class="text-sm text-slate-500">{{ item.slug }}</div>
+                                        <div v-if="item.missing_locales?.length" class="mt-1 flex flex-wrap gap-1" title="Languages without a title (English is shown instead)">
+                                            <span v-for="code in item.missing_locales" :key="code" class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-amber-50 text-amber-700 border border-amber-200">{{ code }}</span>
+                                        </div>
                                     </div>
                                 </div>
                             </td>

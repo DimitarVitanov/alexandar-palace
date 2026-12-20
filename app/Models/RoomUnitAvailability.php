@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SerializesDatesWithOffset;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RoomUnitAvailability extends Model
 {
+    use SerializesDatesWithOffset;
+
     protected $fillable = [
         'room_unit_id',
         'available_from',

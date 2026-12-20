@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
+import Honeypot from '@/Components/Frontend/Honeypot.vue';
+import { useHero } from '@/composables/useResponsiveImage';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/Components/Frontend/Layout.vue';
@@ -13,6 +15,7 @@ const showSuccess = ref(false);
 const successMessage = ref('');
 
 const form = useForm({
+    website: '', // honeypot (see Honeypot.vue)
     name: '',
     email: '',
     phone: '',
@@ -21,6 +24,9 @@ const form = useForm({
     event_type: '',
     message: '',
 });
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
 
 const submit = () => {
     form.post('/celebrations/contact', {
@@ -72,7 +78,7 @@ const eventTypes = [
     >
         <!-- Hero Section -->
         <div class="hero medium-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img" :src="asset('img/celebrations/celebrations-banner.webp')" :alt="ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' })">
+            <img class="jarallax-img" v-bind="heroImg(asset('img/celebrations/celebrations-banner.webp'))" :alt="ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' })">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">{{ t('celebrations.hero_subtitle') }}</small>
@@ -137,7 +143,7 @@ const eventTypes = [
             <div class="row g-4">
                 <div v-for="(img, index) in galleryImages" :key="index" class="col-lg-3 col-md-4 col-sm-6">
                     <div style="border-radius: 15px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.15); transition: transform 0.3s ease;" class="gallery-item">
-                        <img :src="asset('img/' + img)" :alt="ml({ en: 'Celebration ', mk: 'Прослава ', sr: 'Proslava ', tr: 'Kutlama ', sq: 'Festim ' }) + (index + 1)" style="width: 100%; height: 220px; object-fit: cover; display: block;">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/' + img)" :alt="ml({ en: 'Celebration ', mk: 'Прослава ', sr: 'Proslava ', tr: 'Kutlama ', sq: 'Festim ' }) + (index + 1)" style="width: 100%; height: 220px; object-fit: cover; display: block;">
                     </div>
                 </div>
             </div>
@@ -206,6 +212,7 @@ const eventTypes = [
                     </div>
 
                     <form @submit.prevent="submit" style="background: #fff; padding: 40px; border-radius: 20px; box-shadow: 0 15px 50px rgba(0,0,0,0.1);">
+                        <Honeypot v-model="form.website" />
                         <div class="row">
                             <div class="col-md-6 mb-4">
                                 <div class="form-floating">

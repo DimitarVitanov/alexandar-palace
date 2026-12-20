@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SeoService;
 use App\Mail\CelebrationContactReceived;
 use App\Mail\CelebrationContactConfirmation;
 use App\Models\CelebrationContact;
-use App\Models\Setting;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 
 class CelebrationController extends Controller
@@ -15,10 +15,7 @@ class CelebrationController extends Controller
     public function index()
     {
         return Inertia::render('Celebrations', [
-            'seo' => [
-                'title' => 'Celebrations & Banquet Hall - Aleksandar Palace',
-                'description' => 'Hotel Aleksandar Palace is a leading wedding celebrations venue with capacity up to 750 guests. Perfect for weddings, anniversaries, and special events.',
-            ],
+            'seo' => app(SeoService::class)->forPage('celebrations'),
         ]);
     }
 
@@ -36,22 +33,15 @@ class CelebrationController extends Controller
 
         $contact = CelebrationContact::create($validated);
 
-        // Get recipients from settings or use default
-        $recipients = Setting::where('key', 'celebration_contact_emails')->first()?->value 
-            ?? 'vitanov1@yahoo.com';
-        
-        $emailList = array_map('trim', explode(',', $recipients));
-
-        // Send notification to admins
-        foreach ($emailList as $email) {
-            if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                Mail::to($email)->queue(new CelebrationContactReceived($contact));
-            }
-        }
+        // Recipients from the celebration setting, falling back to the admin/hotel emails
+        NotificationService::notifyRecipients(
+            NotificationService::getRecipients('celebration_contact_emails'),
+            new CelebrationContactReceived($contact)
+        );
 
         // Send confirmation to user
         $locale = app()->getLocale();
-        Mail::to($contact->email)->queue(new CelebrationContactConfirmation($contact, $locale));
+        NotificationService::notifyGuest($contact->email, new CelebrationContactConfirmation($contact, $locale));
 
         $message = $locale === 'mk' 
             ? 'Ви благодариме за вашето барање! Ќе ви одговориме во најкраток можен рок.'

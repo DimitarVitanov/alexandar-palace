@@ -1,5 +1,9 @@
 <script setup>
+// Public theme stylesheet (Bootstrap + Paradise), see resources/css/theme.css
+import '../../css/theme.css';
 import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { useSite } from '@/composables/useSite';
+import { loadJQuery } from '@/theme/loader';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { useLocale } from '@/composables/useLocale';
 
@@ -8,6 +12,9 @@ const props = defineProps({
     phone: { type: String, default: '' },
     seo: { type: Object, default: () => ({}) },
 });
+
+// Contact details, opening hours and map from Admin → Settings
+const site = useSite();
 
 const page = usePage();
 const { locale, ml } = useLocale();
@@ -235,19 +242,18 @@ const loadDayMenuScript = () => {
 };
 
 onMounted(() => {
-    styleLink = document.createElement('link');
-    styleLink.rel = 'stylesheet';
-    styleLink.href = asset('css/day_menu.css');
-    styleLink.dataset.dayMenu = 'true';
-    document.head.appendChild(styleLink);
-
-    // common_scripts.js (jQuery) is deferred, so wait for it before booting the parallax script
-    if (!loadDayMenuScript()) {
-        const timer = setInterval(() => {
-            if (loadDayMenuScript()) clearInterval(timer);
-        }, 100);
-        setTimeout(() => clearInterval(timer), 5000);
+    // Normally already in <head> (app.blade.php); added here after client-side navigation
+    styleLink = document.querySelector('link[data-day-menu]');
+    if (!styleLink) {
+        styleLink = document.createElement('link');
+        styleLink.rel = 'stylesheet';
+        styleLink.href = asset('css/day_menu.css');
+        styleLink.dataset.dayMenu = 'true';
+        document.head.appendChild(styleLink);
     }
+
+    // The parallax script needs jQuery, which is loaded on demand
+    loadJQuery().then(loadDayMenuScript);
 });
 
 onBeforeUnmount(() => {
@@ -262,50 +268,52 @@ onBeforeUnmount(() => {
         <meta name="robots" content="noindex, nofollow">
     </Head>
 
-    <section class="menu-section">
-        <div class="full-container">
-            <div class="intro p-3">
-                <img :src="asset('img/logo.png')" width="200" height="67" alt="Alexandar Palace" class="mb-3 day-menu-logo"><br>
-                {{ ml({ en: 'Menu of the Day', mk: 'Мени на Денот', sr: 'Meni Dana', tr: 'Günün Menüsü', sq: 'Menyja e Ditës' }) }}
-                <span>{{ ml({ en: 'Fresh selections prepared by our chef every day', mk: 'Свежи јадења подготвени од нашиот шеф секој ден', sr: 'Sveži izbori koje naš šef priprema svaki dan', tr: 'Şefimiz tarafından her gün hazırlanan taze seçimler', sq: 'Përzgjedhje të freskëta të përgatitura nga shefi ynë çdo ditë' }) }}</span>
+    <main>
+        <section class="menu-section">
+            <div class="full-container">
+                <div class="intro p-3">
+                    <img :src="asset('img/logo.png')" width="200" height="67" alt="Alexandar Palace" class="mb-3 day-menu-logo"><br>
+                    {{ ml({ en: 'Menu of the Day', mk: 'Мени на Денот', sr: 'Meni Dana', tr: 'Günün Menüsü', sq: 'Menyja e Ditës' }) }}
+                    <span>{{ ml({ en: 'Fresh selections prepared by our chef every day', mk: 'Свежи јадења подготвени од нашиот шеф секој ден', sr: 'Sveži izbori koje naš šef priprema svaki dan', tr: 'Şefimiz tarafından her gün hazırlanan taze seçimler', sq: 'Përzgjedhje të freskëta të përgatitura nga shefi ynë çdo ditë' }) }}</span>
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section v-for="section in menuSections" :key="section.title" class="menu-section">
-        <div class="full-container">
-            <div class="half-container"></div>
+        <section v-for="section in menuSections" :key="section.title" class="menu-section">
+            <div class="full-container">
+                <div class="half-container"></div>
 
-            <div class="half-container">
-                <div class="txt_container">
-                    <div class="m_title">
-                        <h2>{{ section.title }}</h2>
-                        <p>{{ section.subtitle || ml({ en: 'A dish of your choice from the list below', mk: 'Јадење по ваш избор од листата подолу', sr: 'Jelo po vašem izboru sa liste ispod', tr: 'Aşağıdaki listeden seçeceğiniz bir yemek', sq: 'Një pjatë sipas zgjedhjes suaj nga lista më poshtë' }) }}</p>
+                <div class="half-container">
+                    <div class="txt_container">
+                        <div class="m_title">
+                            <h2>{{ section.title }}</h2>
+                            <p>{{ section.subtitle || ml({ en: 'A dish of your choice from the list below', mk: 'Јадење по ваш избор од листата подолу', sr: 'Jelo po vašem izboru sa liste ispod', tr: 'Aşağıdaki listeden seçeceğiniz bir yemek', sq: 'Një pjatë sipas zgjedhjes suaj nga lista më poshtë' }) }}</p>
+                        </div>
+                        <ul>
+                            <li v-for="item in section.items" :key="item.name">
+                                <h3>{{ item.name }}<span v-if="item.price"> — {{ formatPrice(item.price) }}</span></h3>
+                                <p>{{ item.description }}</p>
+                            </li>
+                        </ul>
                     </div>
-                    <ul>
-                        <li v-for="item in section.items" :key="item.name">
-                            <h3>{{ item.name }}<span v-if="item.price"> — {{ formatPrice(item.price) }}</span></h3>
-                            <p>{{ item.description }}</p>
-                        </li>
-                    </ul>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section class="menu-section">
-        <div class="full-container">
-            <div class="half-container"></div>
+        <section class="menu-section">
+            <div class="full-container">
+                <div class="half-container"></div>
 
-            <div class="half-container">
-                <div class="txt_container">
-                    <h3>{{ ml({ en: 'Reserve a Table', mk: 'Резервирајте Маса', sr: 'Rezervišite Sto', tr: 'Masa Rezervasyonu', sq: 'Rezervoni një Tavolinë' }) }}</h3>
-                    <p>{{ ml({ en: 'Join us for the menu of the day at Alexandar Palace. Our team will be glad to arrange your table.', mk: 'Придружете ни се за менито на денот во Александар Палас. Нашиот тим со задоволство ќе ви ја резервира масата.', sr: 'Pridružite nam se za meni dana u Aleksandar Palasu. Naš tim će rado rezervisati vaš sto.', tr: 'Alexandar Palace\'da günün menüsü için bize katılın. Ekibimiz masanızı ayarlamaktan mutluluk duyacaktır.', sq: 'Bashkohuni me ne për menynë e ditës në Alexandar Palace. Ekipi ynë do të jetë i lumtur t\'ju rezervojë tavolinën.' }) }}</p>
-                    <p v-if="phone" class="phone_us">{{ ml({ en: 'Call Us', mk: 'Јавете ни се', sr: 'Pozovite Nas', tr: 'Bizi Arayın', sq: 'Na Telefononi' }) }} <a :href="`tel:${phone}`">{{ phone }}</a></p>
+                <div class="half-container">
+                    <div class="txt_container">
+                        <h3>{{ ml({ en: 'Reserve a Table', mk: 'Резервирајте Маса', sr: 'Rezervišite Sto', tr: 'Masa Rezervasyonu', sq: 'Rezervoni një Tavolinë' }) }}</h3>
+                        <p>{{ ml({ en: 'Join us for the menu of the day at Alexandar Palace. Our team will be glad to arrange your table.', mk: 'Придружете ни се за менито на денот во Александар Палас. Нашиот тим со задоволство ќе ви ја резервира масата.', sr: 'Pridružite nam se za meni dana u Aleksandar Palasu. Naš tim će rado rezervisati vaš sto.', tr: 'Alexandar Palace\'da günün menüsü için bize katılın. Ekibimiz masanızı ayarlamaktan mutluluk duyacaktır.', sq: 'Bashkohuni me ne për menynë e ditës në Alexandar Palace. Ekipi ynë do të jetë i lumtur t\'ju rezervojë tavolinën.' }) }}</p>
+                        <p v-if="phone || site.contact?.phone" class="phone_us">{{ ml({ en: 'Call Us', mk: 'Јавете ни се', sr: 'Pozovite Nas', tr: 'Bizi Arayın', sq: 'Na Telefononi' }) }} <a :href="phone ? `tel:${phone}` : site.contact?.phone_href">{{ phone || site.contact?.phone }}</a></p>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
+    </main>
 
     <nav>
         <ul class="vertical-nav">
@@ -317,7 +325,7 @@ onBeforeUnmount(() => {
     <nav>
         <ul class="top-nav">
             <li>
-                <Link href="/restaurant" class="back"><i class="bi bi-arrow-90deg-left"></i></Link>
+                <Link href="/restaurant" class="back" aria-label="Restaurant"><i class="bi bi-arrow-90deg-left" aria-hidden="true"></i></Link>
             </li>
         </ul>
     </nav>

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use App\Support\Locales;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -11,22 +12,52 @@ class SetLocale
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Check if user has explicitly set a locale (via language switcher)
-        if (session()->has('locale_set_by_user') && session('locale_set_by_user') === true) {
-            $locale = session('locale', 'en');
-        } elseif (!session()->has('locale_detected')) {
-            // First visit - detect locale based on IP
-            $locale = $this->detectLocaleFromIp($request);
+        $requested = $request->query('locale');
+
+        if (Locales::isSupported($requested)) {
+            // Explicit ?locale=xx (hreflang alternate links, shared links) wins
+            $locale = $requested;
+            session(['locale' => $locale, 'locale_set_by_user' => true, 'locale_detected' => true]);
+        } elseif (session()->has('locale_set_by_user') && session('locale_set_by_user') === true) {
+            // Language chosen with the switcher
+            $locale = session('locale', Locales::fallback());
+        } elseif (! session()->has('locale_detected')) {
+            // First visit: crawlers get the default language; visitors are matched
+            // by browser language first, then by country
+            $locale = $this->isCrawler($request)
+                ? Locales::fallback()
+                : ($this->detectFromBrowser($request) ?? $this->detectLocaleFromIp($request));
             session(['locale' => $locale, 'locale_detected' => true]);
         } else {
-            $locale = session('locale', 'en');
+            $locale = session('locale', Locales::fallback());
         }
 
-        if (in_array($locale, ['en', 'mk', 'sr', 'tr', 'sq'])) {
+        if (Locales::isSupported($locale)) {
             app()->setLocale($locale);
         }
 
         return $next($request);
+    }
+
+    /**
+     * Search engines and speed tests (Google PageSpeed / Lighthouse) shouldn't
+     * trigger a country lookup; they see the default language.
+     */
+    protected function isCrawler(Request $request): bool
+    {
+        return (bool) preg_match('/bot|crawl|spider|slurp|lighthouse|pagespeed|headless|preview/i', (string) $request->userAgent());
+    }
+
+    /**
+     * Primary browser language when it is one of the site's languages other than
+     * English (English browsers still get the country check, so visitors in
+     * Macedonia with an English browser see Macedonian as before).
+     */
+    protected function detectFromBrowser(Request $request): ?string
+    {
+        $primary = strtolower(substr((string) $request->getPreferredLanguage(), 0, 2));
+
+        return $primary !== Locales::fallback() && Locales::isSupported($primary) ? $primary : null;
     }
 
     protected function detectLocaleFromIp(Request $request): string
@@ -66,7 +97,7 @@ class SetLocale
     {
         try {
             $response = @file_get_contents('https://api.ipify.org?format=json', false, stream_context_create([
-                'http' => ['timeout' => 2]
+                'http' => ['timeout' => 1]
             ]));
             
             if ($response) {
@@ -85,7 +116,7 @@ class SetLocale
         try {
             // Using ip-api.com (free, no API key needed, 45 requests/minute limit)
             $response = @file_get_contents("http://ip-api.com/json/{$ip}?fields=countryCode", false, stream_context_create([
-                'http' => ['timeout' => 2]
+                'http' => ['timeout' => 1]
             ]));
             
             if ($response) {

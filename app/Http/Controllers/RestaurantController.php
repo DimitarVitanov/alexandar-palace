@@ -36,41 +36,11 @@ class RestaurantController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        $breadcrumbs = [
-            ['name' => 'Home', 'url' => route('home')],
-            ['name' => $pageTitle],
-        ];
-
-        $canonicalUrl = url('/restaurant');
-
         return Inertia::render('Restaurant', [
             'page' => $page,
             'sections' => $page?->sections->keyBy('key') ?? collect(),
             'menuCategories' => $menuCategories,
-            'seo' => [
-                'title' => ($page?->meta_title ?? $pageTitle) . ' | ' . $siteName,
-                'description' => strip_tags(substr($pageDescription ?? '', 0, 160)),
-                'keywords' => $this->getTranslatedValue($page?->meta_keywords, $locale) 
-                    ?: 'restaurant, dining, macedonian cuisine, alexandar palace',
-                'image' => $page?->meta_image ?: asset('assets/paradise/img/restaurant/slides/slide_1.jpg'),
-                'canonical' => $canonicalUrl,
-                'schema' => [
-                    $this->seoService->getBreadcrumbSchema($breadcrumbs),
-                    [
-                        '@context' => 'https://schema.org',
-                        '@type' => 'Restaurant',
-                        'name' => 'Alexandar Palace Restaurant',
-                        'description' => strip_tags(substr($pageDescription ?? '', 0, 160)),
-                        'url' => $canonicalUrl,
-                        'servesCuisine' => ['Macedonian', 'International'],
-                        'priceRange' => '$$',
-                    ],
-                ],
-                'alternateUrls' => [
-                    'en' => url('/restaurant', ['locale' => 'en']),
-                    'mk' => url('/restaurant', ['locale' => 'mk']),
-                ],
-            ],
+            'seo' => $this->seoService->forPage('restaurant'),
         ]);
     }
 
@@ -103,9 +73,7 @@ class RestaurantController extends Controller
         return Inertia::render('MenuOfTheDay', [
             'sections' => $sections,
             'phone' => $this->getSettingValue($settings, 'contact_phone', ''),
-            'seo' => [
-                'title' => 'Menu of the Day | ' . $siteName,
-            ],
+            'seo' => $this->seoService->forPage('restaurant-menu'),
         ]);
     }
 

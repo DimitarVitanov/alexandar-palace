@@ -4,329 +4,300 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Translation;
+use App\Services\TranslationSync;
+use App\Support\Locales;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
+use RuntimeException;
 
+/**
+ * UI strings (vue-i18n messages) for all configured locales.
+ *
+ * Rows are stored per (group, key, locale); the admin works per (group, key)
+ * and edits every locale on one screen. Empty values are not stored, so the
+ * defaults from resources/js/i18n/messages.js apply.
+ */
 class TranslationController extends Controller
 {
-    public function index(Request $request)
+    private const PER_PAGE = 30;
+
+    public function index(Request $request): Response
     {
-        $query = Translation::query();
+        $filters = $request->validate([
+            'group' => ['nullable', 'string', 'max:100'],
+            'search' => ['nullable', 'string', 'max:200'],
+            'missing' => ['nullable', Rule::in(array_merge(['any'], Locales::all()))],
+        ]);
 
-        if ($request->filled('group')) {
-            $query->where('group', $request->group);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('key', 'like', "%{$search}%")
-                  ->orWhere('value', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('locale')) {
-            $query->where('locale', $request->locale);
-        }
-
-        $translations = $query->orderBy('group')
-            ->orderBy('key')
-            ->orderBy('locale')
-            ->paginate(50)
-            ->withQueryString();
-
-        $groups = Translation::select('group')
-            ->distinct()
+        $query = Translation::query()
+            ->select(['group', 'key'])
+            ->groupBy('group', 'key')
             ->orderBy('group')
-            ->pluck('group');
+            ->orderBy('key');
 
-        return Inertia::render('Admin/Translations/Index', [
-            'translations' => $translations,
-            'groups' => $groups,
-            'filters' => $request->only(['group', 'search', 'locale']),
-        ]);
-    }
+        $grammar = $query->getQuery()->getGrammar();
+        $groupCol = $grammar->wrap('group');
+        $keyCol = $grammar->wrap('key');
+        $valueCol = $grammar->wrap('value');
+        $localeCol = $grammar->wrap('locale');
 
-    public function edit(Translation $translation)
-    {
-        // Get the matching translation in the other locale
-        $otherLocale = $translation->locale === 'en' ? 'mk' : 'en';
-        $otherTranslation = Translation::where('group', $translation->group)
-            ->where('key', $translation->key)
-            ->where('locale', $otherLocale)
-            ->first();
+        if (! empty($filters['group'])) {
+            $query->where('group', $filters['group']);
+        }
 
-        return Inertia::render('Admin/Translations/Edit', [
-            'translation' => $translation,
-            'otherTranslation' => $otherTranslation,
-        ]);
-    }
-
-    public function update(Request $request, Translation $translation)
-    {
-        $validated = $request->validate([
-            'value' => 'required|string',
-            'other_value' => 'nullable|string',
-        ]);
-
-        $translation->update(['value' => $validated['value']]);
-
-        // Update the other locale if provided
-        if ($request->filled('other_value')) {
-            $otherLocale = $translation->locale === 'en' ? 'mk' : 'en';
-            Translation::updateOrCreate(
-                [
-                    'group' => $translation->group,
-                    'key' => $translation->key,
-                    'locale' => $otherLocale,
-                ],
-                ['value' => $validated['other_value']]
+        if (! empty($filters['search'])) {
+            $like = '%'.$filters['search'].'%';
+            $query->havingRaw(
+                "SUM(CASE WHEN {$keyCol} LIKE ? OR {$valueCol} LIKE ? OR {$groupCol} LIKE ? THEN 1 ELSE 0 END) > 0",
+                [$like, $like, $like]
             );
         }
 
-        Translation::clearCache();
+        if (($filters['missing'] ?? null) === 'any') {
+            $query->havingRaw(
+                "COUNT(DISTINCT CASE WHEN {$valueCol} <> '' THEN {$localeCol} END) < ?",
+                [count(Locales::all())]
+            );
+        } elseif (! empty($filters['missing'])) {
+            $query->havingRaw(
+                "SUM(CASE WHEN {$localeCol} = ? AND {$valueCol} <> '' THEN 1 ELSE 0 END) = 0",
+                [$filters['missing']]
+            );
+        }
 
-        return redirect()->route('admin.translations.index')
-            ->with('success', 'Translation updated successfully.');
-    }
+        $pairs = $query->paginate(self::PER_PAGE)->withQueryString();
+        $rows = $this->rowsFor(collect($pairs->items()));
 
-    public function create()
-    {
-        $groups = Translation::select('group')
-            ->distinct()
-            ->orderBy('group')
-            ->pluck('group');
+        $pairs->setCollection($pairs->getCollection()->map(
+            fn (Translation $pair) => $this->presentPair($pair->group, $pair->key, $rows->get($pair->group.'|'.$pair->key, collect()))
+        ));
 
-        return Inertia::render('Admin/Translations/Create', [
-            'groups' => $groups,
+        return Inertia::render('Admin/Translations/Index', [
+            'translations' => $pairs,
+            'groups' => $this->groups(),
+            'stats' => $this->stats(),
+            'locales' => Locales::options(),
+            'filters' => [
+                'group' => $filters['group'] ?? '',
+                'search' => $filters['search'] ?? '',
+                'missing' => $filters['missing'] ?? '',
+            ],
         ]);
     }
 
-    public function store(Request $request)
+    public function create(): Response
+    {
+        return Inertia::render('Admin/Translations/Create', [
+            'groups' => $this->groups(),
+            'locales' => Locales::options(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'group' => 'required|string|max:100',
-            'key' => 'required|string|max:100',
-            'value_en' => 'required|string',
-            'value_mk' => 'required|string',
-        ]);
+            'group' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_]+$/'],
+            'key' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.-]+$/'],
+        ] + $this->valueRules());
 
-        Translation::updateOrCreate(
-            ['group' => $validated['group'], 'key' => $validated['key'], 'locale' => 'en'],
-            ['value' => $validated['value_en']]
-        );
+        $exists = Translation::query()
+            ->where('group', $validated['group'])
+            ->where('key', $validated['key'])
+            ->exists();
 
-        Translation::updateOrCreate(
-            ['group' => $validated['group'], 'key' => $validated['key'], 'locale' => 'mk'],
-            ['value' => $validated['value_mk']]
-        );
+        if ($exists) {
+            return back()->withErrors(['key' => 'This key already exists in the selected group.'])->withInput();
+        }
 
-        Translation::clearCache();
+        $this->saveValues($validated['group'], $validated['key'], $validated['values']);
 
-        return redirect()->route('admin.translations.index')
+        return redirect()
+            ->route('admin.translations.index', ['group' => $validated['group'], 'search' => $validated['key']])
             ->with('success', 'Translation created successfully.');
     }
 
-    public function destroy(Translation $translation)
+    public function edit(Request $request, Translation $translation, TranslationSync $sync): Response
     {
-        // Delete both locales
-        Translation::where('group', $translation->group)
+        $rows = Translation::query()
+            ->where('group', $translation->group)
+            ->where('key', $translation->key)
+            ->get();
+
+        $previous = url()->previous();
+        $indexUrl = route('admin.translations.index');
+
+        return Inertia::render('Admin/Translations/Edit', [
+            'translation' => $this->presentPair($translation->group, $translation->key, $rows) + [
+                'id' => $translation->id,
+            ],
+            'defaults' => $sync->defaultsFor($translation->group, $translation->key),
+            'locales' => Locales::options(),
+            'returnTo' => str_starts_with($previous, $indexUrl) ? $previous : $indexUrl,
+        ]);
+    }
+
+    public function update(Request $request, Translation $translation): RedirectResponse
+    {
+        $validated = $request->validate($this->valueRules() + [
+            'return_to' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $this->saveValues($translation->group, $translation->key, $validated['values']);
+
+        $indexUrl = route('admin.translations.index');
+        $returnTo = $validated['return_to'] ?? null;
+
+        return redirect()
+            ->to($returnTo && str_starts_with($returnTo, $indexUrl) ? $returnTo : $indexUrl)
+            ->with('success', "Translation \"{$translation->group}.{$translation->key}\" updated.");
+    }
+
+    public function destroy(Translation $translation): RedirectResponse
+    {
+        Translation::query()
+            ->where('group', $translation->group)
             ->where('key', $translation->key)
             ->delete();
 
         Translation::clearCache();
 
         return redirect()->route('admin.translations.index')
-            ->with('success', 'Translation deleted successfully.');
+            ->with('success', 'Translation deleted (all languages). The default text from the code applies again.');
     }
 
-    public function sync()
+    public function sync(Request $request, TranslationSync $sync): RedirectResponse
     {
-        // Import default translations from messages.js structure
-        $defaults = $this->getDefaultTranslations();
-        
-        foreach ($defaults as $locale => $groups) {
-            foreach ($groups as $group => $keys) {
-                foreach ($keys as $key => $value) {
-                    Translation::firstOrCreate(
-                        ['group' => $group, 'key' => $key, 'locale' => $locale],
-                        ['value' => $value]
-                    );
-                }
+        $overwrite = $request->boolean('overwrite');
+
+        try {
+            $stats = $sync->sync(null, $overwrite);
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('admin.translations.index')->with(
+            'success',
+            "Defaults synced for all languages: {$stats['created']} added, {$stats['updated']} overwritten, {$stats['unchanged']} unchanged."
+        );
+    }
+
+    private function valueRules(): array
+    {
+        $rules = ['values' => ['required', 'array']];
+
+        foreach (Locales::all() as $locale) {
+            $rules["values.{$locale}"] = $locale === Locales::fallback()
+                ? ['required', 'string', 'max:10000']
+                : ['nullable', 'string', 'max:10000'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Upsert non-empty values; delete empty ones (so the code default applies).
+     */
+    private function saveValues(string $group, string $key, array $values): void
+    {
+        foreach (Locales::all() as $locale) {
+            $value = $values[$locale] ?? null;
+
+            if ($value === null || trim((string) $value) === '') {
+                Translation::query()
+                    ->where('group', $group)
+                    ->where('key', $key)
+                    ->where('locale', $locale)
+                    ->delete();
+
+                continue;
             }
+
+            Translation::updateOrCreate(
+                ['group' => $group, 'key' => $key, 'locale' => $locale],
+                ['value' => (string) $value]
+            );
         }
 
         Translation::clearCache();
-
-        return redirect()->route('admin.translations.index')
-            ->with('success', 'Translations synced from defaults.');
     }
 
-    private function getDefaultTranslations(): array
+    /**
+     * @return Collection<string, Collection<int, Translation>>
+     */
+    private function rowsFor(Collection $pairs): Collection
     {
+        if ($pairs->isEmpty()) {
+            return collect();
+        }
+
+        return Translation::query()
+            ->where(function ($query) use ($pairs) {
+                foreach ($pairs as $pair) {
+                    $query->orWhere(fn ($q) => $q->where('group', $pair->group)->where('key', $pair->key));
+                }
+            })
+            ->get()
+            ->groupBy(fn (Translation $row) => $row->group.'|'.$row->key);
+    }
+
+    private function presentPair(string $group, string $key, Collection $rows): array
+    {
+        $byLocale = $rows->keyBy('locale');
+        $values = [];
+        $ids = [];
+
+        foreach (Locales::all() as $locale) {
+            $row = $byLocale->get($locale);
+            $values[$locale] = $row?->value;
+            $ids[$locale] = $row?->id;
+        }
+
+        $editId = $ids[Locales::fallback()] ?? collect($ids)->filter()->first();
+
         return [
-            'en' => [
-                'nav' => [
-                    'home' => 'Home',
-                    'rooms' => 'Rooms & Suites',
-                    'about' => 'About',
-                    'restaurant' => 'Restaurant',
-                    'gallery' => 'Gallery',
-                    'news' => 'News & Events',
-                    'contact' => 'Contacts',
-                    'book_now' => 'Book Now',
-                ],
-                'footer' => [
-                    'contacts' => 'Contacts',
-                    'explore' => 'Explore',
-                    'newsletter' => 'Newsletter',
-                    'newsletter_placeholder' => 'Your email',
-                    'newsletter_text' => 'Receive latest offers and promos without spam. You can cancel anytime.',
-                    'copyright' => '© Aleksandar Palace. All rights reserved.',
-                ],
-                'home' => [
-                    'hero_small' => 'Your stay, your comfort',
-                    'hero_title' => 'Enjoy every moment',
-                    'check_in_out' => 'Check in / Check out',
-                    'adults' => 'Adults',
-                    'children' => 'Children',
-                    'search' => 'Search',
-                    'about_small' => 'About us',
-                    'about_title' => 'Tailored services and the experience of unique holidays',
-                    'rooms_small' => 'Luxury experience',
-                    'rooms_title' => 'Rooms & Suites',
-                    'view_all_rooms' => 'View all Rooms',
-                    'facilities_small' => 'Aleksandar Palace',
-                    'facilities_title' => 'Main Facilities',
-                    'news_small' => 'Luxury experience',
-                    'news_title' => 'News & Events',
-                    'view_all_news' => 'View all News',
-                    'booking_small' => 'Aleksandar Palace',
-                    'booking_title' => 'Check Availability',
-                    'booking_info' => 'Info and bookings',
-                    'read_more' => 'Read more',
-                ],
-                'contact' => [
-                    'hero_subtitle' => 'Get in Touch',
-                    'hero_title' => 'Contact Us',
-                    'get_in_touch' => 'Get in Touch',
-                    'name' => 'Name',
-                    'last_name' => 'Last name',
-                    'email' => 'Email',
-                    'telephone' => 'Telephone',
-                    'message' => 'Message',
-                    'submit' => 'Submit',
-                    'success_message' => 'Thank you for your message! We will get back to you as soon as possible.',
-                    'address' => 'Address',
-                    'phone' => 'Phone',
-                    'email_label' => 'Email',
-                    'airport' => 'Airport',
-                    'railway_station' => 'Railway Station',
-                    'bus_station' => 'Bus Station',
-                    'city_center' => 'City Center',
-                    'city_park' => 'City Park',
-                    'ski_center_mavrovo' => 'Ski Center Mavrovo',
-                    'ohrid_lake' => 'Ohrid Lake',
-                    'airport_timetable' => 'Skopje Airport Timetable',
-                    'border_with' => 'Border with',
-                    'minutes' => 'minutes',
-                    'minute' => 'minute',
-                    'hotel_bistra' => 'Hotel Bistra/Mavrovo',
-                    'hotel_metropol' => 'Hotel Metropol & Bellevue',
-                    'serbia' => 'Serbia',
-                    'bulgaria' => 'Bulgaria',
-                    'greece' => 'Greece',
-                    'albania' => 'Albania',
-                ],
-                'restaurant' => [
-                    'title' => 'Restaurant',
-                    'description' => 'Experience culinary excellence at our award-winning restaurant.',
-                ],
-                'about' => [
-                    'local_amenities_text' => 'Discover the best of Skopje right at your doorstep.',
-                ],
-            ],
-            'mk' => [
-                'nav' => [
-                    'home' => 'Дома',
-                    'rooms' => 'Соби и Апартмани',
-                    'about' => 'За Нас',
-                    'restaurant' => 'Ресторан',
-                    'gallery' => 'Галерија',
-                    'news' => 'Новости и Настани',
-                    'contact' => 'Контакт',
-                    'book_now' => 'Резервирај Сега',
-                ],
-                'footer' => [
-                    'contacts' => 'Контакти',
-                    'explore' => 'Истражете',
-                    'newsletter' => 'Билтен',
-                    'newsletter_placeholder' => 'Вашата е-пошта',
-                    'newsletter_text' => 'Добивајте најнови понуди и промоции без спам. Можете да се откажете во секое време.',
-                    'copyright' => '© Александар Палас. Сите права задржани.',
-                ],
-                'home' => [
-                    'hero_small' => 'Вашиот престој, вашата удобност',
-                    'hero_title' => 'Уживање во секој момент',
-                    'check_in_out' => 'Пријава / Одјава',
-                    'adults' => 'Возрасни',
-                    'children' => 'Деца',
-                    'search' => 'Пребарај',
-                    'about_small' => 'За нас',
-                    'about_title' => 'Прилагодени услуги и искуство на единствен одмор',
-                    'rooms_small' => 'Луксузно искуство',
-                    'rooms_title' => 'Соби и Апартмани',
-                    'view_all_rooms' => 'Види ги сите соби',
-                    'facilities_small' => 'Александар Палас',
-                    'facilities_title' => 'Главни Содржини',
-                    'news_small' => 'Луксузно искуство',
-                    'news_title' => 'Новости и Настани',
-                    'view_all_news' => 'Види ги сите новости',
-                    'booking_small' => 'Александар Палас',
-                    'booking_title' => 'Проверете достапност',
-                    'booking_info' => 'Инфо и резервации',
-                    'read_more' => 'Прочитај повеќе',
-                ],
-                'contact' => [
-                    'hero_subtitle' => 'Контактирајте нè',
-                    'hero_title' => 'Контакт',
-                    'get_in_touch' => 'Контактирајте нè',
-                    'name' => 'Име',
-                    'last_name' => 'Презиме',
-                    'email' => 'Е-пошта',
-                    'telephone' => 'Телефон',
-                    'message' => 'Порака',
-                    'submit' => 'Испрати',
-                    'success_message' => 'Ви благодариме за вашата порака! Ќе ви одговориме во најкраток можен рок.',
-                    'address' => 'Адреса',
-                    'phone' => 'Телефон',
-                    'email_label' => 'Е-пошта',
-                    'airport' => 'Аеродром',
-                    'railway_station' => 'Железничка станица',
-                    'bus_station' => 'Автобуска станица',
-                    'city_center' => 'Центар на град',
-                    'city_park' => 'Градски парк',
-                    'ski_center_mavrovo' => 'Ски центар Маврово',
-                    'ohrid_lake' => 'Охридско езеро',
-                    'airport_timetable' => 'Распоред на летови',
-                    'border_with' => 'Граница со',
-                    'minutes' => 'минути',
-                    'minute' => 'минута',
-                    'hotel_bistra' => 'Хотел Бистра/Маврово',
-                    'hotel_metropol' => 'Хотел Метропол & Белвју',
-                    'serbia' => 'Србија',
-                    'bulgaria' => 'Бугарија',
-                    'greece' => 'Грција',
-                    'albania' => 'Албанија',
-                ],
-                'restaurant' => [
-                    'title' => 'Ресторан',
-                    'description' => 'Доживејте кулинарска извонредност во нашиот награден ресторан.',
-                ],
-                'about' => [
-                    'local_amenities_text' => 'Откријте го најдоброто од Скопје директно пред вашата врата.',
-                ],
-            ],
+            'id' => $editId,
+            'group' => $group,
+            'key' => $key,
+            'values' => $values,
+            'missing' => array_values(array_filter(
+                Locales::all(),
+                fn (string $locale) => ($values[$locale] ?? '') === '' || $values[$locale] === null
+            )),
         ];
+    }
+
+    private function groups(): array
+    {
+        return Translation::query()
+            ->select('group')
+            ->distinct()
+            ->orderBy('group')
+            ->pluck('group')
+            ->all();
+    }
+
+    /**
+     * Completeness per locale: number of keys with a value / total keys.
+     */
+    private function stats(): array
+    {
+        $total = Translation::query()->select(['group', 'key'])->groupBy('group', 'key')->get()->count();
+
+        $filled = Translation::query()
+            ->where('value', '<>', '')
+            ->selectRaw('locale, COUNT(*) as aggregate')
+            ->groupBy('locale')
+            ->pluck('aggregate', 'locale');
+
+        return collect(Locales::all())->mapWithKeys(fn (string $locale) => [
+            $locale => [
+                'filled' => (int) ($filled[$locale] ?? 0),
+                'total' => $total,
+            ],
+        ])->all();
     }
 }

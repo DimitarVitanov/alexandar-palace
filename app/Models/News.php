@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SerializesDatesWithOffset;
 use App\Traits\Translatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class News extends Model
 {
-    use HasFactory;
+    use HasFactory, SerializesDatesWithOffset;
     use Translatable;
 
     protected $table = 'news';
@@ -24,6 +25,7 @@ class News extends Model
         'is_active',
         'meta_title',
         'meta_description',
+        'meta_keywords',
     ];
 
     protected $casts = [
@@ -34,6 +36,7 @@ class News extends Model
         'is_active' => 'boolean',
         'meta_title' => 'array',
         'meta_description' => 'array',
+        'meta_keywords' => 'array',
     ];
 
     protected array $translatable = [
@@ -42,6 +45,7 @@ class News extends Model
         'content',
         'meta_title',
         'meta_description',
+        'meta_keywords',
     ];
 
     public function scopeActive($query)

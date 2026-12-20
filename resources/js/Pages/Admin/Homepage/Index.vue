@@ -2,7 +2,9 @@
 import { ref, reactive } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
-import BilingualInput from '@/Components/Admin/BilingualInput.vue';
+import LocaleInput from '@/Components/Admin/LocaleInput.vue';
+import ImagePicker from '@/Components/Admin/ImagePicker.vue';
+import { localeMap } from '@/Components/Admin/locales.js';
 
 const props = defineProps({
     homepage: Object,
@@ -25,46 +27,49 @@ const form = useForm({
     sections: {
         hero: {
             key: 'hero',
-            title: props.sections?.hero?.title || { en: '', mk: '' },
-            subtitle: props.sections?.hero?.subtitle || { en: '', mk: '' },
+            title: props.sections?.hero?.title || localeMap(),
+            subtitle: props.sections?.hero?.subtitle || localeMap(),
             video: props.sections?.hero?.video || '',
             is_active: props.sections?.hero?.is_active ?? true,
         },
         about: {
             key: 'about',
-            title: props.sections?.about?.title || { en: '', mk: '' },
-            subtitle: props.sections?.about?.subtitle || { en: '', mk: '' },
-            content: props.sections?.about?.content || { en: '', mk: '' },
+            title: props.sections?.about?.title || localeMap(),
+            subtitle: props.sections?.about?.subtitle || localeMap(),
+            content: props.sections?.about?.content || localeMap(),
             image: props.sections?.about?.image || '',
-            data: props.sections?.about?.data || { image_secondary: '' },
+            data: {
+                image_secondary: '',
+                ...(props.sections?.about?.data && !Array.isArray(props.sections.about.data) ? props.sections.about.data : {}),
+            },
             is_active: props.sections?.about?.is_active ?? true,
         },
         video_parallax: {
             key: 'video_parallax',
-            title: props.sections?.video_parallax?.title || { en: '', mk: '' },
-            subtitle: props.sections?.video_parallax?.subtitle || { en: '', mk: '' },
+            title: props.sections?.video_parallax?.title || localeMap(),
+            subtitle: props.sections?.video_parallax?.subtitle || localeMap(),
             video: props.sections?.video_parallax?.video || '',
             is_active: props.sections?.video_parallax?.is_active ?? true,
         },
         facilities: {
             key: 'facilities',
-            title: props.sections?.facilities?.title || { en: '', mk: '' },
-            subtitle: props.sections?.facilities?.subtitle || { en: '', mk: '' },
+            title: props.sections?.facilities?.title || localeMap(),
+            subtitle: props.sections?.facilities?.subtitle || localeMap(),
             data: props.sections?.facilities?.data || [],
             is_active: props.sections?.facilities?.is_active ?? true,
         },
         local_amenities: {
             key: 'local_amenities',
-            title: props.sections?.local_amenities?.title || { en: '', mk: '' },
-            subtitle: props.sections?.local_amenities?.subtitle || { en: '', mk: '' },
+            title: props.sections?.local_amenities?.title || localeMap(),
+            subtitle: props.sections?.local_amenities?.subtitle || localeMap(),
             data: props.sections?.local_amenities?.data || [],
             is_active: props.sections?.local_amenities?.is_active ?? true,
         },
         booking: {
             key: 'booking',
-            title: props.sections?.booking?.title || { en: '', mk: '' },
-            subtitle: props.sections?.booking?.subtitle || { en: '', mk: '' },
-            content: props.sections?.booking?.content || { en: '', mk: '' },
+            title: props.sections?.booking?.title || localeMap(),
+            subtitle: props.sections?.booking?.subtitle || localeMap(),
+            content: props.sections?.booking?.content || localeMap(),
             is_active: props.sections?.booking?.is_active ?? true,
         },
     },
@@ -80,8 +85,8 @@ const addFacility = () => {
     }
     form.sections.facilities.data.push({
         icon: 'customicon-wifi',
-        title: { en: '', mk: '' },
-        description: { en: '', mk: '' },
+        title: localeMap(),
+        description: localeMap(),
     });
 };
 
@@ -94,8 +99,8 @@ const addAmenity = () => {
         form.sections.local_amenities.data = [];
     }
     form.sections.local_amenities.data.push({
-        title: { en: '', mk: '' },
-        description: { en: '', mk: '' },
+        title: localeMap(),
+        description: localeMap(),
         image: '',
     });
 };
@@ -175,8 +180,8 @@ const facilityIcons = [
                             </label>
                         </div>
                         
-                        <BilingualInput v-model="form.sections.hero.subtitle" label="Subtitle (Small Text)" />
-                        <BilingualInput v-model="form.sections.hero.title" label="Main Title" type="textarea" />
+                        <LocaleInput v-model="form.sections.hero.subtitle" label="Subtitle (Small Text)" />
+                        <LocaleInput v-model="form.sections.hero.title" label="Main Title" type="textarea" />
                         
                         <div class="mb-4">
                             <label class="block text-sm font-medium mb-1">Background Video Path</label>
@@ -200,29 +205,22 @@ const facilityIcons = [
                             </label>
                         </div>
                         
-                        <BilingualInput v-model="form.sections.about.subtitle" label="Subtitle" />
-                        <BilingualInput v-model="form.sections.about.title" label="Title" />
-                        <BilingualInput v-model="form.sections.about.content" label="Content" type="textarea" />
+                        <LocaleInput v-model="form.sections.about.subtitle" label="Subtitle" />
+                        <LocaleInput v-model="form.sections.about.title" label="Title" />
+                        <LocaleInput v-model="form.sections.about.content" label="Content" type="textarea" />
                         
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="mb-4">
-                                <label class="block text-sm font-medium mb-1">Main Image</label>
-                                <input 
-                                    type="text" 
-                                    v-model="form.sections.about.image" 
-                                    class="w-full border border-slate-300 rounded-lg px-3 py-2"
-                                    placeholder="e.g., img/about-us.webp"
-                                >
-                            </div>
-                            <div class="mb-4">
-                                <label class="block text-sm font-medium mb-1">Secondary Image</label>
-                                <input 
-                                    type="text" 
-                                    v-model="form.sections.about.data.image_secondary" 
-                                    class="w-full border border-slate-300 rounded-lg px-3 py-2"
-                                    placeholder="e.g., img/about-us-two.webp"
-                                >
-                            </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <ImagePicker
+                                v-model="form.sections.about.image"
+                                label="Main Image"
+                                placeholder="img/about-us.webp"
+                                :error="form.errors['sections.about.image']"
+                            />
+                            <ImagePicker
+                                v-model="form.sections.about.data.image_secondary"
+                                label="Secondary Image"
+                                placeholder="img/about-us-two.webp"
+                            />
                         </div>
                     </div>
 
@@ -236,8 +234,8 @@ const facilityIcons = [
                             </label>
                         </div>
                         
-                        <BilingualInput v-model="form.sections.video_parallax.subtitle" label="Subtitle" />
-                        <BilingualInput v-model="form.sections.video_parallax.title" label="Title" type="textarea" />
+                        <LocaleInput v-model="form.sections.video_parallax.subtitle" label="Subtitle" />
+                        <LocaleInput v-model="form.sections.video_parallax.title" label="Title" type="textarea" />
                         
                         <div class="mb-4">
                             <label class="block text-sm font-medium mb-1">Video Path</label>
@@ -260,8 +258,8 @@ const facilityIcons = [
                             </label>
                         </div>
                         
-                        <BilingualInput v-model="form.sections.facilities.subtitle" label="Subtitle" />
-                        <BilingualInput v-model="form.sections.facilities.title" label="Title" />
+                        <LocaleInput v-model="form.sections.facilities.subtitle" label="Subtitle" />
+                        <LocaleInput v-model="form.sections.facilities.title" label="Title" />
                         
                         <div class="border-t border-slate-200 pt-4 mt-4">
                             <div class="flex items-center justify-between mb-4">
@@ -288,8 +286,8 @@ const facilityIcons = [
                                         <option v-for="icon in facilityIcons" :key="icon" :value="icon">{{ icon }}</option>
                                     </select>
                                 </div>
-                                <BilingualInput v-model="facility.title" label="Title" />
-                                <BilingualInput v-model="facility.description" label="Description" type="textarea" />
+                                <LocaleInput v-model="facility.title" label="Title" />
+                                <LocaleInput v-model="facility.description" label="Description" type="textarea" />
                             </div>
                         </div>
                     </div>
@@ -304,8 +302,8 @@ const facilityIcons = [
                             </label>
                         </div>
                         
-                        <BilingualInput v-model="form.sections.local_amenities.subtitle" label="Subtitle" />
-                        <BilingualInput v-model="form.sections.local_amenities.title" label="Title" />
+                        <LocaleInput v-model="form.sections.local_amenities.subtitle" label="Subtitle" />
+                        <LocaleInput v-model="form.sections.local_amenities.title" label="Title" />
                         
                         <div class="border-t border-slate-200 pt-4 mt-4">
                             <div class="flex items-center justify-between mb-4">
@@ -326,12 +324,11 @@ const facilityIcons = [
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
-                                <div class="mb-3">
-                                    <label class="block text-sm font-medium mb-1">Image Path</label>
-                                    <input type="text" v-model="amenity.image" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="e.g., img/local_amenities_1.jpg">
+                                <div class="max-w-sm">
+                                    <ImagePicker v-model="amenity.image" label="Image" placeholder="img/local_amenities_1.jpg" />
                                 </div>
-                                <BilingualInput v-model="amenity.title" label="Title" />
-                                <BilingualInput v-model="amenity.description" label="Description" type="textarea" />
+                                <LocaleInput v-model="amenity.title" label="Title" />
+                                <LocaleInput v-model="amenity.description" label="Description" type="textarea" />
                             </div>
                         </div>
                     </div>
@@ -346,9 +343,9 @@ const facilityIcons = [
                             </label>
                         </div>
                         
-                        <BilingualInput v-model="form.sections.booking.subtitle" label="Subtitle" />
-                        <BilingualInput v-model="form.sections.booking.title" label="Title" />
-                        <BilingualInput v-model="form.sections.booking.content" label="Content" type="textarea" />
+                        <LocaleInput v-model="form.sections.booking.subtitle" label="Subtitle" />
+                        <LocaleInput v-model="form.sections.booking.title" label="Title" />
+                        <LocaleInput v-model="form.sections.booking.content" label="Content" type="textarea" />
                     </div>
                 </form>
             </div>

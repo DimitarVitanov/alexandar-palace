@@ -1,5 +1,7 @@
 <script setup>
 import { ref, onMounted, nextTick } from 'vue';
+import { effectivePrice } from '@/utils/roomPrice';
+import { useHero, responsiveImage, responsiveUrl } from '@/composables/useResponsiveImage';
 import { Link, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/Components/Frontend/Layout.vue';
@@ -44,6 +46,9 @@ const props = defineProps({
     relatedRooms: Array,
     seo: Object,
 });
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
 
 const asset = (path) => `/assets/paradise/${path}`;
 
@@ -125,7 +130,7 @@ onMounted(() => {
     >
         <!-- Hero Section -->
         <div class="hero full-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img kenburns" :src="asset(room.featured_image)" :alt="room.name">
+            <img class="jarallax-img kenburns" v-bind="heroImg(asset(room.featured_image))" :alt="room.name">
             <div class="wrapper opacity-mask d-flex align-items-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <div class="row justify-content-center">
@@ -137,7 +142,7 @@ onMounted(() => {
                     </div>
                 </div>
                 <div class="mouse_wp slide-animated four">
-                    <a href="#first_section" class="btn_explore">
+                    <a href="#first_section" class="btn_explore" aria-label="Scroll down">
                         <div class="mouse"></div>
                     </a>
                 </div>
@@ -156,7 +161,7 @@ onMounted(() => {
                         <div v-html="room.description"></div>
                         <div class="room_info_box mt-4">
                             <ul>
-                                <li><strong>{{ ml({ en: 'Price', mk: 'Цена', sr: 'Cena', tr: 'Fiyat', sq: 'Çmimi' }) }}:</strong> €{{ room.price_per_night }} / {{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</li>
+                                <li><strong>{{ ml({ en: 'Price', mk: 'Цена', sr: 'Cena', tr: 'Fiyat', sq: 'Çmimi' }) }}:</strong> €{{ effectivePrice(room) }} / {{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</li>
                                 <li><strong>{{ ml({ en: 'Guests', mk: 'Гости', sr: 'Gosti', tr: 'Misafirler', sq: 'Mysafirë' }) }}:</strong> {{ room.max_guests }}</li>
                                 <li><strong>{{ ml({ en: 'Bedrooms', mk: 'Спални', sr: 'Spavaće Sobe', tr: 'Yatak Odası', sq: 'Dhoma Gjumi' }) }}:</strong> {{ room.bedrooms }}</li>
                                 <li><strong>{{ ml({ en: 'Bathrooms', mk: 'Бањи', sr: 'Kupatila', tr: 'Banyo', sq: 'Banjo' }) }}:</strong> {{ room.bathrooms }}</li>
@@ -185,7 +190,7 @@ onMounted(() => {
                 <div data-cues="zoomIn">
                     <div class="owl-carousel owl-theme carousel_item_centered kenburns rounded-img">
                         <div class="item" v-for="(image, index) in galleryImages" :key="index">
-                            <img :src="asset(image)" :alt="`${room.name} - Image ${index + 1}`">
+                            <img v-defer loading="lazy" decoding="async" :src="asset(image)" :alt="`${room.name} - Image ${index + 1}`">
                         </div>
                     </div>
                 </div>
@@ -199,7 +204,7 @@ onMounted(() => {
 
         <!-- Booking CTA Section -->
         <div class="call_section jarallax" data-jarallax data-speed="0.2" id="booking_section">
-            <img class="jarallax-img" :src="asset(room.featured_image)" :alt="room.name">
+            <img v-defer class="jarallax-img" v-bind="responsiveImage(room.featured_image)" :alt="room.name">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center" data-opacity-mask="rgba(0, 0, 0, 0.6)">
                 <div class="container">
                     <div class="row justify-content-center">
@@ -207,7 +212,7 @@ onMounted(() => {
                             <div class="title white">
                                 <small>{{ ml({ en: 'Book Now', mk: 'Резервирајте Сега', sr: 'Rezerviši Sada', tr: 'Hemen Rezervasyon Yap', sq: 'Rezervo Tani' }) }}</small>
                                 <h2>{{ room.name }}</h2>
-                                <p>{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} €{{ room.price_per_night }} / {{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</p>
+                                <p>{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} €{{ effectivePrice(room) }} / {{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</p>
                             </div>
                             <a :href="bookingHref()" class="btn_1">{{ ml({ en: 'Book This Room', mk: 'Резервирај', sr: 'Rezerviši Ovu Sobu', tr: 'Bu Odayı Rezerve Et', sq: 'Rezervo Këtë Dhomë' }) }}</a>
                         </div>
@@ -226,9 +231,9 @@ onMounted(() => {
                 <div v-for="related in relatedRooms.slice(0, 3)" :key="related.id" class="col-lg-4 col-md-6" data-cue="slideInUp">
                     <Link :href="`/rooms/${related.slug}`" class="box_cat_rooms">
                         <figure>
-                            <div class="background-image" :style="{ backgroundImage: `url(${asset(related.featured_image)})` }"></div>
+                            <div class="background-image" :data-background="`url(${responsiveUrl(related.featured_image, 768)})`"></div>
                             <div class="info">
-                                <small>{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} €{{ related.price_per_night }}/{{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</small>
+                                <small>{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} €{{ effectivePrice(related) }}/{{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</small>
                                 <h3>{{ related.name }}</h3>
                                 <span>{{ ml({ en: 'Read more', mk: 'Прочитај повеќе', sr: 'Pročitaj više', tr: 'Devamını oku', sq: 'Lexo më shumë' }) }}</span>
                             </div>
@@ -243,7 +248,7 @@ onMounted(() => {
             <div v-if="lightboxOpen" class="lightbox-overlay" @click.self="closeLightbox">
                 <button class="lightbox-close" @click="closeLightbox">&times;</button>
                 <button class="lightbox-prev" @click="prevImage">&#10094;</button>
-                <img :src="asset(galleryImages[currentImageIndex])" :alt="`${room.name} - Image ${currentImageIndex + 1}`" class="lightbox-image">
+                <img v-defer loading="lazy" decoding="async" :src="asset(galleryImages[currentImageIndex])" :alt="`${room.name} - Image ${currentImageIndex + 1}`" class="lightbox-image">
                 <button class="lightbox-next" @click="nextImage">&#10095;</button>
                 <div class="lightbox-counter">{{ currentImageIndex + 1 }} / {{ galleryImages.length }}</div>
             </div>

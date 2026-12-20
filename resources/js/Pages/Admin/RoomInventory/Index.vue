@@ -94,7 +94,7 @@ const openBoost = (cell) => {
     modalInfo.value = cell.info;
     boostForm.date_from = cell.key;
     boostForm.date_to = cell.key;
-    boostForm.quantity = cell.info?.capacity || selectedRoom.value?.total_units || 1;
+    boostForm.quantity = cell.info?.capacity ?? selectedRoom.value?.base_capacity ?? 1;
     boostForm.notes = '';
     modalOpen.value = true;
 };
@@ -115,7 +115,7 @@ const submitBoost = () => {
         <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-800">Room Availability</h1>
-                <p class="text-slate-600 mt-1">Set how many rooms of each type are bookable per date range — no individual room numbers needed.</p>
+                <p class="text-slate-600 mt-1">Each room type has a base quantity (set on the room). Add a period to change how many rooms are bookable for specific dates — no individual room numbers needed.</p>
             </div>
             <div class="flex items-end gap-3">
                 <div>
@@ -151,7 +151,7 @@ const submitBoost = () => {
                 @click="reload({ room_id: room.id })"
             >
                 {{ roomName(room) }}
-                <span class="ml-1 opacity-70">({{ room.inventories.length ? room.inventories.length + ' periods' : room.total_units + ' default' }})</span>
+                <span class="ml-1 opacity-70">({{ room.base_capacity }} base{{ room.inventories.length ? ' · ' + room.inventories.length + ' periods' : '' }})</span>
             </button>
         </div>
 
@@ -166,7 +166,8 @@ const submitBoost = () => {
                         Availability calendar — <span class="text-amber-700">{{ selectedRoomName }}</span>
                     </h2>
                     <p class="text-sm text-slate-500 mb-4">
-                        Click any date to boost or reduce the room quantity. Green = free, yellow = half of the capacity taken, red = fully booked, grey = no rooms released.
+                        Click any date to raise or reduce the room quantity. Green = free, yellow = half of the capacity taken, red = fully booked, grey = no rooms bookable (quantity 0).
+                        Dates outside every period use the base quantity of <strong>{{ selectedRoom.base_capacity }}</strong>.
                     </p>
                     <AvailabilityCalendars
                         :days="calendar"
@@ -181,7 +182,10 @@ const submitBoost = () => {
                     <h2 class="font-semibold text-slate-800 mb-1">
                         {{ periodForm.id ? 'Edit availability period' : 'Release rooms for a period' }}
                     </h2>
-                    <p class="text-sm text-slate-500 mb-4">Room type: <strong>{{ selectedRoomName }}</strong></p>
+                    <p class="text-sm text-slate-500 mb-4">
+                        Room type: <strong>{{ selectedRoomName }}</strong> (base quantity {{ selectedRoom.base_capacity }}).
+                        The quantity replaces the base for these dates; it can be higher or lower. When periods overlap, the most recently saved one wins.
+                    </p>
                     <form class="space-y-3" @submit.prevent="savePeriod">
                         <div>
                             <label class="block text-sm font-medium text-slate-600 mb-1">From</label>
@@ -223,6 +227,7 @@ const submitBoost = () => {
                             <th class="text-left px-5 py-2">To</th>
                             <th class="text-left px-5 py-2">Rooms</th>
                             <th class="text-left px-5 py-2">Notes</th>
+                            <th class="text-left px-5 py-2">Last saved</th>
                             <th class="px-5 py-2"></th>
                         </tr>
                     </thead>
@@ -232,6 +237,7 @@ const submitBoost = () => {
                             <td class="px-5 py-2">{{ period.date_to }}</td>
                             <td class="px-5 py-2 font-semibold">{{ period.quantity }}</td>
                             <td class="px-5 py-2 text-slate-500">{{ period.notes }}</td>
+                            <td class="px-5 py-2 text-slate-500 whitespace-nowrap">{{ period.updated_at }}</td>
                             <td class="px-5 py-2 text-right whitespace-nowrap">
                                 <button type="button" class="text-amber-600 hover:text-amber-800 mr-3" @click="editPeriod(period)">
                                     <i class="bi bi-pencil"></i>
@@ -242,8 +248,8 @@ const submitBoost = () => {
                             </td>
                         </tr>
                         <tr v-if="!selectedRoom.inventories.length">
-                            <td colspan="5" class="px-5 py-4 text-slate-500">
-                                No periods yet — the room falls back to its default capacity of {{ selectedRoom.total_units }} rooms.
+                            <td colspan="6" class="px-5 py-4 text-slate-500">
+                                No periods yet — every date uses the base quantity of {{ selectedRoom.base_capacity }} rooms (edit it on the room).
                             </td>
                         </tr>
                     </tbody>
@@ -253,7 +259,7 @@ const submitBoost = () => {
 
         <div v-if="modalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="modalOpen = false">
             <div class="w-full max-w-md rounded-lg bg-white p-6">
-                <h3 class="text-lg font-semibold text-slate-800">Boost room quantity</h3>
+                <h3 class="text-lg font-semibold text-slate-800">Change room quantity</h3>
                 <p class="text-sm text-slate-500 mb-4">
                     <span class="font-medium text-slate-700">{{ selectedRoomName }}</span> — {{ boostForm.date_from }}
                 </p>
@@ -287,7 +293,7 @@ const submitBoost = () => {
                     <div>
                         <label class="block text-sm font-medium text-slate-600 mb-1">Rooms available</label>
                         <input v-model.number="boostForm.quantity" type="number" min="0" max="1000" class="w-full border border-slate-300 rounded-lg px-3 py-2" required>
-                        <p class="text-xs text-slate-500 mt-1">The highest quantity covering a date wins, so this immediately boosts availability.</p>
+                        <p class="text-xs text-slate-500 mt-1">Saved as a new period: it replaces the current quantity for these dates (raise or reduce). The most recently saved period wins where periods overlap.</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-600 mb-1">Notes</label>

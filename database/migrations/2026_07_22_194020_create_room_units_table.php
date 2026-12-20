@@ -34,7 +34,8 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->timestamps();
             
-            $table->index(['room_unit_id', 'available_from', 'available_to']);
+            // Explicit name: the generated one is 71 characters, over MySQL/MariaDB's 64-character limit.
+            $table->index(['room_unit_id', 'available_from', 'available_to'], 'room_unit_avail_unit_dates_index');
         });
         
         // Link bookings to specific room units

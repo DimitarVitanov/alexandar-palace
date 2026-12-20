@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Collection;
 
 class Room extends Model
 {
@@ -40,6 +41,7 @@ class Room extends Model
         'bed_type',
         'meta_title',
         'meta_description',
+        'meta_keywords',
     ];
 
     protected $casts = [
@@ -54,6 +56,7 @@ class Room extends Model
         'is_featured' => 'boolean',
         'meta_title' => 'array',
         'meta_description' => 'array',
+        'meta_keywords' => 'array',
     ];
 
     protected array $translatable = [
@@ -62,6 +65,7 @@ class Room extends Model
         'short_description',
         'meta_title',
         'meta_description',
+        'meta_keywords',
     ];
 
     public function bookings(): HasMany
@@ -173,33 +177,109 @@ class Room extends Model
     }
 
     /**
-     * Default capacity used when no inventory period covers a date.
+     * Longest stay a guest can request online (also bounds the public availability endpoints).
      */
-    public function getFallbackCapacityAttribute(): int
+    public const MAX_STAY_NIGHTS = 60;
+
+    /**
+     * Hard upper bound for any availability computation (protects the per-night loops).
+     */
+    public const MAX_QUERY_NIGHTS = 400;
+
+    /**
+     * Base capacity: the number of rooms of this type, edited by the admin as "quantity".
+     * total_units is a legacy column and is only read when quantity is missing.
+     */
+    public function getBaseCapacityAttribute(): int
     {
-        return (int) ($this->total_units ?: ($this->quantity ?: 0));
+        $quantity = $this->getAttributeFromArray('quantity');
+
+        if ($quantity !== null) {
+            return max(0, (int) $quantity);
+        }
+
+        return max(0, (int) ($this->getAttributeFromArray('total_units') ?? 0));
     }
 
     /**
-     * Capacity (number of bookable rooms of this type) for a single date.
-     * Inventory periods define the capacity; the highest matching period wins.
-     * When the room has no inventory periods at all, total_units is used.
+     * @deprecated use base_capacity
      */
-    public function capacityOnDate($date): int
+    public function getFallbackCapacityAttribute(): int
     {
-        $dateStr = Carbon::parse($date)->format('Y-m-d');
+        return $this->base_capacity;
+    }
 
+    /**
+     * Inventory periods ordered so that the one that should win comes first:
+     * the most recently updated/created period overrides older overlapping ones.
+     */
+    protected function orderedInventoryPeriods(): Collection
+    {
         $inventories = $this->relationLoaded('inventories')
             ? $this->inventories
             : $this->inventories()->get();
 
-        if ($inventories->isEmpty()) {
-            return $this->fallback_capacity;
+        return $inventories
+            ->sortByDesc(fn (RoomInventory $inventory) => sprintf(
+                '%s-%010d',
+                optional($inventory->updated_at ?? $inventory->created_at)->format('YmdHis') ?? '00000000000000',
+                $inventory->id
+            ))
+            ->values();
+    }
+
+    protected function capacityFromPeriods(string $dateStr, Collection $periods): int
+    {
+        $period = $periods->first(fn (RoomInventory $inventory) => $inventory->coversDate($dateStr));
+
+        return $period ? max(0, (int) $period->quantity) : $this->base_capacity;
+    }
+
+    /**
+     * Capacity (number of bookable rooms of this type) for a single date.
+     * A date covered by an inventory period uses that period's quantity (the most recently
+     * saved period wins when periods overlap, so admins can both raise and reduce capacity);
+     * dates outside every period use the room's base quantity.
+     */
+    public function capacityOnDate($date): int
+    {
+        return $this->capacityFromPeriods(Carbon::parse($date)->format('Y-m-d'), $this->orderedInventoryPeriods());
+    }
+
+    /**
+     * Blocked units per date: [Y-m-d => int|null] where null means the whole room type is blocked.
+     * Rows without a room_id block every room type (hotel-wide closure).
+     */
+    protected function blockedUnitsByDate(Carbon $from, Carbon $to): array
+    {
+        $rows = RoomBlockedDate::query()
+            ->where(fn ($query) => $query->where('room_id', $this->id)->orWhereNull('room_id'))
+            ->whereDate('blocked_date', '>=', $from->toDateString())
+            ->whereDate('blocked_date', '<=', $to->toDateString())
+            ->get(['blocked_date', 'blocked_units']);
+
+        $blocked = [];
+
+        foreach ($rows as $row) {
+            $date = Carbon::parse($row->blocked_date)->format('Y-m-d');
+
+            if ($row->blocked_units === null || (array_key_exists($date, $blocked) && $blocked[$date] === null)) {
+                $blocked[$date] = null;
+            } else {
+                $blocked[$date] = ($blocked[$date] ?? 0) + max(0, (int) $row->blocked_units);
+            }
         }
 
-        $matching = $inventories->filter(fn (RoomInventory $inventory) => $inventory->coversDate($dateStr));
+        return $blocked;
+    }
 
-        return $matching->isEmpty() ? 0 : (int) $matching->max('quantity');
+    protected function blockedOnDate(string $date, array $blocked, int $capacity): int
+    {
+        if (! array_key_exists($date, $blocked)) {
+            return 0;
+        }
+
+        return $blocked[$date] === null ? $capacity : (int) $blocked[$date];
     }
 
     /**
@@ -217,34 +297,42 @@ class Room extends Model
     }
 
     /**
-     * Get how many rooms of this type remain available across the whole stay.
+     * Bookings that hold rooms during [from, to).
      */
-    public function getAvailableUnits($checkIn, $checkOut): int
+    protected function occupyingBookings(Carbon $from, Carbon $to, ?int $excludeBookingId = null): Collection
+    {
+        return $this->bookings()
+            ->whereNotIn('status', Booking::NON_OCCUPYING_STATUSES)
+            ->when($excludeBookingId, fn ($query) => $query->whereKeyNot($excludeBookingId))
+            ->where('check_in', '<', $to)
+            ->where('check_out', '>', $from)
+            ->get(['id', 'check_in', 'check_out', 'rooms_count']);
+    }
+
+    /**
+     * Get how many rooms of this type remain available across the whole stay.
+     * $excludeBookingId lets an existing booking be re-checked without counting itself.
+     */
+    public function getAvailableUnits($checkIn, $checkOut, ?int $excludeBookingId = null): int
     {
         $checkInDate = Carbon::parse($checkIn)->startOfDay();
         $checkOutDate = Carbon::parse($checkOut)->startOfDay();
 
-        if ($checkOutDate->lte($checkInDate)) {
+        if ($checkOutDate->lte($checkInDate) || $checkInDate->diffInDays($checkOutDate) > self::MAX_QUERY_NIGHTS) {
             return 0;
         }
 
-        $bookings = $this->bookings()
-            ->whereNotIn('status', ['cancelled', 'rejected', 'no_show'])
-            ->where('check_in', '<', $checkOutDate)
-            ->where('check_out', '>', $checkInDate)
-            ->get(['check_in', 'check_out', 'rooms_count']);
-
-        $blocked = $this->blockedDates()
-            ->whereBetween('blocked_date', [$checkInDate, $checkOutDate->copy()->subDay()])
-            ->get(['blocked_date', 'blocked_units'])
-            ->keyBy(fn ($row) => Carbon::parse($row->blocked_date)->format('Y-m-d'));
+        $lastNight = $checkOutDate->copy()->subDay();
+        $bookings = $this->occupyingBookings($checkInDate, $checkOutDate, $excludeBookingId);
+        $blocked = $this->blockedUnitsByDate($checkInDate, $lastNight);
+        $periods = $this->orderedInventoryPeriods();
 
         $minAvailable = null;
 
-        foreach (CarbonPeriod::create($checkInDate, $checkOutDate->copy()->subDay()) as $night) {
+        foreach (CarbonPeriod::create($checkInDate, $lastNight) as $night) {
             $dateStr = $night->format('Y-m-d');
-            $capacity = $this->capacityOnDate($dateStr);
-            $blockedUnits = (int) ($blocked[$dateStr]->blocked_units ?? 0);
+            $capacity = $this->capacityFromPeriods($dateStr, $periods);
+            $blockedUnits = $this->blockedOnDate($dateStr, $blocked, $capacity);
             $available = max(0, $capacity - $blockedUnits - $this->bookedOnDate($dateStr, $bookings));
 
             $minAvailable = $minAvailable === null ? $available : min($minAvailable, $available);
@@ -260,9 +348,30 @@ class Room extends Model
     /**
      * Check if the requested number of rooms is available for the entire date range.
      */
-    public function isAvailable($checkIn, $checkOut, int $roomsCount = 1): bool
+    public function isAvailable($checkIn, $checkOut, int $roomsCount = 1, ?int $excludeBookingId = null): bool
     {
-        return $this->getAvailableUnits($checkIn, $checkOut) >= max(1, $roomsCount);
+        return $this->getAvailableUnits($checkIn, $checkOut, $excludeBookingId) >= max(1, $roomsCount);
+    }
+
+    /**
+     * Nightly rate actually charged: the discounted price when one is set (and lower), otherwise the regular price.
+     */
+    public function getEffectivePricePerNightAttribute(): float
+    {
+        $price = (float) $this->price_per_night;
+        $discounted = $this->discounted_price === null ? null : (float) $this->discounted_price;
+
+        return ($discounted !== null && $discounted > 0 && $discounted < $price) ? $discounted : $price;
+    }
+
+    /**
+     * Total price for a stay: nights x rooms x effective nightly rate.
+     */
+    public function priceFor($checkIn, $checkOut, int $roomsCount = 1): float
+    {
+        $nights = (int) Carbon::parse($checkIn)->startOfDay()->diffInDays(Carbon::parse($checkOut)->startOfDay());
+
+        return round($this->effective_price_per_night * max(0, $nights) * max(1, $roomsCount), 2);
     }
 
     /**
@@ -275,23 +384,20 @@ class Room extends Model
         $start = Carbon::parse($startDate)->startOfDay();
         $end = Carbon::parse($endDate)->startOfDay();
 
-        $bookings = $this->bookings()
-            ->whereNotIn('status', ['cancelled', 'rejected', 'no_show'])
-            ->where('check_in', '<=', $end)
-            ->where('check_out', '>=', $start)
-            ->get(['check_in', 'check_out', 'rooms_count']);
+        if ($end->lt($start) || $start->diffInDays($end) > self::MAX_QUERY_NIGHTS) {
+            return [];
+        }
 
-        $blocked = $this->blockedDates()
-            ->whereBetween('blocked_date', [$start, $end])
-            ->get(['blocked_date', 'blocked_units'])
-            ->keyBy(fn ($row) => Carbon::parse($row->blocked_date)->format('Y-m-d'));
+        $bookings = $this->occupyingBookings($start, $end->copy()->addDay());
+        $blocked = $this->blockedUnitsByDate($start, $end);
+        $periods = $this->orderedInventoryPeriods();
 
         $calendar = [];
 
         foreach (CarbonPeriod::create($start, $end) as $date) {
             $dateStr = $date->format('Y-m-d');
-            $capacity = $this->capacityOnDate($dateStr);
-            $blockedUnits = (int) ($blocked[$dateStr]->blocked_units ?? 0);
+            $capacity = $this->capacityFromPeriods($dateStr, $periods);
+            $blockedUnits = $this->blockedOnDate($dateStr, $blocked, $capacity);
             $booked = $this->bookedOnDate($dateStr, $bookings);
             $taken = min($capacity, $booked + $blockedUnits);
             $available = max(0, $capacity - $booked - $blockedUnits);

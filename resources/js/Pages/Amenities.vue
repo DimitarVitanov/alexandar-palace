@@ -1,5 +1,8 @@
 <script setup>
+// Public theme stylesheet (Bootstrap + Paradise), see resources/css/theme.css
+import '../../css/theme.css';
 import { ref, onMounted } from 'vue';
+import { useHero } from '@/composables/useResponsiveImage';
 import { Head } from '@inertiajs/vue3';
 import { useLocale } from '@/composables/useLocale';
 
@@ -8,6 +11,9 @@ const props = defineProps({
     contact: Object,
     seo: Object,
 });
+
+// Hero image preloaded by the server (see App\\Support\\HeroImage)
+const heroImg = useHero();
 
 const { locale, ml } = useLocale();
 
@@ -33,11 +39,11 @@ const asset = (path) => `/assets/paradise/${path}`;
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     </Head>
 
-    <div class="amenities-page" :class="{ 'loaded': isLoaded }">
+    <main class="amenities-page" :class="{ 'loaded': isLoaded }">
         <!-- Hero Section with Video/Image -->
         <section class="hero-section">
             <div class="hero-bg">
-                <img :src="asset('img/spa/DSC_4700-scaled.webp')" alt="Alexandar Palace">
+                <img v-bind="heroImg(asset('img/spa/DSC_4700-scaled.webp'))" alt="Alexandar Palace">
             </div>
             <div class="hero-overlay"></div>
             <div class="hero-particles">
@@ -50,7 +56,7 @@ const asset = (path) => `/assets/paradise/${path}`;
                     <span>★★★★★</span>
                 </div>
                 <div class="logo-wrapper">
-                    <img :src="asset('img/logo.png')" alt="Alexandar Palace" class="hero-logo">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/logo.png')" alt="Alexandar Palace" class="hero-logo">
                 </div>
                 <div class="hero-divider">
                     <span></span>
@@ -96,8 +102,8 @@ const asset = (path) => `/assets/paradise/${path}`;
                     <img :src="asset('img/spa/DSC_4700-scaled.webp')" alt="SPA">
                 </div>
                 <div class="side-images">
-                    <img :src="asset('img/spa/26991eb2-5b77-4586-8283-1e6d42e61df8-scaled.webp')" alt="Hammam">
-                    <img :src="asset('img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp')" alt="Massage">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/26991eb2-5b77-4586-8283-1e6d42e61df8-scaled.webp')" alt="Hammam">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp')" alt="Massage">
                 </div>
             </div>
             <div class="features-grid">
@@ -132,15 +138,15 @@ const asset = (path) => `/assets/paradise/${path}`;
             </div>
             <div class="image-grid-3">
                 <div class="grid-item large">
-                    <img :src="asset('img/activities/teniski-teren-scaled.webp')" alt="Tennis Courts">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/teniski-teren-scaled.webp')" alt="Tennis Courts">
                     <div class="grid-label">{{ ml({ en: 'Tennis Courts', mk: 'Тениски Терени', sr: 'Teniski Tereni', tr: 'Tenis Kortları', sq: 'Fusha Tenisi' }) }}</div>
                 </div>
                 <div class="grid-item">
-                    <img :src="asset('img/activities/kosarkarski-teren-scaled.webp')" alt="Basketball">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/kosarkarski-teren-scaled.webp')" alt="Basketball">
                     <div class="grid-label">{{ ml({ en: 'Basketball', mk: 'Кошарка', sr: 'Košarka', tr: 'Basketbol', sq: 'Basketboll' }) }}</div>
                 </div>
                 <div class="grid-item">
-                    <img :src="asset('img/activities/Fitness3-440x550.webp')" alt="Fitness">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/Fitness3-440x550.webp')" alt="Fitness">
                     <div class="grid-label">{{ ml({ en: 'Fitness Center', mk: 'Фитнес Центар', sr: 'Fitnes Centar', tr: 'Fitness Merkezi', sq: 'Qendër Fitnesi' }) }}</div>
                 </div>
             </div>
@@ -180,7 +186,7 @@ const asset = (path) => `/assets/paradise/${path}`;
             </div>
             <div class="restaurant-showcase">
                 <div class="restaurant-card">
-                    <img :src="asset('img/restaurant/restaurant_hero.webp')" alt="Main Restaurant">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/restaurant/restaurant_hero.webp')" alt="Main Restaurant">
                     <div class="restaurant-info">
                         <h3>{{ ml({ en: 'Main Restaurant', mk: 'Главен Ресторан', sr: 'Glavni Restoran', tr: 'Ana Restoran', sq: 'Restoranti Kryesor' }) }}</h3>
                         <p>{{ ml({ en: 'International & Local Cuisine', mk: 'Интернационална и Локална Кујна', sr: 'Internacionalna i Lokalna Kuhinja', tr: 'Uluslararası ve Yerel Mutfak', sq: 'Kuzhinë Ndërkombëtare dhe Vendase' }) }}</p>
@@ -188,7 +194,7 @@ const asset = (path) => `/assets/paradise/${path}`;
                     </div>
                 </div>
                 <div class="restaurant-card">
-                    <img :src="asset('img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp')" alt="Tennis Restaurant">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp')" alt="Tennis Restaurant">
                     <div class="restaurant-info">
                         <h3>{{ ml({ en: 'Tennis Restaurant', mk: 'Тениски Ресторан', sr: 'Teniski Restoran', tr: 'Tenis Restoranı', sq: 'Restoranti i Tenisit' }) }}</h3>
                         <p>{{ ml({ en: 'Casual Dining & Drinks', mk: 'Опуштена Кујна и Пијалаци', sr: 'Opušteno Fine Dining i Pića', tr: 'Rahat Yemek ve İçecekler', sq: 'Ushqim Casual dhe Pije' }) }}</p>
@@ -197,10 +203,10 @@ const asset = (path) => `/assets/paradise/${path}`;
                 </div>
             </div>
             <div class="food-gallery">
-                <img :src="asset('img/tennis-restaurant/slatko-1-400x340.webp')" alt="Food">
-                <img :src="asset('img/tennis-restaurant/slatko-2-400x340.webp')" alt="Food">
-                <img :src="asset('img/tennis-restaurant/slatko-3-400x340.webp')" alt="Food">
-                <img :src="asset('img/tennis-restaurant/slatko-4-400x340.webp')" alt="Food">
+                <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/slatko-1-400x340.webp')" alt="Food">
+                <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/slatko-2-400x340.webp')" alt="Food">
+                <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/slatko-3-400x340.webp')" alt="Food">
+                <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/slatko-4-400x340.webp')" alt="Food">
             </div>
             <div class="features-grid">
                 <div class="feature">
@@ -230,19 +236,19 @@ const asset = (path) => `/assets/paradise/${path}`;
             </div>
             <div class="rooms-showcase">
                 <div class="room-card">
-                    <img :src="asset('img/rooms/single-room.webp')" alt="Single Room">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/rooms/single-room.webp')" alt="Single Room">
                     <div class="room-info">
                         <h3>{{ ml({ en: 'Single Room', mk: 'Еднокреветна Соба', sr: 'Jednokrevetna Soba', tr: 'Tek Kişilik Oda', sq: 'Dhomë Teke' }) }}</h3>
                     </div>
                 </div>
                 <div class="room-card">
-                    <img :src="asset('img/rooms/executive.webp')" alt="Executive Suite">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/rooms/executive.webp')" alt="Executive Suite">
                     <div class="room-info">
                         <h3>{{ ml({ en: 'Executive Suite', mk: 'Извршен Апартман', sr: 'Izvršni Apartman', tr: 'Executive Süit', sq: 'Suitë Ekzekutive' }) }}</h3>
                     </div>
                 </div>
                 <div class="room-card">
-                    <img :src="asset('img/rooms/presidental.webp')" alt="Presidential Suite">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/rooms/presidental.webp')" alt="Presidential Suite">
                     <div class="room-info">
                         <h3>{{ ml({ en: 'Presidential Suite', mk: 'Претседателски Апартман', sr: 'Predsednički Apartman', tr: 'Prezidential Süit', sq: 'Suitë Presidenciale' }) }}</h3>
                     </div>
@@ -348,7 +354,7 @@ const asset = (path) => `/assets/paradise/${path}`;
             <h3>Alexandar Palace</h3>
             <small>{{ ml({ en: 'We wish you a pleasant stay', mk: 'Ви посакуваме пријатен престој', sr: 'Želimo vam prijatan boravak', tr: 'Keyifli bir konaklama dileriz', sq: 'Ju dëshirojmë një qëndrim të këndshëm' }) }}</small>
         </footer>
-    </div>
+    </main>
 </template>
 
 <style scoped>

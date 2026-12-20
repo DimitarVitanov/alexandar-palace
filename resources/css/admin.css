@@ -1,0 +1,21 @@
+/*
+ * Admin panel stylesheet (imported by Pages/Admin/Layout.vue).
+ *
+ * The admin is built with Tailwind. The public Paradise theme is NOT loaded
+ * here. Bootstrap is kept only for the few admin pages that still use its
+ * components (btn, card, row/col), inside the `bootstrap` cascade layer, which
+ * app.css places below Tailwind's utilities, so Tailwind classes always win.
+ */
+@import '../../public/assets/paradise/css/bootstrap.min.css' layer(bootstrap);
+@import '../../public/assets/paradise/css/bs-icon-font/bootstrap-icons-subset.css';
+
+/* Admin defaults on top of Bootstrap (still below Tailwind utilities) */
+@layer components {
+    a {
+        text-decoration: none;
+    }
+    /* Checkboxes, radios and range inputs in the admin brand colour */
+    input[type='checkbox'], input[type='radio'], input[type='range'] {
+        accent-color: #d97706;
+    }
+}

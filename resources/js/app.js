@@ -1,15 +1,16 @@
 import '../css/app.css';
 
 import { createApp, h } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy/dist/index.esm.js';
-import { createPinia } from 'pinia';
 import { createI18n } from 'vue-i18n';
 
 import defaultMessages from '@/i18n/messages';
+import { vDefer } from './theme/defer';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Alexandar Palace';
+// Site name for <title>: Admin → Settings (site_name), shared by the server
+let siteName = import.meta.env.VITE_APP_NAME || 'Alexandar Palace';
 const pageComponents = import.meta.glob('./Pages/**/*.vue');
 
 const resolvePage = (name) => {
@@ -34,26 +35,23 @@ const deepMerge = (target, source) => {
 };
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    // Page titles never include the site name; it is appended once here
+    title: (title) => (!title ? siteName : title.includes(siteName) ? title : `${title} - ${siteName}`),
     resolve: resolvePage,
     setup({ el, App, props, plugin }) {
-        // Get database translations from page props
-        // Note: the admin CMS only manages 'en'/'mk' database translations; sr/tr/sq
-        // rely solely on the static defaultMessages (no admin UI for those locales).
-        const dbTranslations = props.initialPage.props.dbTranslations || { en: {}, mk: {} };
-        
-        // Merge database translations with defaults (database takes priority)
-        const messages = {
-            en: deepMerge(defaultMessages.en, dbTranslations.en),
-            mk: deepMerge(defaultMessages.mk, dbTranslations.mk),
-            sr: defaultMessages.sr,
-            tr: defaultMessages.tr,
-            sq: defaultMessages.sq,
-        };
+        const initial = props.initialPage.props;
+        siteName = initial.seo?.site_name || initial.site?.site_name || siteName;
+
+        // Built-in texts (messages.js, all languages) with the admin-edited
+        // translations for the current language merged on top
+        const messages = { ...defaultMessages };
+        for (const [loc, edited] of Object.entries(initial.dbTranslations || {})) {
+            messages[loc] = deepMerge(defaultMessages[loc] || {}, edited);
+        }
 
         const i18n = createI18n({
             legacy: false,
-            locale: props.initialPage.props.locale || 'en',
+            locale: initial.locale || 'en',
             fallbackLocale: 'en',
             messages,
         });
@@ -61,8 +59,17 @@ createInertiaApp({
         const app = createApp({ render: () => h(App, props) })
             .use(plugin)
             .use(ZiggyVue)
-            .use(createPinia())
-            .use(i18n);
+            .use(i18n)
+            .directive('defer', vDefer);
+
+        // Keep texts in sync after client-side navigation
+        router.on('navigate', (event) => {
+            const next = event.detail.page.props;
+            for (const [loc, edited] of Object.entries(next.dbTranslations || {})) {
+                i18n.global.setLocaleMessage(loc, deepMerge(defaultMessages[loc] || {}, edited));
+            }
+            if (next.locale) i18n.global.locale.value = next.locale;
+        });
 
         app.mount(el);
     },

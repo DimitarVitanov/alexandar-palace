@@ -1,6 +1,9 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import AdminLayout from './Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+const { can } = useCan();
 
 const props = defineProps({
     stats: Object,
@@ -8,12 +11,14 @@ const props = defineProps({
     recent_contacts: Array,
 });
 
+// Cards, shortcuts and panels are shown only when the user's role can open them (config/permissions.php)
 const statCards = [
     {
         label: 'Total Rooms',
         value: props.stats?.rooms || 0,
         icon: 'bi-door-open',
         href: '/admin/rooms',
+        can: 'rooms.manage',
         accent: '#3b82f6',
         bg: '#eff6ff',
         trend: 'Manage inventory',
@@ -23,6 +28,7 @@ const statCards = [
         value: props.stats?.news || 0,
         icon: 'bi-newspaper',
         href: '/admin/news',
+        can: 'news.manage',
         accent: '#8b5cf6',
         bg: '#f5f3ff',
         trend: 'Published content',
@@ -32,6 +38,7 @@ const statCards = [
         value: props.stats?.pending_bookings || 0,
         icon: 'bi-calendar-check',
         href: '/admin/bookings',
+        can: 'bookings.view',
         accent: '#f59e0b',
         bg: '#fffbeb',
         trend: 'Awaiting action',
@@ -41,20 +48,21 @@ const statCards = [
         value: props.stats?.unread_contacts || 0,
         icon: 'bi-envelope',
         href: '/admin/contacts',
+        can: 'inquiries.view',
         accent: '#ef4444',
         bg: '#fef2f2',
         trend: 'New inquiries',
     },
-];
+].filter((card) => can(card.can));
 
 const quickActions = [
-    { label: 'Add Room', icon: 'bi-door-open', href: '/admin/rooms/create', accent: '#3b82f6', bg: '#eff6ff' },
-    { label: 'Add News', icon: 'bi-newspaper', href: '/admin/news/create', accent: '#8b5cf6', bg: '#f5f3ff' },
-    { label: 'Add Gallery', icon: 'bi-images', href: '/admin/gallery/create', accent: '#10b981', bg: '#ecfdf5' },
-    { label: 'Edit Homepage', icon: 'bi-house', href: '/admin/homepage', accent: '#f59e0b', bg: '#fffbeb' },
-    { label: 'Testimonials', icon: 'bi-chat-quote', href: '/admin/testimonials/create', accent: '#06b6d4', bg: '#ecfeff' },
-    { label: 'Settings', icon: 'bi-gear', href: '/admin/settings', accent: '#64748b', bg: '#f8fafc' },
-];
+    { label: 'Add Room', icon: 'bi-door-open', href: '/admin/rooms/create', can: 'rooms.manage', accent: '#3b82f6', bg: '#eff6ff' },
+    { label: 'Add News', icon: 'bi-newspaper', href: '/admin/news/create', can: 'news.manage', accent: '#8b5cf6', bg: '#f5f3ff' },
+    { label: 'Add Gallery', icon: 'bi-images', href: '/admin/gallery/create', can: 'gallery.manage', accent: '#10b981', bg: '#ecfdf5' },
+    { label: 'Edit Homepage', icon: 'bi-house', href: '/admin/homepage', can: 'homepage.manage', accent: '#f59e0b', bg: '#fffbeb' },
+    { label: 'Testimonials', icon: 'bi-chat-quote', href: '/admin/testimonials/create', can: 'testimonials.manage', accent: '#06b6d4', bg: '#ecfeff' },
+    { label: 'Settings', icon: 'bi-gear', href: '/admin/settings', can: 'settings.manage', accent: '#64748b', bg: '#f8fafc' },
+].filter((action) => can(action.can));
 
 const formatDate = (date) => {
     if (!date) return '—';
@@ -84,7 +92,7 @@ const statusStyle = (status) => {
                 <p class="text-slate-400 text-sm">Here's what's happening at Alexandar Palace today.</p>
             </div>
             <div class="hidden sm:flex items-center gap-3 relative z-10">
-                <Link href="/admin/bookings" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white border border-white/10 hover:bg-white/10 transition-colors">
+                <Link v-if="can('bookings.view')" href="/admin/bookings" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white border border-white/10 hover:bg-white/10 transition-colors">
                     <i class="bi bi-calendar-check"></i> View Bookings
                 </Link>
                 <Link href="/" target="_blank" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-slate-900 hover:opacity-90 transition-opacity" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
@@ -94,7 +102,7 @@ const statusStyle = (status) => {
         </div>
 
         <!-- Stats Grid -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div v-if="statCards.length" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <Link
                 v-for="stat in statCards"
                 :key="stat.label"
@@ -117,7 +125,7 @@ const statusStyle = (status) => {
         </div>
 
         <!-- Quick Actions -->
-        <div class="bg-white rounded-2xl border border-slate-100 p-5 mb-6" style="box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
+        <div v-if="quickActions.length" class="bg-white rounded-2xl border border-slate-100 p-5 mb-6" style="box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-sm font-bold text-slate-800 uppercase tracking-widest" style="letter-spacing: 0.08em;">Quick Actions</h3>
             </div>
@@ -138,9 +146,9 @@ const statusStyle = (status) => {
         </div>
 
         <!-- Recent Activity -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div v-if="can(['bookings.view', 'inquiries.view'])" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <!-- Recent Bookings -->
-            <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden" style="box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
+            <div v-if="can('bookings.view')" class="bg-white rounded-2xl border border-slate-100 overflow-hidden" style="box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
                 <div class="px-5 py-4 flex items-center justify-between" style="border-bottom: 1px solid #f1f5f9;">
                     <div class="flex items-center gap-2.5">
                         <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: #fffbeb;">
@@ -183,7 +191,7 @@ const statusStyle = (status) => {
             </div>
 
             <!-- Recent Contacts -->
-            <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden" style="box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
+            <div v-if="can('inquiries.view')" class="bg-white rounded-2xl border border-slate-100 overflow-hidden" style="box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
                 <div class="px-5 py-4 flex items-center justify-between" style="border-bottom: 1px solid #f1f5f9;">
                     <div class="flex items-center gap-2.5">
                         <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: #fef2f2;">

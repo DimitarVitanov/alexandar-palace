@@ -1,5 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import { useHero } from '@/composables/useResponsiveImage';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/Components/Frontend/Layout.vue';
 import { useLocale } from '@/composables/useLocale';
@@ -8,6 +9,9 @@ const props = defineProps({
     news: Object,
     seo: Object,
 });
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
 
 const { t } = useI18n();
 const { ml } = useLocale();
@@ -25,7 +29,7 @@ const asset = (path) => `/assets/paradise/${path}`;
         :alternateUrls="seo.alternateUrls"
     >
         <div class="hero medium-height jarallax">
-            <img class="jarallax-img" :src="asset('img/hero_home_1.jpg')" alt="">
+            <img class="jarallax-img" v-bind="heroImg(asset('img/contact_hero.webp'))" alt="">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <div class="title white">
@@ -39,7 +43,7 @@ const asset = (path) => `/assets/paradise/${path}`;
             <div class="row justify-content-center home">
                 <div v-for="post in news.data" :key="post.id" class="item col-xl-4 col-lg-6">
                     <Link :href="`/news/${post.slug}`" class="box_contents">
-                        <figure><img :src="asset(post.featured_image)" alt="" class="img-fluid"><em>{{ post.published_at }}</em></figure>
+                        <figure><img v-defer loading="lazy" decoding="async" :src="asset(post.featured_image)" alt="" class="img-fluid"><em>{{ post.published_at }}</em></figure>
                         <div class="wrapper">
                             <small>{{ post.category }}<span></span></small>
                             <h2>{{ post.title }}</h2>

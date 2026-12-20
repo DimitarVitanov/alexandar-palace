@@ -1,5 +1,6 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
+import { useHero } from '@/composables/useResponsiveImage';
 import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
 import Layout from '@/Components/Frontend/Layout.vue';
@@ -12,6 +13,9 @@ const props = defineProps({
     settings: Object,
     seo: Object,
 });
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
 
 const { t } = useI18n();
 const { locale, ml } = useLocale();
@@ -231,7 +235,7 @@ const toggleFaq = (index) => {
     >
         <!-- Hero Section -->
         <div class="hero small-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img about-hero-img" :src="hero?.image ? asset(hero.image) : asset('img/about-us-modified.webp')" alt="">
+            <img class="jarallax-img about-hero-img" v-bind="heroImg(hero?.image ? asset(hero.image) : asset('img/about-us-modified.webp'))" alt="">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">{{ hero?.subtitle || ml({ en: 'Luxury Hotel Experience', mk: 'Луксузно Хотелско Искуство', sr: 'Luksuzno Hotelsko Iskustvo', tr: 'Lüks Otel Deneyimi', sq: 'Përvojë Hoteliere Luksoze' }) }}</small>
@@ -245,10 +249,10 @@ const toggleFaq = (index) => {
             <div class="row justify-content-between align-items-center">
                 <div class="col-lg-5">
                     <div class="parallax_wrapper inverted">
-                        <img :src="history?.data?.image1 ? asset(history.data.image1) : asset('img/about-1.webp')" alt="" class="img-fluid rounded-img history-img">
+                        <img v-defer loading="lazy" decoding="async" :src="history?.data?.image1 ? asset(history.data.image1) : asset('img/about-1.webp')" alt="" class="img-fluid rounded-img history-img">
                         <div data-cue="slideInUp" class="img_over">
                             <span data-jarallax-element="-30">
-                                <img :src="history?.data?.image2 ? asset(history.data.image2) : asset('img/about-us-two.webp')" alt="" class="rounded-img">
+                                <img v-defer loading="lazy" decoding="async" :src="history?.data?.image2 ? asset(history.data.image2) : asset('img/about-us-two.webp')" alt="" class="rounded-img">
                             </span>
                         </div>
                     </div>
@@ -324,7 +328,7 @@ const toggleFaq = (index) => {
                     </div>
                     <div class="col-lg-6">
                         <div v-for="(img, index) in amenitiesImages" :key="index" data-cue="fadeIn" data-delay="500">
-                            <figure><img :src="asset(img)" alt="" class="img-fluid rounded-img"></figure>
+                            <figure><img v-defer loading="lazy" decoding="async" :src="asset(img)" alt="" class="img-fluid rounded-img"></figure>
                         </div>
                     </div>
                 </div>
@@ -346,7 +350,7 @@ const toggleFaq = (index) => {
                                 <div v-for="(testimonial, index) in (testimonials || [])" :key="index">
                                     <div class="box_overlay">
                                         <div class="pic">
-                                            <figure><img :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
+                                            <figure><img v-defer loading="lazy" decoding="async" :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
                                             <h4>{{ testimonial.name }}<small>{{ testimonial.date }}</small></h4>
                                         </div>
                                         <div class="comment">"{{ testimonial.content }}"</div>
@@ -356,7 +360,7 @@ const toggleFaq = (index) => {
                                 <div v-if="!testimonials || testimonials.length === 0">
                                     <div class="box_overlay">
                                         <div class="pic">
-                                            <figure><img :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
+                                            <figure><img v-defer loading="lazy" decoding="async" :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
                                             <h4>Roberta<small>12 Oct</small></h4>
                                         </div>
                                         <div class="comment">"Mea ad postea meliore fuisset. Timeam repudiare id eum, ex paulo dictas elaboraret sed, mel cu unum nostrud."</div>
@@ -365,7 +369,7 @@ const toggleFaq = (index) => {
                                 <div v-if="!testimonials || testimonials.length === 0">
                                     <div class="box_overlay">
                                         <div class="pic">
-                                            <figure><img :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
+                                            <figure><img v-defer loading="lazy" decoding="async" :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
                                             <h4>John<small>2 Nov</small></h4>
                                         </div>
                                         <div class="comment">"Mea ad postea meliore fuisset. Timeam repudiare id eum, ex paulo dictas elaboraret sed, mel cu unum nostrud."</div>
@@ -374,7 +378,7 @@ const toggleFaq = (index) => {
                                 <div v-if="!testimonials || testimonials.length === 0">
                                     <div class="box_overlay">
                                         <div class="pic">
-                                            <figure><img :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
+                                            <figure><img v-defer loading="lazy" decoding="async" :src="asset('img/testimonial_1.jpg')" alt="" class="img-circle"></figure>
                                             <h4>Sarah<small>3 Dec</small></h4>
                                         </div>
                                         <div class="comment">"Mea ad postea meliore fuisset. Timeam repudiare id eum, ex paulo dictas elaboraret sed, mel cu unum nostrud."</div>

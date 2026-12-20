@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, nextTick, watch } from 'vue';
+import Honeypot from '@/Components/Frontend/Honeypot.vue';
+import { useHero, responsiveImage } from '@/composables/useResponsiveImage';
 import { useI18n } from 'vue-i18n';
 import { useForm, usePage } from '@inertiajs/vue3';
 import Layout from '@/Components/Frontend/Layout.vue';
@@ -15,11 +17,15 @@ const props = defineProps({
     courts: Object,
 });
 
+// Hero image preloaded by the server (see App\\Support\\HeroImage)
+const heroImg = useHero();
+
 const activeTab = ref('sport');
 const asset = (path) => `/assets/paradise/${path}`;
 const successAlert = ref(null);
 
 const form = useForm({
+    website: '', // honeypot (see Honeypot.vue)
     name: '',
     email: '',
     phone: '',
@@ -169,7 +175,7 @@ const successMessage = computed(() => page.props.flash?.success);
         <!-- Hero Section - Split Design -->
         <div class="hero-split">
             <div class="hero-half hero-sport" @click="activeTab = 'sport'">
-                <img :src="asset('img/activities/teniszaweb.webp')" alt="Sport">
+                <img v-bind="heroImg(asset('img/activities/teniszaweb.webp'))" alt="Sport" width="1707" height="2560">
                 <div class="hero-overlay"></div>
                 <div class="hero-content">
                     <i class="bi bi-dribbble"></i>
@@ -178,7 +184,7 @@ const successMessage = computed(() => page.props.flash?.success);
                 </div>
             </div>
             <div class="hero-half hero-spa" @click="activeTab = 'spa'">
-                <img :src="asset('img/spa/DSC_4700-scaled.webp')" alt="SPA">
+                <img v-bind="responsiveImage('img/spa/DSC_4700-scaled.webp', '(max-width: 768px) 150vw, 75vw')" alt="SPA" width="2560" height="1707" fetchpriority="high">
                 <div class="hero-overlay"></div>
                 <div class="hero-content">
                     <i class="bi bi-droplet-half"></i>
@@ -270,16 +276,16 @@ const successMessage = computed(() => page.props.flash?.success);
                         <div class="col-lg-7" data-cue="slideInRight">
                             <div class="courts-gallery">
                                 <div class="gallery-item">
-                                    <img :src="asset('img/activities/teniski-teren-scaled.webp')" alt="Tennis Courts">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/teniski-teren-scaled.webp')" alt="Tennis Courts">
                                 </div>
                                 <div class="gallery-item">
-                                    <img :src="asset('img/activities/athlete-holding-racket-ball-scaled-e1638379849163.webp')" alt="Tennis Player">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/athlete-holding-racket-ball-scaled-e1638379849163.webp')" alt="Tennis Player">
                                 </div>
                                 <div class="gallery-item">
-                                    <img :src="asset('img/activities/kosarkarski-teren-scaled.webp')" alt="Basketball Court">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/kosarkarski-teren-scaled.webp')" alt="Basketball Court">
                                 </div>
                                 <div class="gallery-item">
-                                    <img :src="asset('img/activities/edited5-scaled.webp')" alt="Football Pitch">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/edited5-scaled.webp')" alt="Football Pitch">
                                 </div>
                             </div>
                         </div>
@@ -291,19 +297,19 @@ const successMessage = computed(() => page.props.flash?.success);
             <section class="image-showcase">
                 <div class="showcase-grid">
                     <div class="showcase-item" data-cue="fadeIn" data-delay="100">
-                        <img :src="asset('img/activities/slika-9-440x550.webp')" alt="Tennis">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/slika-9-440x550.webp')" alt="Tennis">
                         <!-- <div class="showcase-overlay">
                             <span>{{ t('activities.basketball_courts') }}</span>
                         </div> -->
                     </div>
                     <div class="showcase-item" data-cue="fadeIn" data-delay="200">
-                        <img :src="asset('img/activities/slika-10-440x550.webp')" alt="Sport">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/slika-10-440x550.webp')" alt="Sport">
                         <!-- <div class="showcase-overlay">
                             <span>{{ t('activities.football_pitch') }}</span>
                         </div> -->
                     </div>
                     <div class="showcase-item" data-cue="fadeIn" data-delay="300">
-                        <img :src="asset('img/activities/image00003-440x550.webp')" alt="Facilities">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/image00003-440x550.webp')" alt="Facilities">
                         <!-- <div class="showcase-overlay">
                             <span>{{ t('activities.our_facilities') }}</span>
                         </div> -->
@@ -336,10 +342,10 @@ const successMessage = computed(() => page.props.flash?.success);
                         <div class="col-lg-6 order-lg-1" data-cue="slideInLeft">
                             <div class="fitness-gallery">
                                 <div class="fitness-main">
-                                    <img :src="asset('img/activities/Fitness3-440x550.webp')" alt="Fitness Center">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/Fitness3-440x550.webp')" alt="Fitness Center">
                                 </div>
                                 <div class="fitness-secondary">
-                                    <img :src="asset('img/activities/Fitness2-440x550.webp')" alt="Gym Equipment">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/Fitness2-440x550.webp')" alt="Gym Equipment">
                                 </div>
                             </div>
                         </div>
@@ -379,10 +385,11 @@ const successMessage = computed(() => page.props.flash?.success);
                                 </div>
 
                                 <form @submit.prevent="submitBooking" class="booking-form">
+                        <Honeypot v-model="form.website" />
                                     <div class="row g-4">
                                         <div class="col-md-6">
-                                            <label class="form-label">{{ t('activities.your_name') }} *</label>
-                                            <input 
+                                            <label class="form-label" for="booking-field-1">{{ t('activities.your_name') }} *</label>
+                                            <input id="booking-field-1" 
                                                 type="text" 
                                                 v-model="form.name" 
                                                 class="form-control"
@@ -392,8 +399,8 @@ const successMessage = computed(() => page.props.flash?.success);
                                             <div v-if="form.errors.name" class="invalid-feedback">{{ form.errors.name }}</div>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">{{ t('activities.your_email') }} *</label>
-                                            <input 
+                                            <label class="form-label" for="booking-field-2">{{ t('activities.your_email') }} *</label>
+                                            <input id="booking-field-2" 
                                                 type="email" 
                                                 v-model="form.email" 
                                                 class="form-control"
@@ -403,32 +410,33 @@ const successMessage = computed(() => page.props.flash?.success);
                                             <div v-if="form.errors.email" class="invalid-feedback">{{ form.errors.email }}</div>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">{{ t('activities.phone') }}</label>
-                                            <input 
+                                            <label class="form-label" for="booking-field-3">{{ t('activities.phone') }}</label>
+                                            <input id="booking-field-3" 
                                                 type="tel" 
                                                 v-model="form.phone" 
                                                 class="form-control"
                                             >
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">{{ t('activities.court_type') }} *</label>
-                                            <select v-model="form.court_type" class="form-select" required>
+                                            <label class="form-label" for="booking-field-4">{{ t('activities.court_type') }} *</label>
+                                            <select id="booking-field-4" v-model="form.court_type" class="form-select" required>
                                                 <option value="tennis">{{ t('activities.tennis_court') }}</option>
                                                 <option value="basketball">{{ t('activities.basketball_court') }}</option>
                                                 <option value="football">{{ t('activities.football_field') }}</option>
                                             </select>
                                         </div>
                                         <div class="col-md-6" v-if="courtsForType.length > 1">
-                                            <label class="form-label">{{ ml({ en: 'Select Court', mk: 'Изберете Терен', sr: 'Izaberite Teren', tr: 'Kort Seçin', sq: 'Zgjidhni Fushën' }) }} *</label>
-                                            <select v-model="form.court_number" class="form-select" required>
+                                            <label class="form-label" for="booking-field-5">{{ ml({ en: 'Select Court', mk: 'Изберете Терен', sr: 'Izaberite Teren', tr: 'Kort Seçin', sq: 'Zgjidhni Fushën' }) }} *</label>
+                                            <select id="booking-field-5" v-model="form.court_number" class="form-select" required>
                                                 <option v-for="court in courtsForType" :key="court.id" :value="court.court_number">
                                                     {{ ml(court.name_translations) || court.name || ml({ en: `Court #${court.court_number}`, mk: `Терен бр. ${court.court_number}`, sr: `Teren br. ${court.court_number}`, tr: `Kort #${court.court_number}`, sq: `Fusha nr. ${court.court_number}` }) }}
                                                 </option>
                                             </select>
+                                            <div v-if="form.errors.court_number" class="text-danger small mt-2">{{ form.errors.court_number }}</div>
                                         </div>
                                         <div class="col-md-6" v-if="priceOptions.length > 1">
-                                            <label class="form-label">{{ ml({ en: 'Option', mk: 'Опција', sr: 'Opcija', tr: 'Seçenek', sq: 'Opsioni' }) }} *</label>
-                                            <select v-model="form.price_option" class="form-select" required>
+                                            <label class="form-label" for="booking-field-6">{{ ml({ en: 'Option', mk: 'Опција', sr: 'Opcija', tr: 'Seçenek', sq: 'Opsioni' }) }} *</label>
+                                            <select id="booking-field-6" v-model="form.price_option" class="form-select" required>
                                                 <option v-for="option in priceOptions" :key="option.key" :value="option.key">
                                                     {{ ml(option.label) }}
                                                 </option>
@@ -444,8 +452,8 @@ const successMessage = computed(() => page.props.flash?.success);
                                             </div>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">{{ t('activities.date') }} *</label>
-                                            <input 
+                                            <label class="form-label" for="booking-field-7">{{ t('activities.date') }} *</label>
+                                            <input id="booking-field-7" 
                                                 type="date" 
                                                 v-model="form.booking_date" 
                                                 class="form-control"
@@ -458,7 +466,7 @@ const successMessage = computed(() => page.props.flash?.success);
                                         
                                         <!-- Time Slot Selection -->
                                         <div class="col-12" v-if="form.booking_date">
-                                            <label class="form-label">{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} *</label>
+                                            <label class="form-label" for="booking-field-8">{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} *</label>
                                             <div v-if="loadingSlots" class="text-center py-3">
                                                 <div class="spinner-border spinner-border-sm text-primary" role="status">
                                                     <span class="visually-hidden">{{ ml({ en: 'Loading...', mk: 'Се вчитува...', sr: 'Učitavanje...', tr: 'Yükleniyor...', sq: 'Duke u ngarkuar...' }) }}</span>
@@ -522,19 +530,21 @@ const successMessage = computed(() => page.props.flash?.success);
                                             </div>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label">{{ t('activities.number_of_players') }} *</label>
-                                            <input 
+                                            <label class="form-label" for="booking-field-8">{{ t('activities.number_of_players') }} *</label>
+                                            <input id="booking-field-8" 
                                                 type="number" 
                                                 v-model="form.players" 
                                                 class="form-control"
+                                                :class="{ 'is-invalid': form.errors.players }"
                                                 min="1"
-                                                max="22"
+                                                :max="selectedCourt?.max_players || 22"
                                                 required
                                             >
+                                            <div v-if="form.errors.players" class="invalid-feedback">{{ form.errors.players }}</div>
                                         </div>
                                         <div class="col-12">
-                                            <label class="form-label">{{ t('activities.message') }}</label>
-                                            <textarea 
+                                            <label class="form-label" for="booking-field-9">{{ t('activities.message') }}</label>
+                                            <textarea id="booking-field-9" 
                                                 v-model="form.message" 
                                                 class="form-control"
                                                 rows="3"
@@ -595,10 +605,10 @@ const successMessage = computed(() => page.props.flash?.success);
                         <div class="col-lg-6" data-cue="slideInRight">
                             <div class="spa-intro-gallery">
                                 <div class="spa-main-img">
-                                    <img :src="asset('img/spa/DSC_4700-scaled.webp')" alt="SPA">
+                                    <img v-defer loading="lazy" decoding="async" v-bind="responsiveImage('img/spa/DSC_4700-scaled.webp', '(max-width: 768px) 100vw, 50vw')" alt="SPA" width="2560" height="1707">
                                 </div>
                                 <div class="spa-floating-img">
-                                    <img :src="asset('img/spa/spa_2.webp')" alt="Wellness">
+                                    <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/spa_2.webp')" alt="Wellness">
                                 </div>
                             </div>
                         </div>
@@ -617,7 +627,7 @@ const successMessage = computed(() => page.props.flash?.success);
                         <!-- Hammam -->
                         <div class="spa-service-card" data-cue="fadeIn">
                             <div class="service-image">
-                                <img :src="asset('img/spa/spa-banner-new-e1639394449773.webp')" alt="Hammam">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/spa-banner-new-e1639394449773.webp')" alt="Hammam">
                             </div>
                             <div class="service-content">
                                 <h3>{{ t('activities.hammam') }}</h3>
@@ -627,7 +637,7 @@ const successMessage = computed(() => page.props.flash?.success);
                         <!-- Massages -->
                         <div class="spa-service-card" data-cue="fadeIn" data-delay="100">
                             <div class="service-image">
-                                <img :src="asset('img/spa/spa_3.webp')" alt="Massages">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/spa_3.webp')" alt="Massages">
                             </div>
                             <div class="service-content">
                                 <h3>{{ t('activities.classical_massages') }}</h3>
@@ -637,7 +647,7 @@ const successMessage = computed(() => page.props.flash?.success);
                         <!-- Treatments -->
                         <div class="spa-service-card" data-cue="fadeIn" data-delay="200">
                             <div class="service-image">
-                                <img :src="asset('img/spa/873e369b-5891-4821-890e-efe4baecc851-scaled.webp')" alt="Treatments">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/873e369b-5891-4821-890e-efe4baecc851-scaled.webp')" alt="Treatments">
                             </div>
                             <div class="service-content">
                                 <h3>{{ t('activities.facial_body') }}</h3>
@@ -652,13 +662,13 @@ const successMessage = computed(() => page.props.flash?.success);
             <section class="spa-gallery">
                 <div class="spa-gallery-grid">
                     <div class="spa-gallery-item" data-cue="fadeIn">
-                        <img :src="asset('img/spa/9b59dce9-a19c-4190-a02d-cf60d3867e73-scaled.webp')" alt="SPA">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/9b59dce9-a19c-4190-a02d-cf60d3867e73-scaled.webp')" alt="SPA">
                     </div>
                     <div class="spa-gallery-item" data-cue="fadeIn" data-delay="100">
-                        <img :src="asset('img/spa/c96990e3-ab05-4df6-bf05-7594be3c1c63-2-scaled.webp')" alt="Wellness">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/c96990e3-ab05-4df6-bf05-7594be3c1c63-2-scaled.webp')" alt="Wellness">
                     </div>
                     <div class="spa-gallery-item" data-cue="fadeIn" data-delay="200">
-                        <img :src="asset('img/spa/spa_3.webp')" alt="Relaxation">
+                        <img v-defer loading="lazy" decoding="async" :src="asset('img/spa/spa_3.webp')" alt="Relaxation">
                     </div>
                 </div>
             </section>

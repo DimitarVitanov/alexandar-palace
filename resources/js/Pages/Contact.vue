@@ -1,5 +1,8 @@
 <script setup>
 import { ref } from 'vue';
+import { useSite } from '@/composables/useSite';
+import Honeypot from '@/Components/Frontend/Honeypot.vue';
+import { useHero } from '@/composables/useResponsiveImage';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/Components/Frontend/Layout.vue';
@@ -14,6 +17,12 @@ const props = defineProps({
     seo: Object,
 });
 
+// Contact details, opening hours and map from Admin → Settings
+const site = useSite();
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
+
 const { t } = useI18n();
 const page = usePage();
 const { ml } = useLocale();
@@ -25,6 +34,7 @@ const showSuccess = ref(false);
 const successMessage = ref('');
 
 const form = useForm({
+    website: '', // honeypot (see Honeypot.vue)
     name: '',
     lastname: '',
     email: '',
@@ -66,7 +76,7 @@ const asset = (path) => `/assets/paradise/${path}`;
     >
         <!-- Hero Section -->
         <div class="hero medium-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img contact-hero-img" :src="asset('img/about-us-modified.webp')" alt="Hotel Aleksandar Palace">
+            <img class="jarallax-img contact-hero-img" v-bind="heroImg(asset('img/about-us-modified.webp'))" alt="Hotel Aleksandar Palace">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">{{ hero?.subtitle || t('contact.hero_subtitle') }}</small>
@@ -84,31 +94,31 @@ const asset = (path) => `/assets/paradise/${path}`;
                             <li>
                                 <i class="bi bi-geo-alt"></i>
                                 <h4>{{ t('contact.address') }}</h4>
-                                <div>Blvd. 8th September No. 15<br>Skopje, Macedonia</div>
+                                <div><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></div>
                             </li>
                             <li>
                                 <i class="bi bi-envelope-paper"></i>
                                 <h4>{{ t('contact.email_label') }}</h4>
                                 <p>
-                                    <a href="mailto:info@aleksandarpalace.com.mk">info@aleksandarpalace.com.mk</a><br>
-                                    <a href="mailto:sales@aleksandarpalace.com.mk">sales@aleksandarpalace.com.mk</a><br>
-                                    <a href="mailto:spa@aleksandarpalace.com.mk">spa@aleksandarpalace.com.mk</a>
+                                    <template v-if="site.contact?.email"><a :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a><br></template>
+                                    <template v-if="site.contact?.email_sales"><a :href="`mailto:${site.contact.email_sales}`">{{ site.contact.email_sales }}</a><br></template>
+                                    <a v-if="site.contact?.email_spa" :href="`mailto:${site.contact.email_spa}`">{{ site.contact.email_spa }}</a>
                                 </p>
                             </li>
                             <li>
                                 <i class="bi bi-telephone"></i>
                                 <h4>{{ t('contact.phone') }}</h4>
                                 <div>
-                                    <a href="tel:+38923092392">+389 (2) 3092 392</a>
-                                    <br><small>{{ ml({ en: 'Monday to Sunday 24/7', mk: 'Понеделник до Недела 24/7', sr: 'Ponedeljak do Nedelje 24/7', tr: 'Pazartesi\'den Pazar\'a 24/7', sq: 'E Hënë deri e Diel 24/7' }) }}</small>
+                                    <a :href="site.contact?.phone_href">{{ site.contact?.phone }}</a>
+                                    <br v-if="site.contact?.reception_hours"><small v-if="site.contact?.reception_hours">{{ site.contact.reception_hours }}</small>
                                 </div>
                             </li>
                             <li>
                                 <i class="bi bi-share"></i>
                                 <h4>{{ ml({ en: 'Follow Us', mk: 'Следете нè', sr: 'Pratite nas', tr: 'Bizi Takip Edin', sq: 'Na Ndiqni' }) }}</h4>
                                 <div class="social mt-2">
-                                    <a href="https://www.facebook.com/hotelaleksandarpalace" target="_blank" rel="noopener" class="me-3"><i class="bi bi-facebook" style="font-size: 1.5rem;"></i></a>
-                                    <a href="https://www.instagram.com/hotelaleksandarpalace/" target="_blank" rel="noopener"><i class="bi bi-instagram" style="font-size: 1.5rem;"></i></a>
+                                    <a href="https://www.facebook.com/hotelaleksandarpalace" target="_blank" rel="noopener" class="me-3" aria-label="Facebook"><i class="bi bi-facebook" style="font-size: 1.5rem;"></i></a>
+                                    <a href="https://www.instagram.com/hotelaleksandarpalace/" target="_blank" rel="noopener" aria-label="Instagram"><i class="bi bi-instagram" style="font-size: 1.5rem;"></i></a>
                                 </div>
                             </li>
                         </ul>
@@ -123,6 +133,7 @@ const asset = (path) => `/assets/paradise/${path}`;
                     </div>
 
                     <form @submit.prevent="submit" autocomplete="off">
+                        <Honeypot v-model="form.website" />
                         <div class="row">
                             <div class="col-sm-6">
                                 <div class="form-floating mb-4">
@@ -168,8 +179,8 @@ const asset = (path) => `/assets/paradise/${path}`;
 
         <!-- Map Section -->
         <div class="map_contact">
-            <iframe 
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2964.2!2d21.4030225!3d42.0108086!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x135415a9bddf1df9%3A0x89a59404b305283f!2sHotel%20Aleksandar%20Palace!5e0!3m2!1sen!2smk!4v1700000000000"
+            <iframe title="Hotel Aleksandar Palace on Google Maps" 
+                :src="site.contact?.map_embed_url"
                 width="100%" 
                 height="450" 
                 style="border:0;" 

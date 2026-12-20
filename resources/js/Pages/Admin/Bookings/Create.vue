@@ -5,12 +5,14 @@ import AdminLayout from '../Layout.vue';
 
 const props = defineProps({
     rooms: Array,
+    paymentMethods: { type: Array, default: () => ['cash', 'card', 'bank_transfer', 'online'] },
 });
 
 const form = useForm({
     room_id: '',
     rooms_count: 1,
     name: '',
+    last_name: '',
     email: '',
     phone: '',
     passport_id: '',
@@ -38,12 +40,19 @@ const nights = computed(() => {
     return Math.ceil((end - start) / (1000 * 60 * 60 * 24));
 });
 
-const calculateTotal = () => {
-    if (selectedRoom.value && nights.value > 0) {
-        const price = selectedRoom.value.discounted_price || selectedRoom.value.price_per_night;
-        form.total_price = (price * nights.value * Math.max(1, Number(form.rooms_count) || 1)).toFixed(2);
-    }
+const nightlyRate = (room) => {
+    const price = Number(room.price_per_night);
+    const discounted = Number(room.discounted_price);
+    return discounted > 0 && discounted < price ? discounted : price;
 };
+
+// Estimate only: leave the field empty and the server calculates the price itself.
+const estimatedTotal = computed(() => {
+    if (!selectedRoom.value || nights.value < 1) return null;
+    return (nightlyRate(selectedRoom.value) * nights.value * Math.max(1, Number(form.rooms_count) || 1)).toFixed(2);
+});
+
+const maxGuests = computed(() => (selectedRoom.value?.max_guests || 0) * Math.max(1, Number(form.rooms_count) || 1));
 
 const availability = ref({ checked: false, checking: false, available: false, availableRooms: 0, message: '' });
 
@@ -77,7 +86,12 @@ watch([() => form.room_id, () => form.check_in, () => form.check_out, () => form
 const blockedByAvailability = computed(() => availability.value.checked && !availability.value.available);
 
 const submit = () => {
-    form.post('/admin/bookings');
+    form.transform((data) => ({
+        ...data,
+        total_price: data.total_price === '' ? null : data.total_price,
+        deposit_amount: data.deposit_amount === '' ? null : data.deposit_amount,
+        payment_method: data.payment_method || null,
+    })).post('/admin/bookings');
 };
 
 const getRoomName = (room) => {
@@ -100,27 +114,27 @@ const getRoomName = (room) => {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium text-slate-700 mb-1">Room *</label>
-                        <select v-model="form.room_id" @change="calculateTotal" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
+                        <select v-model="form.room_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
                             <option value="">Select a room</option>
                             <option v-for="room in rooms" :key="room.id" :value="room.id">
-                                {{ getRoomName(room) }} - €{{ room.price_per_night }}/night ({{ room.total_units || 1 }} units)
+                                {{ getRoomName(room) }} - €{{ nightlyRate(room) }}/night ({{ room.quantity ?? 0 }} rooms)
                             </option>
                         </select>
                         <p v-if="form.errors.room_id" class="text-red-500 text-sm mt-1">{{ form.errors.room_id }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Check-in *</label>
-                        <input v-model="form.check_in" @change="calculateTotal" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
+                        <input v-model="form.check_in" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
                         <p v-if="form.errors.check_in" class="text-red-500 text-sm mt-1">{{ form.errors.check_in }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Check-out *</label>
-                        <input v-model="form.check_out" @change="calculateTotal" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
+                        <input v-model="form.check_out" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
                         <p v-if="form.errors.check_out" class="text-red-500 text-sm mt-1">{{ form.errors.check_out }}</p>
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium text-slate-700 mb-1">Number of rooms *</label>
-                        <input v-model.number="form.rooms_count" @change="calculateTotal" type="number" min="1" max="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
+                        <input v-model.number="form.rooms_count" type="number" min="1" max="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
                         <p v-if="form.errors.rooms_count" class="text-red-500 text-sm mt-1">{{ form.errors.rooms_count }}</p>
                     </div>
                 </div>
@@ -148,9 +162,14 @@ const getRoomName = (room) => {
                 <h3 class="text-lg font-semibold text-slate-800 mb-4">Guest Information</h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">First Name *</label>
                         <input v-model="form.name" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
                         <p v-if="form.errors.name" class="text-red-500 text-sm mt-1">{{ form.errors.name }}</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Last Name *</label>
+                        <input v-model="form.last_name" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" required>
+                        <p v-if="form.errors.last_name" class="text-red-500 text-sm mt-1">{{ form.errors.last_name }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Email *</label>
@@ -175,6 +194,8 @@ const getRoomName = (room) => {
                             <label class="block text-sm font-medium text-slate-700 mb-1">Children</label>
                             <input v-model="form.children" type="number" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
                         </div>
+                        <p v-if="form.errors.adults" class="col-span-2 text-red-500 text-sm">{{ form.errors.adults }}</p>
+                        <p v-else-if="maxGuests" class="col-span-2 text-xs text-slate-500">At least one adult per room, max {{ maxGuests }} guests for the selected rooms.</p>
                     </div>
                 </div>
             </div>
@@ -184,7 +205,9 @@ const getRoomName = (room) => {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Total Price (€)</label>
-                        <input v-model="form.total_price" type="number" step="0.01" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                        <input v-model="form.total_price" type="number" step="0.01" min="0" :placeholder="estimatedTotal ? `Calculated: ${estimatedTotal}` : 'Calculated automatically'" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                        <p class="text-xs text-slate-500 mt-1">Leave empty to use the room rate; enter an amount to override it.</p>
+                        <p v-if="form.errors.total_price" class="text-red-500 text-sm mt-1">{{ form.errors.total_price }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Deposit Amount (€)</label>
@@ -194,8 +217,9 @@ const getRoomName = (room) => {
                         <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
                         <select v-model="form.status" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
                             <option value="pending">Pending</option>
-                            <option value="confirmed">Confirmed</option>
+                            <option value="confirmed">Confirmed (sends the confirmation email)</option>
                         </select>
+                        <p v-if="form.errors.status" class="text-red-500 text-sm mt-1">{{ form.errors.status }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Payment Status</label>
@@ -209,10 +233,7 @@ const getRoomName = (room) => {
                         <label class="block text-sm font-medium text-slate-700 mb-1">Payment Method</label>
                         <select v-model="form.payment_method" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
                             <option value="">Not specified</option>
-                            <option value="cash">Cash</option>
-                            <option value="card">Credit Card</option>
-                            <option value="bank_transfer">Bank Transfer</option>
-                            <option value="online">Online Payment</option>
+                            <option v-for="method in paymentMethods" :key="method" :value="method">{{ method.replace('_', ' ') }}</option>
                         </select>
                     </div>
                 </div>

@@ -5,10 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class CourtSetting extends Model
 {
     use HasFactory;
+
+    public const COURT_TYPES = ['tennis', 'basketball', 'football'];
 
     protected $fillable = [
         'court_type',
@@ -25,6 +28,7 @@ class CourtSetting extends Model
         'description',
         'image',
         'blocked_dates',
+        'sort_order',
     ];
 
     protected $casts = [
@@ -33,6 +37,10 @@ class CourtSetting extends Model
         'blocked_dates' => 'array',
         'price_options' => 'array',
         'capacity' => 'integer',
+        'court_number' => 'integer',
+        'slot_duration' => 'integer',
+        'max_players' => 'integer',
+        'sort_order' => 'integer',
         'is_active' => 'boolean',
         'price_per_slot' => 'decimal:2',
     ];
@@ -46,6 +54,11 @@ class CourtSetting extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeOrdered($query)
+    {
+        return $query->orderBy('sort_order')->orderBy('court_type')->orderBy('court_number');
     }
 
     public function scopeByType($query, string $type)
@@ -69,36 +82,59 @@ class CourtSetting extends Model
         return "{$typeLabel} #{$this->court_number}";
     }
 
-    public function getAvailableSlotsForDate($date, int $units = 1): array
+    public function isBlockedOn($date): bool
     {
-        $slots = $this->available_slots ?? [];
-        
-        // Check if date is blocked
-        if ($this->blocked_dates && in_array($date, $this->blocked_dates)) {
+        return in_array(Carbon::parse($date)->toDateString(), $this->blocked_dates ?? [], true);
+    }
+
+    /**
+     * Whether a slot starting at $start (minutes from midnight) on $date already lies in the past
+     * (app timezone, Europe/Skopje).
+     */
+    public static function slotHasStarted($date, int $start): bool
+    {
+        return Carbon::parse($date)->startOfDay()->addMinutes($start)->lt(now());
+    }
+
+    /**
+     * Start times ("H:i") that are still bookable on $date for $units units:
+     * not blocked, not in the past and with free capacity for one slot.
+     */
+    public function getAvailableSlotsForDate($date, int $units = 1, ?int $excludeBookingId = null): array
+    {
+        $date = Carbon::parse($date)->toDateString();
+
+        if ($date < now()->toDateString() || $this->isBlockedOn($date)) {
             return [];
         }
 
         $duration = $this->slot_duration ?: 60;
-        
-        return array_values(array_filter($slots, function ($slot) use ($date, $units, $duration) {
+        $bookings = $this->bookingsOn($date, $excludeBookingId);
+
+        return array_values(array_filter($this->available_slots ?? [], function ($slot) use ($date, $units, $duration, $bookings) {
             $start = self::toMinutes($slot);
 
-            return $this->isRangeAvailable($date, $start, $start + $duration, $units);
+            return ! self::slotHasStarted($date, $start)
+                && $this->rangeFits($bookings, $start, $start + $duration, $units);
         }));
     }
 
     /**
-     * Whether $units of this court are free for the whole [start, end) range (minutes from midnight).
+     * Active bookings of this court on $date as [start, end, units] (minutes from midnight).
      */
-    public function isRangeAvailable($date, int $start, int $end, int $units = 1): bool
+    protected function bookingsOn($date, ?int $excludeBookingId = null)
     {
-        $bookings = TennisCourtBooking::where('court_type', $this->court_type)
+        return TennisCourtBooking::where('court_type', $this->court_type)
             ->where('court_number', $this->court_number)
-            ->whereDate('booking_date', $date)
-            ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->whereDate('booking_date', Carbon::parse($date)->toDateString())
+            ->whereNotIn('status', TennisCourtBooking::NON_OCCUPYING_STATUSES)
+            ->when($excludeBookingId, fn ($query) => $query->whereKeyNot($excludeBookingId))
             ->get(['start_time', 'end_time', 'units'])
             ->map(fn ($b) => [self::toMinutes($b->start_time), self::toMinutes($b->end_time), $b->units ?: 1]);
+    }
 
+    protected function rangeFits($bookings, int $start, int $end, int $units): bool
+    {
         $capacity = max(1, (int) $this->capacity);
         $step = $this->slot_duration ?: 60;
 
@@ -112,6 +148,69 @@ class CourtSetting extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Whether $units of this court are free for the whole [start, end) range (minutes from midnight).
+     */
+    public function isRangeAvailable($date, int $start, int $end, int $units = 1, ?int $excludeBookingId = null): bool
+    {
+        return $this->rangeFits($this->bookingsOn($date, $excludeBookingId), $start, $end, $units);
+    }
+
+    /**
+     * Units in use per offered slot on $date: ['H:i' => used units].
+     */
+    public function usageForDate($date): array
+    {
+        $bookings = $this->bookingsOn($date);
+        $duration = $this->slot_duration ?: 60;
+        $usage = [];
+
+        foreach ($this->available_slots ?? [] as $slot) {
+            $from = self::toMinutes($slot);
+            $to = $from + $duration;
+            $usage[$slot] = (int) $bookings->filter(fn ($b) => $b[0] < $to && $b[1] > $from)->sum(fn ($b) => $b[2]);
+        }
+
+        return $usage;
+    }
+
+    /**
+     * Why a [start, end) booking for $units units on $date cannot be accepted, or null when it can.
+     * Checks offered slots, blocked dates, past start time and remaining capacity.
+     */
+    public function bookingProblem($date, string $startTime, string $endTime, int $units = 1, ?int $excludeBookingId = null): ?string
+    {
+        $date = Carbon::parse($date)->toDateString();
+        $start = self::toMinutes($startTime);
+        $end = self::toMinutes($endTime);
+        $duration = $this->slot_duration ?: 60;
+        $slots = $this->available_slots ?? [];
+
+        if ($end <= $start || ($end - $start) % $duration !== 0) {
+            return 'slots';
+        }
+
+        for ($from = $start; $from < $end; $from += $duration) {
+            if (! in_array(self::toTime($from), $slots, true)) {
+                return 'slots';
+            }
+        }
+
+        if ($this->isBlockedOn($date)) {
+            return 'blocked';
+        }
+
+        if (self::slotHasStarted($date, $start)) {
+            return 'past';
+        }
+
+        if (! $this->isRangeAvailable($date, $start, $end, $units, $excludeBookingId)) {
+            return 'full';
+        }
+
+        return null;
     }
 
     public function getPriceOption(?string $key = null): ?array

@@ -1,5 +1,7 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
+import { effectivePrice } from '@/utils/roomPrice';
+import { useHero, responsiveImage } from '@/composables/useResponsiveImage';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/Components/Frontend/Layout.vue';
 import { useLocale } from '@/composables/useLocale';
@@ -10,6 +12,9 @@ const props = defineProps({
     seo: Object,
     featuredImage: String,
 });
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
 
 const { t } = useI18n();
 const page = usePage();
@@ -114,7 +119,7 @@ const getShortDescription = (room) => {
         :alternateUrls="seo.alternateUrls"
     >
         <div class="hero medium-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img" :src="asset(featuredImage || 'img/hero_home_1.jpg')" :alt="t('home.rooms_title')">
+            <img class="jarallax-img" v-bind="heroImg(asset(featuredImage || 'img/contact_hero.webp'))" :alt="t('home.rooms_title')">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">{{ ml({ en: 'Luxury Hotel Experience', mk: 'Луксузно Хотелско Искуство', sr: 'Luksuzno Hotelsko Iskustvo', tr: 'Lüks Otel Deneyimi', sq: 'Përvojë Hoteli Luksoz' }) }}</small>
@@ -186,14 +191,14 @@ const getShortDescription = (room) => {
             >
                 <div class="pinned-image rounded_container pinned-image--medium">
                     <div class="pinned-image__container">
-                        <img :src="asset(room.featured_image)" :alt="room.name">
+                        <img v-defer loading="lazy" decoding="async" v-bind="responsiveImage(room.featured_image, '(min-width: 992px) 60vw, 100vw')" :alt="room.name">
                     </div>
                 </div>
                 
                 <div class="row" :class="index % 2 === 0 ? 'justify-content-start' : 'justify-content-end'">
                     <div class="col-lg-8">
                         <div class="box_item_info" :class="{ 'float-lg-end': index % 2 !== 0 }" data-jarallax-element="-30">
-                            <small>{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} €{{ formatPrice(room.price_per_night) }}/{{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</small>
+                            <small>{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} €{{ formatPrice(effectivePrice(room)) }}/{{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</small>
                             <h2>{{ room.name }}</h2>
                             <p>{{ getShortDescription(room) }}</p>
                             

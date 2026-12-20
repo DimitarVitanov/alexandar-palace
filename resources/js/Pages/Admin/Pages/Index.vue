@@ -4,6 +4,7 @@ import AdminLayout from '../Layout.vue';
 
 const props = defineProps({
     pages: Array,
+    locales: { type: Array, default: () => [] },
 });
 
 const deleteForm = useForm({});
@@ -52,7 +53,15 @@ const destroy = (page) => {
                                     <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400">
                                         <i class="bi bi-file-text"></i>
                                     </div>
-                                    <div class="font-medium text-slate-800">{{ page.title?.en || page.title }}</div>
+                                    <div>
+                                        <div class="font-medium text-slate-800">
+                                            {{ page.title?.en || page.title }}
+                                            <i v-if="page.is_system" class="bi bi-lock text-xs text-slate-400 ml-1" title="Fixed website page (cannot be deleted)"></i>
+                                        </div>
+                                        <div v-if="page.missing_locales?.length" class="mt-1 flex flex-wrap gap-1" title="Languages without a title (English is shown instead)">
+                                            <span v-for="code in page.missing_locales" :key="code" class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-amber-50 text-amber-700 border border-amber-200">{{ code }}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </td>
                             <td class="px-6 py-4">
@@ -80,7 +89,15 @@ const destroy = (page) => {
                                     >
                                         <i class="bi bi-pencil"></i>
                                     </Link>
+                                    <Link
+                                        :href="`/admin/seo/${page.slug}/edit`"
+                                        class="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                        title="SEO"
+                                    >
+                                        <i class="bi bi-search"></i>
+                                    </Link>
                                     <button 
+                                        v-if="!page.is_system"
                                         @click="destroy(page)" 
                                         class="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Delete"

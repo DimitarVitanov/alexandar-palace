@@ -47,6 +47,18 @@ return [
             'report' => false,
         ],
 
+        // CMS uploads (Admin -> image pickers). Files land in
+        // public/assets/paradise/uploads/YYYY/MM/ and are stored in the DB as the
+        // relative path "uploads/YYYY/MM/name.ext" (frontend: /assets/paradise/<path>).
+        'paradise' => [
+            'driver' => 'local',
+            'root' => public_path('assets/paradise'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/assets/paradise',
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

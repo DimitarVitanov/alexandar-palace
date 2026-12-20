@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SeoService;
 use Inertia\Inertia;
 
 class AmenitiesController extends Controller
@@ -93,10 +94,7 @@ class AmenitiesController extends Controller
         return Inertia::render('Amenities', [
             'amenities' => $amenities,
             'contact' => $contact,
-            'seo' => [
-                'title' => 'Hotel Amenities | Alexandar Palace',
-                'description' => 'Discover all the luxury amenities and services at Alexandar Palace Hotel - SPA, fitness, restaurants, conference facilities and more.',
-            ],
+            'seo' => app(SeoService::class)->forPage('amenities'),
         ]);
     }
 

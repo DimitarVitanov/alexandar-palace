@@ -2,7 +2,10 @@
 import { ref, watch } from 'vue';
 import { useForm, Link } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
-import BilingualInput from '@/Components/Admin/BilingualInput.vue';
+import LocaleInput from '@/Components/Admin/LocaleInput.vue';
+import ImagePicker from '@/Components/Admin/ImagePicker.vue';
+import SeoFields from '@/Components/Admin/SeoFields.vue';
+import { localeMap } from '@/Components/Admin/locales.js';
 
 const props = defineProps({
     room: { type: Object, default: null },
@@ -16,6 +19,7 @@ const tabs = [
     { key: 'pricing', label: 'Pricing', icon: 'bi-currency-euro' },
     { key: 'amenities', label: 'Amenities', icon: 'bi-check2-square' },
     { key: 'media', label: 'Media', icon: 'bi-images' },
+    { key: 'seo', label: 'SEO', icon: 'bi-search' },
 ];
 
 const amenityOptions = [
@@ -39,9 +43,12 @@ const amenityOptions = [
 
 const form = useForm({
     slug: props.room?.slug || '',
-    name: props.room?.name || { en: '', mk: '' },
-    description: props.room?.description || { en: '', mk: '' },
-    short_description: props.room?.short_description || { en: '', mk: '' },
+    name: localeMap(props.room?.name),
+    description: localeMap(props.room?.description),
+    short_description: localeMap(props.room?.short_description),
+    meta_title: localeMap(props.room?.meta_title),
+    meta_description: localeMap(props.room?.meta_description),
+    meta_keywords: localeMap(props.room?.meta_keywords),
     price_per_night: props.room?.price_per_night || 0,
     discounted_price: props.room?.discounted_price || null,
     quantity: props.room?.quantity || 1,
@@ -88,10 +95,20 @@ const removeGalleryImage = (index) => {
 };
 
 const submit = () => {
+    const options = {
+        preserveScroll: true,
+        onError: (errors) => {
+            const keys = Object.keys(errors);
+            if (keys.some((key) => key.startsWith('meta_'))) activeTab.value = 'seo';
+            else if (keys.some((key) => ['price_per_night', 'discounted_price'].includes(key))) activeTab.value = 'pricing';
+            else if (keys.some((key) => key.startsWith('featured_image') || key.startsWith('gallery_images'))) activeTab.value = 'media';
+            else activeTab.value = 'basic';
+        },
+    };
     if (isEdit) {
-        form.put(`/admin/rooms/${props.room.slug}`);
+        form.put(`/admin/rooms/${props.room.slug}`, options);
     } else {
-        form.post('/admin/rooms');
+        form.post('/admin/rooms', options);
     }
 };
 
@@ -165,9 +182,9 @@ const bedTypes = [
                                 <p class="text-xs text-slate-500 mt-1">Auto-generated from name. Used in URL: /rooms/{{ form.slug || 'slug' }}</p>
                             </div>
 
-                            <BilingualInput v-model="form.name" label="Room Name" required />
-                            <BilingualInput v-model="form.short_description" label="Short Description" />
-                            <BilingualInput v-model="form.description" label="Full Description" type="textarea" />
+                            <LocaleInput v-model="form.name" name="name" :errors="form.errors" label="Room Name" required />
+                            <LocaleInput v-model="form.short_description" name="short_description" :errors="form.errors" label="Short Description" type="textarea" :rows="2" />
+                            <LocaleInput v-model="form.description" name="description" :errors="form.errors" label="Full Description" type="textarea" :rows="6" />
                         </div>
 
                         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
@@ -179,11 +196,12 @@ const bedTypes = [
                                     <input 
                                         type="number" 
                                         v-model="form.quantity" 
-                                        min="1"
+                                        min="0"
                                         class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500" 
                                         required
                                     >
-                                    <p class="text-xs text-slate-500 mt-1">Total rooms available</p>
+                                    <p class="text-xs text-slate-500 mt-1">Rooms of this type that can be booked (base capacity; Room Availability periods can change it for specific dates)</p>
+                                    <p v-if="form.errors.quantity" class="text-red-500 text-sm mt-1">{{ form.errors.quantity }}</p>
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-slate-700 mb-1">Max Guests *</label>
@@ -297,7 +315,8 @@ const bedTypes = [
                                             placeholder="Leave empty if no discount"
                                         >
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-1">If set, original price will show with strikethrough</p>
+                                    <p class="text-xs text-slate-500 mt-1">If set (must be lower than the regular price), bookings are charged this rate and the original price shows with strikethrough</p>
+                                    <p v-if="form.errors.discounted_price" class="text-red-500 text-sm mt-1">{{ form.errors.discounted_price }}</p>
                                 </div>
                             </div>
 
@@ -346,28 +365,12 @@ const bedTypes = [
                     <div v-show="activeTab === 'media'" class="space-y-6">
                         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                             <h3 class="text-lg font-semibold text-slate-800 mb-4">Featured Image</h3>
-                            
-                            <div class="mb-4">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Image Path</label>
-                                <input 
-                                    type="text" 
-                                    v-model="form.featured_image" 
-                                    class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                            <div class="max-w-md">
+                                <ImagePicker
+                                    v-model="form.featured_image"
                                     placeholder="img/rooms/room_1.jpg"
-                                >
-                                <p class="text-xs text-slate-500 mt-1">Path relative to /assets/paradise/</p>
-                            </div>
-
-                            <div v-if="form.featured_image" class="mt-4">
-                                <p class="text-sm font-medium text-slate-700 mb-2">Preview</p>
-                                <div class="w-full max-w-md h-48 bg-slate-100 rounded-lg overflow-hidden">
-                                    <img 
-                                        :src="`/assets/paradise/${form.featured_image}`" 
-                                        :alt="form.name.en"
-                                        class="w-full h-full object-cover"
-                                        @error="$event.target.style.display='none'"
-                                    >
-                                </div>
+                                    :error="form.errors.featured_image"
+                                />
                             </div>
                         </div>
 
@@ -388,35 +391,43 @@ const bedTypes = [
                                 <p>No gallery images added yet</p>
                             </div>
 
-                            <div v-else class="space-y-3">
-                                <div 
-                                    v-for="(image, index) in form.gallery_images" 
+                            <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div
+                                    v-for="(image, index) in form.gallery_images"
                                     :key="index"
-                                    class="flex items-center gap-3"
+                                    class="relative border border-slate-200 rounded-lg p-3"
                                 >
-                                    <div class="w-16 h-12 bg-slate-100 rounded overflow-hidden flex-shrink-0">
-                                        <img 
-                                            v-if="image"
-                                            :src="`/assets/paradise/${image}`" 
-                                            class="w-full h-full object-cover"
-                                            @error="$event.target.style.display='none'"
+                                    <div class="flex items-center justify-between mb-2">
+                                        <span class="text-xs font-medium text-slate-500">Image {{ index + 1 }}</span>
+                                        <button
+                                            type="button"
+                                            @click="removeGalleryImage(index)"
+                                            class="p-1 text-red-500 hover:text-red-600 hover:bg-red-50 rounded"
+                                            title="Remove from gallery"
                                         >
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
                                     </div>
-                                    <input 
-                                        type="text" 
-                                        v-model="form.gallery_images[index]" 
-                                        class="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                                    <ImagePicker
+                                        v-model="form.gallery_images[index]"
                                         placeholder="img/rooms/gallery_1.jpg"
-                                    >
-                                    <button 
-                                        type="button"
-                                        @click="removeGalleryImage(index)"
-                                        class="p-2 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                                    >
-                                        <i class="bi bi-trash"></i>
-                                    </button>
+                                        :error="form.errors[`gallery_images.${index}`]"
+                                    />
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- SEO Tab -->
+                    <div v-show="activeTab === 'seo'" class="space-y-6">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-1">SEO</h3>
+                            <p class="text-sm text-slate-500 mb-4">Empty fields fall back to the room name and short description.</p>
+                            <SeoFields
+                                :form="form"
+                                :public-url="`/rooms/${form.slug}`"
+                                :defaults="{ meta_title: form.name, meta_description: form.short_description }"
+                            />
                         </div>
                     </div>
                 </form>

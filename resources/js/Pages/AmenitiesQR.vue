@@ -1,4 +1,6 @@
 <script setup>
+// Public theme stylesheet (Bootstrap + Paradise), see resources/css/theme.css
+import '../../css/theme.css';
 import { ref, onMounted, computed } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { useLocale } from '@/composables/useLocale';
@@ -66,7 +68,7 @@ const printQR = () => {
             <!-- QR Card -->
             <div class="qr-card">
                 <div class="logo-wrapper">
-                    <img :src="asset('img/logo.png')" alt="Alexandar Palace" class="logo">
+                    <img v-defer loading="lazy" decoding="async" :src="asset('img/logo.png')" alt="Alexandar Palace" class="logo">
                 </div>
                 <div class="header-decoration">
                     <div class="line"></div>
@@ -88,7 +90,7 @@ const printQR = () => {
                             <div class="corner bottom-right"></div>
                             
                             <div class="qr-inner">
-                                <img 
+                                <img v-defer loading="lazy" decoding="async" 
                                     :src="qrCodeUrl" 
                                     alt="Scan for Amenities" 
                                     class="qr-code"

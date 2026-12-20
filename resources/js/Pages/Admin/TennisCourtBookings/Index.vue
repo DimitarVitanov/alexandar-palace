@@ -1,13 +1,31 @@
 <script setup>
 import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
+import { useCan } from '@/composables/useCan';
+
+const { can } = useCan();
+const canManage = can('court_bookings.manage');
 
 const props = defineProps({
     bookings: Object,
     stats: Object,
     filters: Object,
+    courts: { type: Array, default: () => [] },
+    emailRecipients: { type: String, default: '' },
 });
+
+const showSettings = ref(false);
+const recipientsForm = useForm({ emails: props.emailRecipients });
+
+const saveRecipients = () => {
+    recipientsForm.post('/admin/tennis-court-bookings/recipients', {
+        preserveScroll: true,
+        onSuccess: () => {
+            showSettings.value = false;
+        },
+    });
+};
 
 const search = ref(props.filters?.search || '');
 const status = ref(props.filters?.status || '');
@@ -30,7 +48,7 @@ const confirmBooking = (id) => {
 };
 
 const cancelBooking = (id) => {
-    if (confirm('Are you sure you want to cancel this booking?')) {
+    if (confirm('Cancel this booking? The customer will be notified by email.')) {
         router.post(`/admin/tennis-court-bookings/${id}/cancel`);
     }
 };
@@ -74,7 +92,50 @@ const formatTime = (time) => {
 </script>
 
 <template>
-    <AdminLayout title="Tennis Court Bookings">
+    <AdminLayout>
+        <template #title>Court Bookings</template>
+        <template #actions>
+            <Link v-if="can('courts.manage')" href="/admin/court-settings" class="btn-secondary mr-2">
+                <i class="bi bi-gear mr-2"></i> Courts & Pricing
+            </Link>
+            <button
+                v-if="canManage"
+                type="button"
+                class="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-2"
+                @click="showSettings = !showSettings"
+            >
+                <i class="bi bi-envelope-at"></i>
+                Email Settings
+            </button>
+        </template>
+
+        <!-- Email Settings Panel -->
+        <div v-if="canManage && showSettings" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+            <h3 class="text-lg font-semibold text-slate-800 mb-4">
+                <i class="bi bi-envelope-at me-2"></i>
+                Email Recipients
+            </h3>
+            <p class="text-sm text-slate-500 mb-4">
+                Enter email addresses (comma-separated) that should receive new court booking requests.
+            </p>
+            <form class="flex gap-4" @submit.prevent="saveRecipients">
+                <input
+                    v-model="recipientsForm.emails"
+                    type="text"
+                    placeholder="email1@example.com, email2@example.com"
+                    class="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                >
+                <button
+                    type="submit"
+                    class="px-6 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors"
+                    :disabled="recipientsForm.processing"
+                >
+                    Save
+                </button>
+            </form>
+            <p v-if="recipientsForm.errors.emails" class="text-red-500 text-sm mt-2">{{ recipientsForm.errors.emails }}</p>
+        </div>
+
         <div class="container-fluid py-4">
             <!-- Stats Cards -->
             <div class="row mb-4">
@@ -91,6 +152,7 @@ const formatTime = (time) => {
                         <div class="card-body">
                             <h5 class="card-title">Pending</h5>
                             <h2 class="mb-0">{{ stats.pending }}</h2>
+                            <small v-if="stats.unread">{{ stats.unread }} unread</small>
                         </div>
                     </div>
                 </div>
@@ -190,6 +252,7 @@ const formatTime = (time) => {
                                 <tr v-for="booking in bookings.data" :key="booking.id">
                                     <td>#{{ booking.id }}</td>
                                     <td>
+                                        <span v-if="!booking.is_read" class="badge bg-primary me-1">new</span>
                                         <strong>{{ booking.name }}</strong><br>
                                         <small class="text-muted">{{ booking.email }}</small>
                                     </td>
@@ -209,7 +272,7 @@ const formatTime = (time) => {
                                                 <i class="bi bi-eye"></i>
                                             </a>
                                             <button 
-                                                v-if="booking.status === 'pending'"
+                                                v-if="canManage && booking.status === 'pending'"
                                                 class="btn btn-outline-success" 
                                                 @click="confirmBooking(booking.id)"
                                                 title="Confirm"
@@ -217,7 +280,7 @@ const formatTime = (time) => {
                                                 <i class="bi bi-check-lg"></i>
                                             </button>
                                             <button 
-                                                v-if="booking.status === 'pending'"
+                                                v-if="canManage && ['pending', 'confirmed'].includes(booking.status)"
                                                 class="btn btn-outline-warning" 
                                                 @click="cancelBooking(booking.id)"
                                                 title="Cancel"
@@ -225,6 +288,7 @@ const formatTime = (time) => {
                                                 <i class="bi bi-x-lg"></i>
                                             </button>
                                             <button 
+                                                v-if="canManage"
                                                 class="btn btn-outline-danger" 
                                                 @click="deleteBooking(booking.id)"
                                                 title="Delete"

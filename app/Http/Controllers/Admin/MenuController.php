@@ -5,12 +5,56 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Support\PublicAsset;
+use App\Traits\HandlesBilingualFields;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class MenuController extends Controller
 {
+    use HandlesBilingualFields;
+
+    private const CATEGORY_TRANSLATABLE = ['name', 'banner_title', 'banner_subtitle', 'banner_description'];
+
+    private const ITEM_TRANSLATABLE = ['name', 'description'];
+
+    private function categoryRules(): array
+    {
+        return [
+            'banner_image' => 'nullable|string|max:2048',
+            'sort_order' => 'nullable|integer',
+            'is_active' => 'boolean',
+        ]
+            + $this->translatableRules('name', true, 255)
+            + $this->translatableRules('banner_title', false, 255)
+            + $this->translatableRules('banner_subtitle', false, 255)
+            + $this->translatableRules('banner_description', false, 2000);
+    }
+
+    private function itemRules(): array
+    {
+        return [
+            'price' => 'required|numeric|min:0',
+            'image' => 'nullable|string|max:2048',
+            'large_image' => 'nullable|string|max:2048',
+            'sort_order' => 'nullable|integer',
+            'is_active' => 'boolean',
+        ]
+            + $this->translatableRules('name', true, 255)
+            + $this->translatableRules('description', false, 2000);
+    }
+
+    private function normalizeImages(array $validated, array $fields): array
+    {
+        foreach ($fields as $field) {
+            if (array_key_exists($field, $validated)) {
+                $validated[$field] = PublicAsset::normalize($validated[$field]);
+            }
+        }
+
+        return $validated;
+    }
     public function index()
     {
         $categories = MenuCategory::with('items')->orderBy('sort_order')->get();
@@ -22,17 +66,10 @@ class MenuController extends Controller
 
     public function storeCategory(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|array',
-            'name.en' => 'required|string|max:255',
-            'name.mk' => 'nullable|string|max:255',
-            'banner_title' => 'nullable|array',
-            'banner_subtitle' => 'nullable|array',
-            'banner_description' => 'nullable|array',
-            'banner_image' => 'nullable|string',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'boolean',
-        ]);
+        $validated = $this->normalizeImages(
+            $this->sanitizeTranslatable($request->validate($this->categoryRules()), self::CATEGORY_TRANSLATABLE),
+            ['banner_image']
+        );
 
         $validated['slug'] = Str::slug($validated['name']['en']);
         $validated['is_active'] = $validated['is_active'] ?? true;
@@ -45,17 +82,10 @@ class MenuController extends Controller
 
     public function updateCategory(Request $request, MenuCategory $category)
     {
-        $validated = $request->validate([
-            'name' => 'required|array',
-            'name.en' => 'required|string|max:255',
-            'name.mk' => 'nullable|string|max:255',
-            'banner_title' => 'nullable|array',
-            'banner_subtitle' => 'nullable|array',
-            'banner_description' => 'nullable|array',
-            'banner_image' => 'nullable|string',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'boolean',
-        ]);
+        $validated = $this->normalizeImages(
+            $this->sanitizeTranslatable($request->validate($this->categoryRules()), self::CATEGORY_TRANSLATABLE),
+            ['banner_image']
+        );
 
         $validated['slug'] = Str::slug($validated['name']['en']);
 
@@ -72,17 +102,10 @@ class MenuController extends Controller
 
     public function storeItem(Request $request, MenuCategory $category)
     {
-        $validated = $request->validate([
-            'name' => 'required|array',
-            'name.en' => 'required|string|max:255',
-            'name.mk' => 'nullable|string|max:255',
-            'description' => 'nullable|array',
-            'price' => 'required|numeric|min:0',
-            'image' => 'nullable|string',
-            'large_image' => 'nullable|string',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'boolean',
-        ]);
+        $validated = $this->normalizeImages(
+            $this->sanitizeTranslatable($request->validate($this->itemRules()), self::ITEM_TRANSLATABLE),
+            ['image', 'large_image']
+        );
 
         $validated['menu_category_id'] = $category->id;
         $validated['is_active'] = $validated['is_active'] ?? true;
@@ -95,17 +118,10 @@ class MenuController extends Controller
 
     public function updateItem(Request $request, MenuItem $item)
     {
-        $validated = $request->validate([
-            'name' => 'required|array',
-            'name.en' => 'required|string|max:255',
-            'name.mk' => 'nullable|string|max:255',
-            'description' => 'nullable|array',
-            'price' => 'required|numeric|min:0',
-            'image' => 'nullable|string',
-            'large_image' => 'nullable|string',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'boolean',
-        ]);
+        $validated = $this->normalizeImages(
+            $this->sanitizeTranslatable($request->validate($this->itemRules()), self::ITEM_TRANSLATABLE),
+            ['image', 'large_image']
+        );
 
         $item->update($validated);
 

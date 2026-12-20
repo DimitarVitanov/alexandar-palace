@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
+import { useHero } from '@/composables/useResponsiveImage';
 import Layout from '@/Components/Frontend/Layout.vue';
 
 const { t } = useI18n();
@@ -9,6 +10,9 @@ defineProps({
     dishes: Array,
     seo: Object,
 });
+
+// Hero image preloaded by the server (see App\Support\HeroImage)
+const heroImg = useHero();
 
 const asset = (path) => `/assets/paradise/${path}`;
 
@@ -26,7 +30,7 @@ const features = [
     >
         <!-- Hero Section -->
         <div class="hero medium-height jarallax" data-jarallax data-speed="0.2">
-            <img class="jarallax-img" :src="asset('img/tennis-restaurant/tennis-court-banner.webp')" alt="Tennis Court Restaurant">
+            <img class="jarallax-img" v-bind="heroImg(asset('img/tennis-restaurant/tennis-court-banner.webp'))" alt="Tennis Court Restaurant">
             <div class="wrapper opacity-mask d-flex align-items-center justify-content-center text-center animate_hero" data-opacity-mask="rgba(0, 0, 0, 0.5)">
                 <div class="container">
                     <small class="slide-animated one">{{ t('tennisRestaurant.hero_subtitle') }}</small>
@@ -59,10 +63,10 @@ const features = [
                     <div class="col-lg-6" data-cue="slideInRight">
                         <div class="intro-images">
                             <div class="main-image">
-                                <img :src="asset('img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp')" alt="Fresh Drinks">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp')" alt="Fresh Drinks">
                             </div>
                             <div class="floating-image">
-                                <img :src="asset('img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp')" alt="Coffee">
+                                <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp')" alt="Coffee">
                             </div>
                         </div>
                     </div>
@@ -94,7 +98,7 @@ const features = [
                 <div class="row align-items-center">
                     <div class="col-lg-6 order-lg-1 order-2" data-cue="slideInLeft">
                         <div class="events-image">
-                            <img :src="asset('img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp')" alt="Birthdays & Events">
+                            <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp')" alt="Birthdays & Events">
                             <div class="events-badge">
                                 <i class="bi bi-balloon-heart-fill"></i>
                             </div>
@@ -120,7 +124,7 @@ const features = [
 
         <!-- Full Width Image with Quote -->
         <div class="quote-section">
-            <div class="quote-bg" :style="{ backgroundImage: `url(${asset('img/tennis-restaurant/IMG_2602-1536x2048.webp')})` }"></div>
+            <div class="quote-bg" :data-background="`url(${asset('img/tennis-restaurant/IMG_2602-1536x2048.webp')})`"></div>
             <div class="quote-overlay"></div>
             <div class="container">
                 <div class="row justify-content-center">
@@ -149,7 +153,7 @@ const features = [
                 <div class="gallery-grid" data-cue="fadeIn" data-delay="200">
                     <div v-for="(image, index) in galleryImages" :key="index" class="gallery-item" :class="{ 'large': index === 0 || index === 3 }">
                         <a :href="asset('img/tennis-restaurant/' + image)" class="glightbox" data-glightbox="gallery:tennis">
-                            <img :src="asset('img/tennis-restaurant/' + image)" :alt="'Gallery ' + (index + 1)">
+                            <img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/' + image)" :alt="'Gallery ' + (index + 1)">
                             <div class="gallery-overlay">
                                 <i class="bi bi-arrows-fullscreen"></i>
                             </div>

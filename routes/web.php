@@ -16,10 +16,11 @@ use App\Http\Controllers\ActivitiesController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\AmenitiesController;
-use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\Seo\SitemapController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
 Route::post('/login', [AuthController::class, 'login'])->middleware('guest');
@@ -41,23 +42,22 @@ Route::get('/restaurant', [RestaurantController::class, 'index'])->name('restaur
 Route::get('/restaurant-menu', [RestaurantController::class, 'menuOfTheDay'])->name('restaurant.menu');
 Route::get('/tennis-restaurant', [TennisRestaurantController::class, 'index'])->name('tennis-restaurant');
 Route::get('/congress-center', [CongressController::class, 'index'])->name('congress');
-Route::post('/congress/contact', [CongressController::class, 'submitContact'])->name('congress.contact');
+Route::post('/congress/contact', [CongressController::class, 'submitContact'])->name('congress.contact')->middleware(['throttle:public-forms', \App\Http\Middleware\RejectHoneypot::class]);
 Route::get('/celebrations', [CelebrationController::class, 'index'])->name('celebrations');
-Route::post('/celebrations/contact', [CelebrationController::class, 'submitContact'])->name('celebrations.contact');
+Route::post('/celebrations/contact', [CelebrationController::class, 'submitContact'])->name('celebrations.contact')->middleware(['throttle:public-forms', \App\Http\Middleware\RejectHoneypot::class]);
 Route::get('/activities', [ActivitiesController::class, 'index'])->name('activities');
-Route::post('/activities/book', [ActivitiesController::class, 'submitBooking'])->name('activities.book');
+Route::post('/activities/book', [ActivitiesController::class, 'submitBooking'])->name('activities.book')->middleware(['throttle:public-forms', \App\Http\Middleware\RejectHoneypot::class]);
 Route::get('/activities/available-slots', [ActivitiesController::class, 'getAvailableSlots'])->name('activities.slots');
 Route::get('/gallery', [GalleryController::class, 'index'])->name('gallery');
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 Route::get('/news/{news:slug}', [NewsController::class, 'show'])->name('news.show');
 Route::get('/contacts', [ContactController::class, 'index'])->name('contacts');
-Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');
+Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store')->middleware(['throttle:public-forms', \App\Http\Middleware\RejectHoneypot::class]);
 Route::get('/booking', [BookingController::class, 'create'])->name('booking.create');
-Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store');
+Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store')->middleware(['throttle:public-forms', \App\Http\Middleware\RejectHoneypot::class]);
 Route::get('/api/rooms/{room:id}/availability', [BookingController::class, 'checkAvailability'])->name('rooms.availability');
-Route::get('/api/rooms/{room:id}/availability-calendar', [BookingController::class, 'availabilityCalendar'])->name('rooms.availability.calendar');
 
-Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe')->middleware(['throttle:public-forms', \App\Http\Middleware\RejectHoneypot::class]);
 Route::get('/newsletter/unsubscribe/{email}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe');
 
 Route::get('/amenities', [AmenitiesController::class, 'index'])->name('amenities');
