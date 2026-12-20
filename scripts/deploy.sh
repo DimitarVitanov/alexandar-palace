@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Deploy this working tree to the Alexandar Palace server.
+# Deploy the current commit to the Alexandar Palace server.
 #
-#   scripts/deploy.sh staging       -> https://staging.aleksandarpalace.com.mk
-#   scripts/deploy.sh production    -> https://aleksandarpalace.com.mk (asks for confirmation; -y skips it)
+#   scripts/deploy.sh staging       -> https://staging.aleksandarpalace.com.mk (current branch)
+#   scripts/deploy.sh production    -> https://aleksandarpalace.com.mk (main only; asks for confirmation, -y skips it)
 #
-# Builds the Vite assets locally (the server has no Node), uploads every file git
-# tracks or would track plus public/build, then runs ~/deploy.sh on the server
-# (composer, migrations, caches, queue restart).
+# Both environments on the server are git checkouts of this repo. This pushes the branch,
+# builds the Vite assets locally (the server has no Node), uploads them to ~/builds/<env>/,
+# then runs ~/deploy.sh on the server (scripts/server/deploy.sh): check out the commit,
+# move the build into place, composer, migrations, caches, queue restart.
+#
+# `git pull` in a server checkout also deploys (a post-merge hook finishes the job), but it
+# can't rebuild CSS/JS; it warns when those changed and need this script.
 set -euo pipefail
 
 SERVER=deploy@201.79.85.178
@@ -15,36 +19,28 @@ case "$ENVIRONMENT" in
     production|staging) ;;
     *) echo "Usage: $0 staging|production [-y]"; exit 1 ;;
 esac
-REMOTE_DIR=/var/www/alexandar-palace/$ENVIRONMENT
 
 cd "$(dirname "$0")/.."
 
+branch=$(git rev-parse --abbrev-ref HEAD)
+[ "$branch" != HEAD ] || { echo "Detached HEAD: check out a branch first."; exit 1; }
+if [ "$ENVIRONMENT" = production ] && [ "$branch" != main ]; then
+    echo "Production deploys main; you are on $branch."; exit 1
+fi
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Only committed code is deployed. Commit or stash these first:"
+    git status --short
+    exit 1
+fi
+
 if [ "$ENVIRONMENT" = production ] && [ "${2:-}" != "-y" ]; then
-    read -r -p "Deploy to PRODUCTION (aleksandarpalace.com.mk)? [y/N] " answer
+    read -r -p "Deploy $(git log -1 --format='%h %s') to PRODUCTION (aleksandarpalace.com.mk)? [y/N] " answer
     [ "$answer" = y ] || [ "$answer" = Y ] || exit 1
 fi
 
-revision=$(git rev-parse --short HEAD)
-git diff --quiet HEAD -- && [ -z "$(git ls-files -o --exclude-standard)" ] || revision="$revision+local-changes"
+commit=$(git rev-parse HEAD)
+git push origin "$branch"
 
 npm run build
-
-# Stage an exact copy of what gets deployed, so files deleted locally are deleted on the server too.
-export_dir="${TMPDIR:-/tmp}/alexandar-palace-deploy-$ENVIRONMENT"
-rm -rf "$export_dir"
-mkdir -p "$export_dir"
-# Tracked + new files, minus ones deleted in the working tree but not yet committed.
-{ git ls-files -co --exclude-standard; find public/build -type f; } | sort -u \
-    | comm -23 - <(git ls-files -d | sort) > "$export_dir.files"
-rsync -a --files-from="$export_dir.files" ./ "$export_dir/"
-echo "$revision $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$export_dir/REVISION"
-
-# P = never delete these on the server: server-only files, admin uploads and the
-# WebP variants images:responsive generates for them.
-rsync -az --delete \
-    --filter='P /.env' --filter='P /vendor/' --filter='P /storage/' \
-    --filter='P /bootstrap/cache/' --filter='P /public/storage' \
-    --filter='P /public/assets/paradise/uploads/' --filter='P /public/assets/paradise/responsive/' \
-    "$export_dir/" "$SERVER:$REMOTE_DIR/"
-
-ssh "$SERVER" "~/deploy.sh $ENVIRONMENT"
+rsync -az --delete public/build/ "$SERVER:builds/$ENVIRONMENT/"
+ssh "$SERVER" "echo $commit > ~/builds/$ENVIRONMENT.commit && ~/deploy.sh $ENVIRONMENT $branch $commit"
