@@ -1,25 +1,26 @@
 <script setup>
-// Contact: details + form (POST /contacts, same fields as classic), map, distances (classic texts)
-// and the availability panel (Layout).
-import { computed, ref } from 'vue';
+// Design A · contact. Same props and contact form (POST /contacts, honeypot) as classic Contact.
+import { ref, computed } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
-import { useLocale } from '@/composables/useLocale';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import SectionHeading from '@/Designs/A/Components/SectionHeading.vue';
+import IconFeature from '@/Designs/A/Components/IconFeature.vue';
+import Field from '@/Designs/A/Components/Field.vue';
+import Alert from '@/Designs/A/Components/Alert.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useSite } from '@/composables/useSite';
-import Layout from '../Layout.vue';
-import PageHero from '../Components/PageHero.vue';
-import Field from '../Components/Field.vue';
-import Heading from '../Components/Heading.vue';
-import Icon from '../Components/Icon.vue';
-import Notice from '../Components/Notice.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import { vReveal } from '../lib/motion';
-import { S } from '../lib/strings';
+import { useLocale } from '@/composables/useLocale';
+import { usePhotos } from '@/Designs/A/lib/photos';
+import { useCopy } from '@/Designs/A/lib/copy';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 const props = defineProps({
     page: Object,
-    sections: Object,
+    sections: { type: Object, default: () => ({}) },
     rooms: Array,
     settings: Object,
     seo: { type: Object, default: () => ({}) },
@@ -27,10 +28,14 @@ const props = defineProps({
 
 const { t } = useI18n();
 const { ml } = useLocale();
-const site = useSite();
 const inertiaPage = usePage();
+const site = useSite();
+const copy = useCopy();
+const photo = usePhotos();
 
-const hero = computed(() => props.sections?.hero || null);
+// config/designs.php → heroes.a.Contact
+const HERO = 'img/about-us-modified.webp';
+const hero = computed(() => props.sections?.hero || {});
 
 const form = useForm({
     website: '', // honeypot (see Honeypot.vue)
@@ -42,7 +47,6 @@ const form = useForm({
 });
 const showSuccess = ref(false);
 const successMessage = ref('');
-
 const submit = () => {
     form.post('/contacts', {
         preserveScroll: true,
@@ -50,37 +54,24 @@ const submit = () => {
             form.reset();
             showSuccess.value = true;
             successMessage.value = inertiaPage.props.flash?.success || t('contact.success_message');
-            setTimeout(() => {
-                showSuccess.value = false;
-            }, 10000);
+            setTimeout(() => { showSuccess.value = false; }, 10000);
         },
     });
 };
+const hasErrors = computed(() => Object.keys(form.errors).length > 0);
 
-const err = (field) => form.errors[field] || '';
-const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-describedby': err(field) ? `${field}_contact-error` : null });
+// Map: a static card first; Google Maps only loads when asked (keeps the page fast)
+const mapLoaded = ref(false);
 
-const emails = computed(() => [
-    site.value.contact?.email ? { label: ml(S.general), value: site.value.contact.email } : null,
-    site.value.contact?.email_sales ? { label: ml(S.sales), value: site.value.contact.email_sales } : null,
-    site.value.contact?.email_spa ? { label: ml(S.spa), value: site.value.contact.email_spa } : null,
-].filter(Boolean));
-
-// The classic contact page's distances
-const nearby = computed(() => [
-    { name: t('contact.airport'), value: `23 km · 30 ${t('contact.minutes')}` },
-    { name: t('contact.railway_station'), value: `5 km · 10 ${t('contact.minutes')}` },
-    { name: t('contact.bus_station'), value: `5 km · 10 ${t('contact.minutes')}` },
-    { name: t('contact.city_center'), value: `3 km · 7 ${t('contact.minutes')}` },
-    { name: t('contact.city_park'), value: `0.1 km · 1 ${t('contact.minute')}` },
-]);
-const further = computed(() => [
-    { name: t('contact.ski_center_mavrovo'), value: `${t('contact.hotel_bistra')} · 110 km` },
-    { name: t('contact.ohrid_lake'), value: `${t('contact.hotel_metropol')} · 185 km` },
-    { name: `${t('contact.border_with')} ${t('contact.serbia')}`, value: '47 km' },
-    { name: `${t('contact.border_with')} ${t('contact.bulgaria')}`, value: '134 km' },
-    { name: `${t('contact.border_with')} ${t('contact.greece')}`, value: '160 km' },
-    { name: `${t('contact.border_with')} ${t('contact.albania')}`, value: '192 km' },
+const distances = computed(() => [
+    { value: '23 km', place: t('contact.airport'), note: `30 ${t('contact.minutes')}` },
+    { value: '5 km', place: t('contact.railway_station'), note: `10 ${t('contact.minutes')}` },
+    { value: '5 km', place: t('contact.bus_station'), note: `10 ${t('contact.minutes')}` },
+    { value: '3 km', place: t('contact.city_center'), note: `7 ${t('contact.minutes')}` },
+    { value: '0.1 km', place: t('contact.city_park'), note: `1 ${t('contact.minute')}` },
+    { value: '110 km', place: t('contact.ski_center_mavrovo'), note: t('contact.hotel_bistra') },
+    { value: '185 km', place: t('contact.ohrid_lake'), note: t('contact.hotel_metropol') },
+    { value: '47 km', place: `${t('contact.border_with')} ${t('contact.serbia')}`, note: '' },
 ]);
 </script>
 
@@ -92,140 +83,124 @@ const further = computed(() => [
         :canonical="seo?.canonical"
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
-        :hide-booking-section="true"
     >
         <PageHero
-            src="img/library/hotel-twilight.webp"
-            :alt="ml({ en: 'The hotel at dusk, its facade lit against a violet sky', mk: 'Хотелот во самрак, со осветлена фасада под виолетово небо', sr: 'Hotel u sumrak, osvetljene fasade pod ljubičastim nebom', tr: 'Alacakaranlıkta otel, mor gökyüzü altında ışıklı cephesiyle', sq: 'Hoteli në muzg, me fasadën e ndriçuar nën qiellin vjollcë' })"
-            :label="t('nav.contact')"
-            :title="ml({ en: 'We are here, day and night.', mk: 'Тука сме, дење и ноќе.', sr: 'Tu smo, danju i noću.', tr: 'Gece gündüz buradayız.', sq: 'Jemi këtu, ditë e natë.' })"
-            size="medium"
-            position="42% 58%"
+            :image="HERO"
+            position="50% 62%"
+            :alt="ml({ en: 'Hotel Aleksandar Palace by day', mk: 'Хотел Александар Палас преку ден', sr: 'Hotel Aleksandar Palace danju', tr: 'Gündüz Hotel Aleksandar Palace', sq: 'Hotel Aleksandar Palace gjatë ditës' })"
+            :label="hero.subtitle || t('contact.hero_subtitle')"
+            :title="hero.title || t('contact.hero_title')"
+            :text="ml({ en: 'Our reception is open around the clock, every day of the year.', mk: 'Нашата рецепција е отворена деноноќно, секој ден во годината.', sr: 'Naša recepcija radi 24 sata, svakog dana u godini.', tr: 'Resepsiyonumuz yılın her günü 24 saat açıktır.', sq: 'Recepsioni ynë është i hapur gjatë gjithë kohës, çdo ditë të vitit.' })"
+            :crumbs="[{ label: hero.title || t('contact.hero_title') }]"
+            :overlap="false"
         />
 
-        <!-- Details + form -->
-        <section class="a-section a-tone-paper" aria-labelledby="touch-title">
-            <div class="a-wrap a-grid contact-grid">
-                <div class="a-col contact-info">
-                    <div v-if="site.contact?.address_lines?.length" v-reveal class="contact-block">
-                        <h2 class="a-label">{{ t('contact.address') }}</h2>
-                        <address class="a-h3 contact-address">
-                            <template v-for="(line, i) in site.contact.address_lines" :key="i"><br v-if="i">{{ line }}</template>
-                        </address>
-                        <a v-if="site.contact?.map_url" :href="site.contact.map_url" target="_blank" rel="noopener" class="a-link">
-                            <span>{{ ml(S.openMap) }}</span><Icon name="arrow" />
-                        </a>
+        <section class="a-section a-bg-ivory" aria-labelledby="a-contact-title">
+            <div class="a-container">
+                <div class="a-split" style="align-items: start">
+                    <div v-reveal>
+                        <SectionHeading :label="ml({ en: 'Write to us', mk: 'Пишете ни', sr: 'Pišite nam', tr: 'Bize yazın', sq: 'Na shkruani' })" :text="ml({ en: 'Send us a message and our team will reply as soon as possible.', mk: 'Испратете ни порака и нашиот тим ќе ви одговори што е можно поскоро.', sr: 'Pošaljite nam poruku i naš tim će vam odgovoriti u najkraćem roku.', tr: 'Bize bir mesaj gönderin, ekibimiz en kısa sürede yanıt versin.', sq: 'Na dërgoni një mesazh dhe ekipi ynë do t’ju përgjigjet sa më shpejt.' })">
+                            <template #title><span id="a-contact-title">{{ t('contact.get_in_touch') }}</span></template>
+                        </SectionHeading>
+                        <ul class="a-contact-list">
+                            <li>
+                                <IconFeature layout="inline" icon="pin" :title="t('contact.address')">
+                                    <template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template>
+                                </IconFeature>
+                            </li>
+                            <li v-if="site.contact?.phone">
+                                <IconFeature layout="inline" icon="phone" :title="t('contact.phone')">
+                                    <a :href="site.contact.phone_href">{{ site.contact.phone }}</a>
+                                    <template v-if="site.contact.reception_hours"><br>{{ site.contact.reception_hours }}</template>
+                                </IconFeature>
+                            </li>
+                            <li>
+                                <IconFeature layout="inline" icon="mail" :title="t('contact.email_label')">
+                                    <template v-if="site.contact?.email"><a :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a><br></template>
+                                    <template v-if="site.contact?.email_sales"><a :href="`mailto:${site.contact.email_sales}`">{{ site.contact.email_sales }}</a><br></template>
+                                    <a v-if="site.contact?.email_spa" :href="`mailto:${site.contact.email_spa}`">{{ site.contact.email_spa }}</a>
+                                </IconFeature>
+                            </li>
+                            <li v-if="site.social?.facebook || site.social?.instagram">
+                                <IconFeature layout="inline" icon="globe" :title="copy.followUs">
+                                    <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener">Instagram</a>
+                                    <template v-if="site.social?.instagram && site.social?.facebook"> · </template>
+                                    <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener">Facebook</a>
+                                </IconFeature>
+                            </li>
+                        </ul>
                     </div>
-                    <div v-if="site.contact?.phone" v-reveal="80" class="contact-block">
-                        <h2 class="a-label">{{ t('contact.phone') }}</h2>
-                        <a :href="site.contact.phone_href" class="a-h3 contact-big">{{ site.contact.phone }}</a>
-                        <p v-if="site.contact?.reception_hours" class="a-small a-muted">{{ ml(S.reception) }} · {{ site.contact.reception_hours }}</p>
-                    </div>
-                    <div v-if="emails.length" v-reveal="140" class="contact-block">
-                        <h2 class="a-label">{{ t('contact.email_label') }}</h2>
-                        <dl class="contact-emails">
-                            <div v-for="item in emails" :key="item.value">
-                                <dt class="a-small a-muted">{{ item.label }}</dt>
-                                <dd><a :href="`mailto:${item.value}`" class="a-inline-link">{{ item.value }}</a></dd>
+
+                    <div class="a-panel" v-reveal="1">
+                        <h3 class="a-h3">{{ ml({ en: 'Send a message', mk: 'Испратете порака', sr: 'Pošaljite poruku', tr: 'Mesaj gönderin', sq: 'Dërgoni një mesazh' }) }}</h3>
+                        <Alert v-if="showSuccess" tone="success" style="margin-top: 24px">{{ successMessage }}</Alert>
+                        <Alert v-if="hasErrors" tone="error" style="margin-top: 24px">
+                            <template v-for="(error, key) in form.errors" :key="key">{{ error }}<br></template>
+                        </Alert>
+                        <form style="margin-top: 32px" @submit.prevent="submit">
+                            <Honeypot v-model="form.website" />
+                            <div class="a-form-grid">
+                                <Field id="name_contact" :label="t('contact.name')" :error="form.errors.name">
+                                    <input id="name_contact" v-model="form.name" class="a-input" type="text" autocomplete="given-name" required>
+                                </Field>
+                                <Field id="lastname_contact" :label="t('contact.last_name')" :error="form.errors.lastname">
+                                    <input id="lastname_contact" v-model="form.lastname" class="a-input" type="text" autocomplete="family-name">
+                                </Field>
+                                <Field id="email_contact" :label="t('contact.email')" :error="form.errors.email">
+                                    <input id="email_contact" v-model="form.email" class="a-input" type="email" autocomplete="email" required>
+                                </Field>
+                                <Field id="phone_contact" :label="t('contact.telephone')" :error="form.errors.phone">
+                                    <input id="phone_contact" v-model="form.phone" class="a-input" type="tel" autocomplete="tel">
+                                </Field>
+                                <Field id="message_contact" :label="t('contact.message')" :error="form.errors.message" full>
+                                    <textarea id="message_contact" v-model="form.message" class="a-textarea" rows="6" required></textarea>
+                                </Field>
                             </div>
-                        </dl>
+                            <div class="a-form-foot">
+                                <Button type="submit" variant="gold" size="lg" arrow :disabled="form.processing">{{ t('contact.submit') }}</Button>
+                            </div>
+                        </form>
                     </div>
-                    <div v-if="site.social?.facebook || site.social?.instagram" v-reveal="200" class="contact-block">
-                        <h2 class="a-label">{{ ml(S.follow) }}</h2>
-                        <div class="contact-social">
-                            <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" class="a-link a-link--plain"><Icon name="instagram" /> Instagram</a>
-                            <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" class="a-link a-link--plain"><Icon name="facebook" /> Facebook</a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="a-col contact-form-col">
-                    <Heading id="touch-title" :text="ml({ en: 'Write to us', mk: 'Пишете ни', sr: 'Pišite nam', tr: 'Bize yazın', sq: 'Na shkruani' })" class="contact-form-col__title" />
-
-                    <Notice v-if="showSuccess" tone="success" class="contact-success">{{ successMessage }}</Notice>
-
-                    <form class="a-form a-form--2 contact-form" autocomplete="off" novalidate @submit.prevent="submit">
-                        <Honeypot v-model="form.website" />
-                        <Field id="name_contact" :label="t('contact.name')" :error="err('name')">
-                            <input id="name_contact" v-model="form.name" class="a-input" type="text" autocomplete="given-name" required v-bind="aria('name')">
-                        </Field>
-                        <Field id="lastname_contact" :label="t('contact.last_name')" :error="err('lastname')">
-                            <input id="lastname_contact" v-model="form.lastname" class="a-input" type="text" autocomplete="family-name" v-bind="aria('lastname')">
-                        </Field>
-                        <Field id="email_contact" :label="t('contact.email')" :error="err('email')">
-                            <input id="email_contact" v-model="form.email" class="a-input" type="email" autocomplete="email" required v-bind="aria('email')">
-                        </Field>
-                        <Field id="phone_contact" :label="t('contact.telephone')" :error="err('phone')">
-                            <input id="phone_contact" v-model="form.phone" class="a-input" type="tel" autocomplete="tel" v-bind="aria('phone')">
-                        </Field>
-                        <Field id="message_contact" :label="t('contact.message')" :error="err('message')" class="a-span-2">
-                            <textarea id="message_contact" v-model="form.message" class="a-input" rows="5" required v-bind="aria('message')"></textarea>
-                        </Field>
-                        <div class="a-span-2 contact-submit">
-                            <button type="submit" class="a-btn a-btn--solid" :disabled="form.processing">{{ t('contact.submit') }} <Icon name="arrow" /></button>
-                        </div>
-                    </form>
                 </div>
             </div>
         </section>
 
-        <!-- Map -->
-        <section v-if="site.contact?.map_embed_url" class="contact-map a-tone-stone" :aria-label="t('contact.address')">
-            <iframe
-                title="Hotel Aleksandar Palace on Google Maps"
-                :src="site.contact.map_embed_url"
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-                allowfullscreen
-            ></iframe>
+        <!-- Map (loads Google Maps on request) -->
+        <section class="a-mapcard" aria-labelledby="a-map-title">
+            <img v-if="!mapLoaded" v-defer v-bind="photo('twilight', '100vw')" alt="" loading="lazy" decoding="async">
+            <iframe v-if="mapLoaded && site.contact?.map_embed_url" :src="site.contact.map_embed_url" title="Hotel Aleksandar Palace on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+            <div v-if="!mapLoaded" class="a-mapcard__card">
+                <p class="a-label a-label--ruled">{{ ml({ en: 'Location', mk: 'Локација', sr: 'Lokacija', tr: 'Konum', sq: 'Vendndodhja' }) }}</p>
+                <h2 id="a-map-title">{{ ml({ en: 'Find us in Skopje', mk: 'Најдете нè во Скопје', sr: 'Pronađite nas u Skoplju', tr: 'Bizi Üsküp’te bulun', sq: 'Na gjeni në Shkup' }) }}</h2>
+                <p><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></p>
+                <div class="a-actions">
+                    <Button v-if="site.contact?.map_embed_url" variant="gold" icon="pin" @click="mapLoaded = true">{{ ml({ en: 'Show the map', mk: 'Прикажи ја мапата', sr: 'Prikaži mapu', tr: 'Haritayı göster', sq: 'Shfaq hartën' }) }}</Button>
+                    <Button v-if="site.contact?.map_url" :href="site.contact.map_url" variant="outline" external>{{ copy.directions }}</Button>
+                </div>
+            </div>
+            <h2 v-else id="a-map-title" class="a-sr-only">{{ ml({ en: 'Map', mk: 'Мапа', sr: 'Mapa', tr: 'Harita', sq: 'Harta' }) }}</h2>
         </section>
 
-        <!-- Distances (classic texts) -->
-        <section class="a-section a-tone-cypress contact-dist" aria-labelledby="dist-title">
-            <div class="a-wrap a-grid">
-                <div class="a-col" style="--W: 4">
-                    <SectionHead :label="ml(S.gettingHere)" :title="ml(S.distances)" heading-id="dist-title" />
-                    <a href="https://www.airports.com.mk" target="_blank" rel="noopener" class="a-link contact-dist__timetable">
-                        <span>{{ t('contact.airport_timetable') }}</span><Icon name="arrow" />
-                    </a>
-                </div>
-                <div class="a-col contact-dist__lists" style="--S: 6; --W: 7">
-                    <ul v-reveal:stagger class="contact-dist__list">
-                        <li v-for="item in nearby" :key="item.name"><span class="a-h4">{{ item.name }}</span><span class="a-label">{{ item.value }}</span></li>
-                    </ul>
-                    <ul v-reveal:stagger class="contact-dist__list">
-                        <li v-for="item in further" :key="item.name"><span class="a-h4">{{ item.name }}</span><span class="a-label">{{ item.value }}</span></li>
-                    </ul>
-                </div>
+        <!-- Distances -->
+        <section class="a-section a-bg-navy" aria-labelledby="a-dist-title">
+            <div class="a-container">
+                <SectionHeading align="split" tone="light" :label="ml({ en: 'Getting here', mk: 'Како да стигнете', sr: 'Kako do nas', tr: 'Ulaşım', sq: 'Si të vini' })" :text="ml({ en: 'On the right bank of the Vardar, next to the city park and about 3 km from the center of Skopje.', mk: 'На десниот брег на Вардар, до градскиот парк и на околу 3 км од центарот на Скопје.', sr: 'Na desnoj obali Vardara, pored gradskog parka i oko 3 km od centra Skoplja.', tr: 'Vardar’ın sağ kıyısında, şehir parkının yanında ve Üsküp merkezine yaklaşık 3 km uzaklıkta.', sq: 'Në bregun e djathtë të Vardarit, pranë parkut të qytetit dhe rreth 3 km nga qendra e Shkupit.' })">
+                    <template #title><span id="a-dist-title">{{ ml({ en: 'Distances from the hotel', mk: 'Растојанија од хотелот', sr: 'Udaljenosti od hotela', tr: 'Otele uzaklıklar', sq: 'Distancat nga hoteli' }) }}</span></template>
+                </SectionHeading>
+                <ul class="a-distances">
+                    <li v-for="(d, i) in distances" :key="i" v-reveal="i % 4">
+                        <strong>{{ d.value }}</strong>
+                        <span>{{ d.place }}</span>
+                        <em v-if="d.note">{{ d.note }}</em>
+                    </li>
+                </ul>
+                <p class="a-text" style="margin-top: 32px; color: var(--a-on-dark-muted); font-size: .875rem">
+                    {{ t('contact.border_with') }}: {{ t('contact.serbia') }} 47 km · {{ t('contact.bulgaria') }} 134 km · {{ t('contact.greece') }} 160 km · {{ t('contact.albania') }} 192 km
+                </p>
+                <p class="a-text" style="margin-top: 8px; color: var(--a-on-dark-muted); font-size: .875rem">
+                    {{ t('contact.airport_timetable') }}: <a href="https://www.airports.com.mk" target="_blank" rel="noopener" style="color: var(--a-gold-light); border-bottom: 1px solid currentColor">airports.com.mk</a>
+                </p>
             </div>
         </section>
     </Layout>
 </template>
-
-<style scoped>
-.contact-grid { row-gap: 72px; }
-.contact-info { display: grid; gap: 44px; align-content: start; }
-.contact-block { display: grid; gap: 14px; justify-items: start; padding-top: 20px; border-top: 1px solid var(--a-rule); }
-.contact-address { font-style: normal; }
-.contact-big { color: var(--a-fg); }
-.contact-emails { display: grid; gap: 12px; }
-.contact-emails dd { margin-top: 2px; overflow-wrap: anywhere; }
-.contact-social { display: flex; flex-wrap: wrap; gap: 8px 28px; }
-.contact-form-col__title { margin: 18px 0 clamp(32px, 4vw, 56px); }
-.contact-success { margin-bottom: 32px; }
-.contact-submit { margin-top: 8px; }
-@media (min-width: 900px) {
-    .contact-info { grid-column: 1 / span 4; }
-    .contact-form-col { grid-column: 6 / span 7; }
-}
-
-.contact-map { height: min(72vh, 640px); min-height: 380px; }
-.contact-map iframe { display: block; width: 100%; height: 100%; border: 0; filter: grayscale(1) sepia(.18) contrast(.94) brightness(1.02); }
-
-.contact-dist .a-grid { row-gap: 48px; }
-.contact-dist__timetable { margin-top: 32px; }
-.contact-dist__lists { display: grid; gap: 0 var(--a-gap); }
-.contact-dist__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 20px; padding: 16px 0; border-bottom: 1px solid var(--a-rule); }
-.contact-dist__list li .a-label { max-width: 15em; text-align: right; }
-@media (min-width: 1100px) { .contact-dist__lists { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-</style>

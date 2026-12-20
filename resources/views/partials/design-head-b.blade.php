@@ -1,17 +1,17 @@
-{{-- Design B: preload the display face (Unbounded) used by the hero wordmark, so the oversized
-     type paints in its own font. Latin subset, or Cyrillic for Macedonian. The file is bundled
-     by Vite from @fontsource-variable/unbounded (resources/css/designs/b.css). --}}
+{{-- Design B · Cinematic: dark canvas before the app paints, and the Jost font for this language --}}
+<meta name="theme-color" content="#0c0b0a">
+<style>html[data-design=b]{background:#0c0b0a;color-scheme:dark}</style>
 @php
-    $bSubset = app()->getLocale() === 'mk' ? 'cyrillic' : 'latin';
-    $bFontFile = "unbounded-{$bSubset}-wght-normal";
-    $bFontUrl = null;
-    if (is_file(public_path('hot'))) {
-        $bFontUrl = rtrim(trim((string) file_get_contents(public_path('hot'))), '/')."/node_modules/@fontsource-variable/unbounded/files/{$bFontFile}.woff2";
-    } else {
-        $bMatch = glob(public_path("build/assets/{$bFontFile}-*.woff2"))[0] ?? null;
-        $bFontUrl = $bMatch ? '/build/assets/'.basename($bMatch) : null;
+    $bFonts = [];
+    try {
+        $bFonts[] = \Illuminate\Support\Facades\Vite::asset('node_modules/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2');
+        if (app()->getLocale() === 'mk') {
+            $bFonts[] = \Illuminate\Support\Facades\Vite::asset('node_modules/@fontsource-variable/jost/files/jost-cyrillic-wght-normal.woff2');
+        }
+    } catch (\Throwable $e) {
+        $bFonts = [];
     }
 @endphp
-@if ($bFontUrl)
-    <link rel="preload" as="font" type="font/woff2" href="{{ $bFontUrl }}" crossorigin>
-@endif
+@foreach ($bFonts as $bFont)
+    <link rel="preload" as="font" type="font/woff2" href="{{ $bFont }}" crossorigin>
+@endforeach

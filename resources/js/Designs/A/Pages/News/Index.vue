@@ -1,18 +1,20 @@
 <script setup>
-// News & Events: the latest post as the lead story, the rest as a three-column journal, and the
-// paginator's pages (NewsController paginates by 9; classic had no page links).
+// Design A · News & events. Same props as classic News/Index (NewsController@index: `news` is a
+// paginator, 9 per page). Page 1 opens with the latest article as a wide feature card.
 import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import NewsCard from '@/Designs/A/Components/NewsCard.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useSite } from '@/composables/useSite';
-import Layout from '../../Layout.vue';
-import PageHero from '../../Components/PageHero.vue';
-import ALink from '../../Components/ALink.vue';
-import Icon from '../../Components/Icon.vue';
-import NewsCard from '../../Components/NewsCard.vue';
-import TextLink from '../../Components/TextLink.vue';
-import { vReveal } from '../../lib/motion';
-import { S } from '../../lib/strings';
+import { PHOTOS } from '@/Designs/A/lib/photos';
+import { useCopy } from '@/Designs/A/lib/copy';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 const props = defineProps({
     news: { type: Object, default: () => ({ data: [] }) },
@@ -22,27 +24,28 @@ const props = defineProps({
 const { t } = useI18n();
 const { ml } = useLocale();
 const site = useSite();
+const copy = useCopy();
 
-const posts = computed(() => (Array.isArray(props.news?.data) ? props.news.data.filter(Boolean) : []));
-const current = computed(() => Number(props.news?.current_page || 1));
-const last = computed(() => Number(props.news?.last_page || 1));
-const total = computed(() => Number(props.news?.total || posts.value.length));
+// config/designs.php → heroes.a['News/Index']
+const HERO = 'img/library/suite-presidential-study.webp';
 
-// The lead story only on the first page
-const lead = computed(() => (current.value === 1 ? posts.value[0] : null));
-const rest = computed(() => (lead.value ? posts.value.slice(1) : posts.value));
+const posts = computed(() => props.news?.data || []);
+const firstPage = computed(() => (props.news?.current_page || 1) === 1);
+const featured = computed(() => (firstPage.value && posts.value.length ? posts.value[0] : null));
+const rest = computed(() => (featured.value ? posts.value.slice(1) : posts.value));
 
-const pageHref = (n) => (n <= 1 ? '/news' : `/news?page=${n}`);
-const pages = computed(() => Array.from({ length: last.value }, (_, i) => i + 1));
-
-const L = computed(() => ({
-    empty: ml({ en: 'No news found.', mk: 'Не се пронајдени новости.', sr: 'Nema pronađenih vesti.', tr: 'Haber bulunamadı.', sq: 'Nuk u gjetën lajme.' }),
-    latest: ml({ en: 'Latest', mk: 'Најново', sr: 'Najnovije', tr: 'En yeni', sq: 'Më të rejat' }),
-    stories: ml({ en: 'stories', mk: 'објави', sr: 'objava', tr: 'yazı', sq: 'artikuj' }),
-    pages: ml({ en: 'Pages', mk: 'Страници', sr: 'Stranice', tr: 'Sayfalar', sq: 'Faqet' }),
-    page: ml({ en: 'Page', mk: 'Страница', sr: 'Stranica', tr: 'Sayfa', sq: 'Faqja' }),
-    more: ml({ en: 'More stories', mk: 'Повеќе објави', sr: 'Još objava', tr: 'Diğer yazılar', sq: 'Më shumë artikuj' }),
-}));
+// Numbered pages from the paginator's links (drop the « » entries, they have no number)
+const pages = computed(() => (props.news?.links || []).filter((l) => /^\d+$/.test(String(l.label).trim())));
+const pageHref = (url) => {
+    if (!url) return '';
+    try {
+        const u = new URL(url, 'http://x');
+        return `${u.pathname}${u.search}`;
+    } catch {
+        return url;
+    }
+};
+const title = computed(() => ml({ en: 'News & events', mk: 'Новости и настани', sr: 'Vesti i događaji', tr: 'Haberler ve etkinlikler', sq: 'Lajme dhe evente' }));
 </script>
 
 <template>
@@ -56,79 +59,122 @@ const L = computed(() => ({
         :alternate-urls="seo?.alternateUrls"
     >
         <PageHero
-            src="img/library/suite-presidential-study.webp"
-            :alt="ml({ en: 'A writing desk and sofas in the Presidential Suite', mk: 'Работна маса и фотелји во Претседателскиот апартман', sr: 'Radni sto i sofe u Predsedničkom apartmanu', tr: 'Başkanlık Süiti’nde bir çalışma masası ve kanepeler', sq: 'Një tavolinë pune dhe divanë në Suitën Presidenciale' })"
+            :image="HERO"
+            position="50% 55%"
+            :alt="ml(PHOTOS.presidentialStudy.alt)"
             :label="ml({ en: 'From the hotel', mk: 'Од хотелот', sr: 'Iz hotela', tr: 'Otelden', sq: 'Nga hoteli' })"
-            :title="t('home.news_title')"
-            size="medium"
-            position="50% 60%"
+            :title="title"
+            :text="ml({ en: 'News, events and announcements from Aleksandar Palace.', mk: 'Новости, настани и соопштенија од Александар Палас.', sr: 'Vesti, događaji i obaveštenja iz hotela Aleksandar Palace.', tr: 'Aleksandar Palace’tan haberler, etkinlikler ve duyurular.', sq: 'Lajme, evente dhe njoftime nga Aleksandar Palace.' })"
+            :crumbs="[{ label: title }]"
+            :overlap="false"
         />
 
-        <!-- Lead story -->
-        <section v-if="lead" class="a-section a-tone-paper news-lead" aria-labelledby="news-lead-label">
-            <div class="a-wrap">
-                <h2 id="news-lead-label" v-reveal class="a-label news-kicker">{{ L.latest }}</h2>
-                <NewsCard :post="lead" feature heading="h3" sizes="(min-width: 900px) 58vw, 100vw" />
+        <section class="a-section a-bg-ivory" aria-labelledby="a-news-title">
+            <div class="a-container">
+                <h2 id="a-news-title" class="a-sr-only">{{ title }}</h2>
+
+                <template v-if="posts.length">
+                    <div v-if="featured" class="a-newsidx__feature" v-reveal>
+                        <p class="a-label">{{ ml({ en: 'Latest', mk: 'Најново', sr: 'Najnovije', tr: 'En yeni', sq: 'Më të fundit' }) }}</p>
+                        <NewsCard :post="featured" layout="feature" as="h3" />
+                    </div>
+
+                    <div v-if="rest.length" class="a-grid-3 a-newsidx__grid" :class="`a-news-grid--${rest.length}`">
+                        <div v-for="(post, i) in rest" :key="post.id" v-reveal="i % 3">
+                            <NewsCard :post="post" />
+                        </div>
+                    </div>
+
+                    <nav v-if="(news?.last_page || 1) > 1" class="a-newsidx__pages" :aria-label="ml({ en: 'Pages', mk: 'Страници', sr: 'Stranice', tr: 'Sayfalar', sq: 'Faqet' })">
+                        <Link v-if="news.prev_page_url" :href="pageHref(news.prev_page_url)" class="a-newsidx__step">
+                            <Icon name="arrow-left" :size="18" :stroke="1.3" /><span>{{ copy.previous }}</span>
+                        </Link>
+                        <span v-else class="a-newsidx__step is-disabled" aria-hidden="true"><Icon name="arrow-left" :size="18" :stroke="1.3" /><span>{{ copy.previous }}</span></span>
+                        <ol>
+                            <li v-for="p in pages" :key="p.label">
+                                <span v-if="p.active" class="is-current" aria-current="page">{{ p.label }}</span>
+                                <Link v-else :href="pageHref(p.url)">{{ p.label }}</Link>
+                            </li>
+                        </ol>
+                        <Link v-if="news.next_page_url" :href="pageHref(news.next_page_url)" class="a-newsidx__step">
+                            <span>{{ copy.next }}</span><Icon name="arrow-right" :size="18" :stroke="1.3" />
+                        </Link>
+                        <span v-else class="a-newsidx__step is-disabled" aria-hidden="true"><span>{{ copy.next }}</span><Icon name="arrow-right" :size="18" :stroke="1.3" /></span>
+                    </nav>
+                </template>
+
+                <div v-else class="a-panel a-panel--center a-newsidx__empty">
+                    <span class="a-success-mark" aria-hidden="true"><Icon name="calendar" :size="32" :stroke="1.2" /></span>
+                    <p class="a-label a-label--ruled">{{ title }}</p>
+                    <h3 class="a-panel__title">{{ ml({ en: 'No news at the moment', mk: 'Моментално нема новости', sr: 'Trenutno nema vesti', tr: 'Şu anda haber yok', sq: 'Për momentin nuk ka lajme' }) }}</h3>
+                    <p class="a-panel__text">{{ ml({ en: 'New stories and events will appear here. In the meantime, follow us on Instagram and Facebook.', mk: 'Новите приказни и настани ќе се појават тука. Дотогаш, следете нè на Instagram и Facebook.', sr: 'Nove priče i događaji pojaviće se ovde. U međuvremenu, pratite nas na Instagramu i Facebooku.', tr: 'Yeni haberler ve etkinlikler burada yer alacak. Bu arada bizi Instagram ve Facebook’ta takip edin.', sq: 'Historitë dhe eventet e reja do të shfaqen këtu. Ndërkohë, na ndiqni në Instagram dhe Facebook.' }) }}</p>
+                    <div class="a-actions" style="margin-top: 32px">
+                        <Button v-if="site.social?.instagram" :href="site.social.instagram" variant="gold" icon="instagram" external>Instagram</Button>
+                        <Button v-if="site.social?.facebook" :href="site.social.facebook" variant="outline" icon="facebook" external>Facebook</Button>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <!-- Journal -->
-        <section v-if="rest.length" class="a-section a-tone-paper news-list" :class="{ 'a-section--flush-top': lead }" aria-labelledby="news-more-label">
-            <div class="a-wrap">
-                <h2 id="news-more-label" v-reveal class="a-label news-kicker news-kicker--rule">{{ lead ? L.more : t('home.news_title') }}</h2>
-                <ul class="news-grid">
-                    <li v-for="post in rest" :key="post.id">
-                        <NewsCard :post="post" />
-                    </li>
-                </ul>
-            </div>
-        </section>
-
-        <!-- Pages -->
-        <nav v-if="last > 1" class="a-section a-section--tight a-tone-paper news-pages" :aria-label="L.pages">
-            <div class="a-wrap news-pages__bar">
-                <ALink v-if="current > 1" :href="pageHref(current - 1)" class="a-round-btn" :aria-label="ml(S.previous)"><Icon name="arrow-left" /></ALink>
-                <span v-else class="a-round-btn is-off" aria-hidden="true"><Icon name="arrow-left" /></span>
-                <ol class="news-pages__list">
-                    <li v-for="n in pages" :key="n">
-                        <ALink :href="pageHref(n)" class="news-pages__n a-num" :aria-current="n === current ? 'page' : null" :aria-label="`${L.page} ${n}`">{{ n }}</ALink>
-                    </li>
-                </ol>
-                <ALink v-if="current < last" :href="pageHref(current + 1)" class="a-round-btn" :aria-label="ml(S.next)"><Icon name="arrow" /></ALink>
-                <span v-else class="a-round-btn is-off" aria-hidden="true"><Icon name="arrow" /></span>
-            </div>
-        </nav>
-
-        <!-- Empty -->
-        <section v-if="!posts.length" class="a-section a-tone-paper news-empty">
-            <div class="a-wrap news-empty__inner">
-                <p class="a-lead">{{ L.empty }}</p>
-                <TextLink href="/">{{ t('nav.home') }}</TextLink>
-            </div>
-        </section>
+        <CtaBand
+            :label="copy.reservations"
+            :title="ml({ en: 'Plan your visit', mk: 'Испланирајте ја вашата посета', sr: 'Isplanirajte svoju posetu', tr: 'Ziyaretinizi planlayın', sq: 'Planifikoni vizitën tuaj' })"
+            :text="ml({ en: 'Rooms and suites, dining, the spa and our event halls, beside the city park in Skopje.', mk: 'Соби и апартмани, ресторани, спа и сали за настани, до градскиот парк во Скопје.', sr: 'Sobe i apartmani, restorani, spa i sale za događaje, pored gradskog parka u Skoplju.', tr: 'Üsküp’te şehir parkının yanında odalar ve süitler, restoranlar, spa ve etkinlik salonları.', sq: 'Dhoma dhe suita, restorante, spa dhe salla eventesh, pranë parkut të qytetit në Shkup.' })"
+        >
+            <Button href="/rooms" variant="gold" arrow>{{ t('home.view_all_rooms') }}</Button>
+            <Button href="/contacts" variant="light">{{ copy.contactUs }}</Button>
+        </CtaBand>
     </Layout>
 </template>
 
-<style scoped>
-
-.news-kicker { margin-bottom: clamp(28px, 3vw, 48px); }
-.news-kicker--rule { padding-top: 22px; border-top: 1px solid var(--a-rule); }
-.news-lead + .news-list { padding-top: 0; }
-
-.news-grid { display: grid; gap: 72px var(--a-gap); }
-@media (min-width: 640px) { .news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) {
-    .news-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .news-grid > li:nth-child(3n + 2) { margin-top: clamp(40px, 5vw, 96px); }
+<style>
+/* News/Index (Design A) */
+.a-newsidx__feature .a-label { margin-bottom: 24px; }
+.a-newsidx__feature + .a-newsidx__grid { margin-top: clamp(48px, 6vw, 80px); }
+.a-newsidx__pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin-top: clamp(56px, 6vw, 80px);
+    padding-top: 32px;
+    border-top: 1px solid var(--a-sand);
 }
-
-.news-pages { padding-top: 0; }
-.news-pages__bar { display: flex; align-items: center; justify-content: center; gap: 20px; padding-top: 32px; border-top: 1px solid var(--a-rule); }
-.news-pages__list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
-.news-pages__n { display: grid; place-items: center; min-width: 44px; height: 44px; font-size: 1.25rem; color: var(--a-fg-muted); transition: color .3s; }
-.news-pages__n:hover { color: var(--a-fg); }
-.news-pages__n[aria-current='page'] { color: var(--a-fg); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
-.a-round-btn.is-off { opacity: .3; }
-
-.news-empty__inner { display: grid; gap: 24px; justify-items: start; }
+.a-newsidx__pages ol {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.a-newsidx__pages ol :is(a, span) {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    font-family: var(--a-serif);
+    font-size: 1.125rem;
+    color: var(--a-navy);
+    transition: border-color 0.3s, background 0.3s, color 0.3s;
+}
+.a-newsidx__pages ol a:hover { border-color: var(--a-gold); }
+.a-newsidx__pages ol .is-current { background: var(--a-navy); color: #fff; }
+.a-newsidx__step {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--a-navy);
+}
+.a-newsidx__step.is-disabled { opacity: 0.3; }
+.a-newsidx__step:not(.is-disabled):hover { color: var(--a-gold-ink); }
+@media (max-width: 639px) {
+    .a-newsidx__step span { display: none; }
+}
+.a-newsidx__empty .a-success-mark { animation: none; }
 </style>

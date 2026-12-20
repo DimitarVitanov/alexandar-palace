@@ -1,23 +1,29 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
-import { responsiveImage } from '@/composables/useResponsiveImage';
+// Gallery · full-screen hero, category filter, an edge-to-edge mosaic (12-column grid: large, tall
+// and regular tiles, fixed row heights so nothing shifts) and the shared Lightbox.
+// CMS items that still point to the theme's grey demo files are skipped; with none left, the
+// hotel's photo library (media.js) is shown instead.
+import { ref, computed } from 'vue';
 import Layout from '../Layout.vue';
-import { useB, pad } from '../composables/useB';
-import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
-import GalleryLightbox from '../Components/GalleryLightbox.vue';
-import Icon from '../Components/Icon.vue';
-import SunMark from '../Components/SunMark.vue';
+import SectionTitle from '../Components/SectionTitle.vue';
+import Lightbox from '../Components/Lightbox.vue';
+import Button from '../Components/Button.vue';
+import { useHero, responsiveImage } from '@/composables/useResponsiveImage';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
+import { LIBRARY, isPlaceholder, libraryPhotos, localized } from '../media';
 
 const props = defineProps({
     items: { type: [Object, Array], default: () => ({}) },
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, locale, site, L } = useB();
+const heroImg = useHero();
+const { t, ml, locale, s, siteName, onlineBooking } = useB();
 
-// Gallery categories are stored as plain (English) strings — translated here (classic labels)
-const CATEGORY_LABELS = {
+// Categories are stored as plain English strings (same map as classic, plus Sport)
+const categoryLabels = {
     Hotel: { en: 'Hotel', mk: 'Хотел', sr: 'Hotel', tr: 'Otel', sq: 'Hotel' },
     Restaurant: { en: 'Restaurant', mk: 'Ресторан', sr: 'Restoran', tr: 'Restoran', sq: 'Restorant' },
     Rooms: { en: 'Rooms', mk: 'Соби', sr: 'Sobe', tr: 'Odalar', sq: 'Dhoma' },
@@ -27,279 +33,262 @@ const CATEGORY_LABELS = {
     Congress: { en: 'Congress', mk: 'Конгресен Центар', sr: 'Kongresni Centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' },
     Exterior: { en: 'Exterior', mk: 'Надворешност', sr: 'Eksterijer', tr: 'Dış Mekan', sq: 'Jashtë' },
     Interior: { en: 'Interior', mk: 'Ентериер', sr: 'Enterijer', tr: 'İç Mekan', sq: 'Brenda' },
+    Sport: { en: 'Sport', mk: 'Спорт', sr: 'Sport', tr: 'Spor', sq: 'Sport' },
 };
-const categoryLabel = (category) => (CATEGORY_LABELS[category] ? ml(CATEGORY_LABELS[category]) : category);
-// title/description may be a plain string or a { en, mk, … } map
-const text = (value) => (value && typeof value === 'object' ? value[locale.value] || value.en || Object.values(value)[0] || '' : value || '');
+const categoryLabel = (category) => (categoryLabels[category] ? ml(categoryLabels[category]) : category);
 
-// Stored paths are relative to /assets/paradise (WebP variants when available); full URLs stay as they are
-const img = (path, sizes) => {
-    const p = String(path || '');
-    if (/^(https?:)?\/\//.test(p) || (p.startsWith('/') && !p.startsWith('/assets/paradise/'))) return { src: p };
-    return responsiveImage(p, sizes);
-};
+// Real CMS photos (grouped by category in the prop)
+const cmsPhotos = computed(() => {
+    const groups = props.items && typeof props.items === 'object' ? props.items : {};
+    return Object.entries(groups).flatMap(([category, list]) => (Array.isArray(list) ? list : [])
+        .filter((item) => !isPlaceholder(item?.image))
+        .map((item) => ({
+            key: `cms-${item.id}`,
+            src: item.image,
+            cat: category,
+            title: localized(item.title, locale.value),
+            alt: localized(item.title, locale.value) || `${categoryLabel(category)} · ${siteName.value}`,
+            portrait: false,
+        })));
+});
+const photos = computed(() => (cmsPhotos.value.length
+    ? cmsPhotos.value
+    : libraryPhotos(ml).map((p) => ({ key: p.src, src: p.src, cat: p.cat, title: p.alt, alt: p.alt, portrait: p.h > p.w }))));
 
-// Shown only when the CMS gallery is empty: the hotel's own photography from the site
-const FALLBACK = {
-    Hotel: ['img/library/hotel-twilight.webp', 'img/about-us-modified.webp', 'img/library/sport-football.webp', 'img/activities/teniszaweb.webp'],
-    Rooms: ['img/library/suite-presidential-living.webp', 'img/library/suite-executive-lounge.webp', 'img/library/bedroom-window.webp', 'img/library/bedroom-headboard-detail.webp', 'img/library/twin-room.webp', 'img/library/suite-presidential-vanity.webp'],
-    Spa: ['img/library/spa-pool-cascade.webp', 'img/library/spa-pool-lights.webp', 'img/library/spa-loungers.webp', 'img/library/spa-relax.webp'],
-    Restaurant: ['img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp', 'img/library/terrace-cocktail.webp'],
-    Events: ['img/library/congress-hall.webp', 'img/celebrations/celebrations-banner.webp'],
-};
+const filter = ref('all');
+const categories = computed(() => {
+    const counts = new Map();
+    photos.value.forEach((p) => counts.set(p.cat, (counts.get(p.cat) || 0) + 1));
+    return [...counts].map(([key, count]) => ({ key, count, label: categoryLabel(key) }));
+});
+const shown = computed(() => (filter.value === 'all' ? photos.value : photos.value.filter((p) => p.cat === filter.value)));
 
-// The theme's grey demo images ("1600 × 1000" placeholders) that the seeded gallery points to:
-// never show them; when nothing real is left the hotel's own photography is shown instead
-const isPlaceholder = (path) => /^\/?(assets\/paradise\/)?img\/(rooms\/(\d+|\d+_b|opt_\d+)\.jpg|local_amenities_\d+\.jpg)$/.test(String(path || ''));
-
-// ---- Tile spans: a repeating 8-photo pattern on a 4-column grid (big 2×2, wide 2×1, singles),
-// with the last photos of a category arranged so every row is complete (no holes).
-const TAILS = { 1: ['F'], 2: ['B', 'B'], 3: ['B', 'W', 'W'], 4: ['B', 'S', 'S', 'W'], 5: ['B', 'S', 'S', 'S', 'S'], 6: ['B', 'S', 'S', 'W', 'W', 'W'], 7: ['B', 'S', 'S', 'S', 'S', 'W', 'W'] };
-const CYCLE = ['B', 'S', 'S', 'S', 'S', 'W', 'S', 'S'];
-const spansFor = (n) => {
-    const out = [];
-    let cycle = 0;
-    while (out.length < n) {
-        const left = n - out.length;
-        const block = left >= 8 && left !== 9 ? CYCLE : TAILS[Math.min(left, 7)] || CYCLE;
-        // every other block puts its big photo on the right
-        const ordered = cycle % 2 && block[0] === 'B' && block.length >= 5 ? ['S', 'S', 'B', ...block.slice(3)] : block;
-        out.push(...ordered.slice(0, left));
-        cycle += 1;
-    }
-    return out;
-};
-// phones (2 columns): every third photo full width, an unpaired last photo too
-const mobileSpan = (i, n) => (i % 3 === 0 || (i === n - 1 && (i % 3) === 1) ? 'full' : 'half');
-
-const groups = computed(() => {
-    const source = props.items && !Array.isArray(props.items) ? props.items : {};
-    let list = Object.entries(source)
-        .map(([category, items]) => ({ category, items: (Array.isArray(items) ? items : Object.values(items || {})).filter((it) => it?.image && !isPlaceholder(it.image)) }))
-        .filter((g) => g.items.length);
-    const fallback = !list.length;
-    if (fallback) list = Object.entries(FALLBACK).map(([category, paths]) => ({ category, items: paths.map((image, i) => ({ id: `${category}-${i}`, image, category })) }));
-    return list.map((g, gi) => {
-        const spans = spansFor(g.items.length);
-        return {
-            key: g.category,
-            label: categoryLabel(g.category),
-            index: pad(gi + 1),
-            items: g.items.map((item, i) => {
-                const title = text(item.title);
-                const description = text(item.description);
-                const label = categoryLabel(g.category);
-                const span = spans[i];
-                const sizes = span === 'B' || span === 'F' ? '(min-width: 1024px) 50vw, 100vw' : span === 'W' ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 50vw';
-                return {
-                    id: item.id ?? `${g.category}-${i}`,
-                    span,
-                    mspan: mobileSpan(i, g.items.length),
-                    thumb: img(item.image, sizes),
-                    full: img(item.image, '100vw'),
-                    alt: title && title !== description ? `${label} — ${title}` : `${label} — ${L.value.photo} ${i + 1}`,
-                    meta: `${label} · ${pad(i + 1)}`,
-                    caption: [title, description].filter(Boolean).join(' — '),
-                };
-            }),
-        };
+// Tile size: portrait photos tall; every fifth landscape photo large (8 × 2), the rest regular
+const tiles = computed(() => {
+    let landscape = 0;
+    return shown.value.map((p) => {
+        let size = 'reg';
+        if (p.portrait) size = 'tall';
+        else size = landscape++ % 5 === 0 ? 'big' : 'reg';
+        const sizes = size === 'big' ? '(min-width: 768px) 66vw, 100vw' : '(min-width: 768px) 33vw, 50vw';
+        const r = responsiveImage(p.src, sizes);
+        return { ...p, size, img: r.srcset ? r : { src: asset(p.src) } };
     });
 });
-const total = computed(() => groups.value.reduce((sum, g) => sum + g.items.length, 0));
 
-// ---- Filter (View Transition where supported)
-const active = ref('all');
-const visible = computed(() => (active.value === 'all' ? groups.value : groups.value.filter((g) => g.key === active.value)));
-const flat = computed(() => visible.value.flatMap((g) => g.items));
-const quiet = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const filter = (key) => {
-    if (key === active.value) return;
-    const apply = () => { active.value = key; return nextTick(); };
-    if (document.startViewTransition && !quiet()) document.startViewTransition(apply);
-    else apply();
-};
+const lightbox = ref(null);
+const lightboxImages = computed(() => shown.value.map((p) => ({ src: p.src, alt: p.alt })));
 
-// ---- Lightbox
-const open = ref(null);
-const openAt = (item) => { open.value = flat.value.findIndex((x) => x.id === item.id); };
-
-// Missing files: hide the broken image, show the sun placeholder
-const broken = ref(new Set());
-const onError = (id) => { broken.value = new Set([...broken.value, id]); };
-
-const allLabel = computed(() => ml({ en: 'All', mk: 'Сите', sr: 'Sve', tr: 'Tümü', sq: 'Të gjitha' }));
-const filterLabel = computed(() => ml({ en: 'Filter photos', mk: 'Филтрирај фотографии', sr: 'Filtriraj fotografije', tr: 'Fotoğrafları filtrele', sq: 'Filtro fotot' }));
+const copy = computed(() => ({
+    heroAlt: ml(LIBRARY.find((p) => p.src === 'img/library/suite-executive-lounge.webp')?.alt || {}),
+    heroText: ml({ en: 'Rooms and suites, the spa, the courts and the halls.', mk: 'Соби и апартмани, спа центарот, теренот и салите.', sr: 'Sobe i apartmani, spa centar, tereni i sale.', tr: 'Odalar ve süitler, spa, kortlar ve salonlar.', sq: 'Dhoma dhe suita, spa, fushat dhe sallat.' }),
+    all: ml({ en: 'All', mk: 'Сите', sr: 'Sve', tr: 'Tümü', sq: 'Të gjitha' }),
+    filterLabel: ml({ en: 'Show photos of', mk: 'Прикажи фотографии од', sr: 'Prikaži fotografije', tr: 'Fotoğrafları göster', sq: 'Shfaq fotot e' }),
+    count: (n) => ml({ en: `${n} photos`, mk: `${n} фотографии`, sr: `${n} fotografija`, tr: `${n} fotoğraf`, sq: `${n} foto` }),
+    endTitle: ml({ en: 'See it in person', mk: 'Видете го во живо', sr: 'Doživite ga uživo', tr: 'Yerinde görün', sq: 'Shiheni nga afër' }),
+    endText: ml({ en: 'Beside the city park, on the right bank of the Vardar.', mk: 'Покрај Градскиот парк, на десниот брег на Вардар.', sr: 'Pored Gradskog parka, na desnoj obali Vardara.', tr: 'Şehir Parkı\'nın yanında, Vardar\'ın sağ kıyısında.', sq: 'Pranë Parkut të Qytetit, në bregun e djathtë të Vardarit.' }),
+}));
 </script>
 
 <template>
     <Layout
-        :title="seo?.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
+        :title="seo?.title" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
     >
-        <PageHero
-            image="img/library/suite-presidential-study.webp"
-            :alt="site.site_name || 'Hotel Aleksandar Palace'"
-            :title="t('nav.gallery')"
-            :eyebrow="site.site_name || ''"
-            :lead="ml({ en: 'The hotel, rooms, restaurant and halls in photos.', mk: 'Хотелот, собите, ресторанот и салите во фотографии.', sr: 'Hotel, sobe, restoran i sale u fotografijama.', tr: 'Fotoğraflarla otel, odalar, restoran ve salonlar.', sq: 'Hoteli, dhomat, restoranti dhe sallat në fotografi.' })"
-            size="short"
-            pos="50% 55%"
-        />
+        <PageHero :image="heroImg(asset('img/library/suite-executive-lounge.webp'))" :alt="copy.heroAlt" :label="siteName"
+                  :title="t('nav.gallery')" :text="copy.heroText" position="50% 55%" mobile-position="40% 50%" />
 
-        <section class="b-section b-section--after-hero b-tone-night b-gl">
-            <div class="b-wrap">
-                <div v-if="groups.length > 1" class="b-gl__filter" role="group" :aria-label="filterLabel">
-                    <button type="button" class="b-gl__chip" :aria-pressed="active === 'all' ? 'true' : 'false'" @click="filter('all')">
-                        {{ allLabel }}<sup class="b-num">{{ total }}</sup>
+        <section class="b-section b-gallery" aria-labelledby="b-gallery-title">
+            <div class="b-container b-gallery__head">
+                <SectionTitle id="b-gallery-title" :label="copy.count(shown.length)" :title="filter === 'all' ? t('nav.gallery') : categoryLabel(filter)" :rule="false" />
+                <div v-if="categories.length > 1" v-reveal="{ delay: 150 }" class="b-filter b-reveal" role="group" :aria-label="copy.filterLabel">
+                    <button type="button" class="b-filter__btn" :aria-pressed="filter === 'all' ? 'true' : 'false'" @click="filter = 'all'">
+                        {{ copy.all }}<sup>{{ photos.length }}</sup>
                     </button>
-                    <button v-for="g in groups" :key="g.key" type="button" class="b-gl__chip" :aria-pressed="active === g.key ? 'true' : 'false'" @click="filter(g.key)">
-                        {{ g.label }}<sup class="b-num">{{ g.items.length }}</sup>
+                    <button v-for="cat in categories" :key="cat.key" type="button" class="b-filter__btn" :aria-pressed="filter === cat.key ? 'true' : 'false'" @click="filter = cat.key">
+                        {{ cat.label }}<sup>{{ cat.count }}</sup>
                     </button>
                 </div>
+            </div>
 
-                <div v-for="g in visible" :key="g.key" class="b-gl__group">
-                    <header class="b-gl__head">
-                        <h2 class="b-gl__title">{{ g.label }}</h2>
-                    </header>
-                    <ul class="b-gl__grid">
-                        <li
-                            v-for="(item, i) in g.items"
-                            :key="item.id"
-                            v-reveal="'clip'"
-                            class="b-gl__tile"
-                            :class="[`is-${item.span}`, `is-m-${item.mspan}`, { 'is-broken': broken.has(item.id) }]"
-                            :style="{ '--d': i % 4, viewTransitionName: `b-gl-${String(item.id).replace(/[^a-zA-Z0-9_-]/g, '')}` }"
-                        >
-                            <button type="button" class="b-gl__btn" :aria-label="`${L.openGallery}: ${item.alt}`" @click="openAt(item)">
-                                <img v-if="!broken.has(item.id)" v-defer loading="lazy" decoding="async" v-bind="item.thumb" :alt="item.alt" width="800" height="600" @error="onError(item.id)">
-                                <SunMark v-else class="b-gl__ph" />
-                                <span class="b-gl__cap">
-                                    <span class="b-gl__zoom"><Icon name="expand" /></span>
-                                </span>
-                            </button>
-                        </li>
-                    </ul>
+            <ul :key="filter" class="b-mosaic" :aria-label="t('nav.gallery')">
+                <li v-for="(tile, i) in tiles" :key="tile.key" v-reveal="{ delay: (i % 3) * 110 }" class="b-mosaic__tile b-reveal" :class="`b-mosaic__tile--${tile.size}`">
+                    <button type="button" class="b-mosaic__btn" :aria-label="`${s.openPhoto}: ${tile.alt}`" @click="lightbox = i">
+                        <img v-defer v-bind="tile.img" :alt="tile.alt" width="1600" height="1067" loading="lazy" decoding="async">
+                        <span class="b-mosaic__cap" aria-hidden="true">
+                            <span class="b-label">{{ categoryLabel(tile.cat) }}</span>
+                            <span v-if="tile.title" class="b-mosaic__title">{{ tile.title }}</span>
+                        </span>
+                    </button>
+                </li>
+            </ul>
+            <Lightbox v-model:index="lightbox" :images="lightboxImages" />
+        </section>
+
+        <section class="b-section b-section--coal b-center" aria-labelledby="b-gallery-end">
+            <div class="b-container b-container--narrow">
+                <SectionTitle id="b-gallery-end" :label="siteName" :title="copy.endTitle" :text="copy.endText" align="center" />
+                <div v-reveal="{ delay: 200 }" class="b-actions b-actions--center b-reveal" style="margin-top: 40px">
+                    <Button :href="onlineBooking ? '/booking' : '/contacts'" variant="sand">{{ onlineBooking ? s.bookStay : s.sendEnquiry }}</Button>
+                    <Button href="/rooms" variant="link">{{ t('nav.rooms') }}</Button>
                 </div>
             </div>
         </section>
-
-        <GalleryLightbox v-model="open" :images="flat" />
     </Layout>
 </template>
 
 <style>
-.b-gl { padding-top: calc(var(--b-section) * 0.7 + 3vw); }
-.b-gl__filter {
-    display: flex;
-    gap: 8px;
-    margin-bottom: clamp(48px, 7vw, 110px);
-    overflow-x: auto;
-    margin-inline: calc(var(--b-gutter) * -1);
-    padding: 4px var(--b-gutter);
-    scrollbar-width: none;
+/* ───────────── Gallery (design B) ───────────── */
+.b-site .b-gallery {
+    padding-bottom: 6px;
 }
-.b-gl__filter::-webkit-scrollbar { display: none; }
-@media (min-width: 768px) { .b-gl__filter { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; } }
-.b-gl__chip {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 4px;
-    flex: none;
-    min-height: 48px;
-    padding: 0.85em 1.2em;
-    border: 1px solid var(--b-line-strong);
-    border-radius: var(--b-r-pill);
-    font-family: var(--b-font-display);
-    font-size: clamp(0.9375rem, 1.2vw, 1.125rem);
-    font-weight: 500;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    transition: background-color var(--b-dur-fast) var(--b-ease), border-color var(--b-dur-fast) var(--b-ease), color var(--b-dur-fast) var(--b-ease);
-}
-.b-gl__chip sup { font-size: 0.6875rem; letter-spacing: 0.04em; color: var(--b-fg-muted); transform: translateY(-0.2em); }
-.b-gl__chip[aria-pressed='true'] { background: var(--b-sun); border-color: var(--b-sun); color: var(--b-night); }
-.b-gl__chip[aria-pressed='true'] sup { color: var(--b-night); }
-@media (hover: hover) { .b-gl__chip:not([aria-pressed='true']):hover { border-color: var(--b-fg); } }
-
-.b-gl__group { container-type: inline-size; }
-.b-gl__group + .b-gl__group { margin-top: clamp(72px, 10vw, 160px); }
-.b-gl__head {
+.b-site .b-gallery__head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: baseline;
-    gap: 14px;
-    margin-bottom: clamp(20px, 2.6vw, 36px);
-    padding-bottom: clamp(12px, 1.4vw, 18px);
-    border-bottom: 1px solid var(--b-line);
+    gap: 32px;
+    margin-bottom: clamp(40px, 5vw, 72px);
 }
-.b-gl__title {
-    font-size: clamp(1.9rem, 5.6vw, 5.6rem);
-    font-weight: 700;
-    line-height: 0.92;
-    letter-spacing: -0.045em;
-    text-transform: uppercase;
-}
-
-/* Mosaic: 2 columns on phones, 4 from 1024px; cells keep a fixed ratio (no layout shift) */
-.b-gl__grid {
-    --cols: 2;
-    --gap: var(--b-gap);
-    --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols));
-    display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-auto-rows: calc(var(--cell) * 0.95);
-    grid-auto-flow: dense;
-    gap: var(--gap);
-}
-@supports not (width: 1cqi) { .b-gl__grid { grid-auto-rows: 44vw; } }
-.b-gl__tile { min-width: 0; }
-.b-gl__tile.is-m-full { grid-column: span 2; }
 @media (min-width: 1024px) {
-    .b-gl__grid { --cols: 4; grid-auto-rows: calc(var(--cell) * 0.78); }
-    .b-gl__tile.is-m-full { grid-column: auto; }
-    .b-gl__tile.is-B { grid-column: span 2; grid-row: span 2; }
-    .b-gl__tile.is-W { grid-column: span 2; }
-    .b-gl__tile.is-F { grid-column: span 4; grid-row: span 2; }
+    .b-site .b-gallery__head {
+        grid-template-columns: auto 1fr;
+        align-items: end;
+    }
 }
-.b-gl__btn {
+.b-site .b-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 26px;
+}
+@media (min-width: 1024px) {
+    .b-site .b-filter {
+        justify-content: flex-end;
+    }
+}
+.b-site .b-filter__btn {
+    position: relative;
+    min-height: 44px;
+    padding: 8px 0;
+    font-size: 11.5px;
+    font-weight: 450;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--b-ink-3);
+    transition: color var(--b-t1) var(--b-ease);
+}
+.b-site .b-filter__btn sup {
+    margin-left: 4px;
+    font-size: 9px;
+    letter-spacing: 0.05em;
+    color: var(--b-sand);
+}
+.b-site .b-filter__btn::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0.24em;
+    bottom: 6px;
+    height: 1px;
+    background: var(--b-sand);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform var(--b-t2) var(--b-ease);
+}
+.b-site .b-filter__btn:hover,
+.b-site .b-filter__btn[aria-pressed='true'] {
+    color: var(--b-ink);
+}
+.b-site .b-filter__btn[aria-pressed='true']::after {
+    transform: scaleX(1);
+}
+
+/* Mosaic: 2 columns on phones, 12 on larger screens; fixed row heights (no layout shift) */
+.b-site .b-mosaic {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 46vw;
+    grid-auto-flow: dense;
+    gap: 6px;
+    padding-inline: 6px;
+}
+.b-site .b-mosaic__tile--big {
+    grid-column: span 2;
+    grid-row: span 2;
+}
+.b-site .b-mosaic__tile--tall {
+    grid-row: span 2;
+}
+@media (min-width: 768px) {
+    .b-site .b-mosaic {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-auto-rows: clamp(200px, 23vw, 380px);
+    }
+    .b-site .b-mosaic__tile {
+        grid-column: span 4;
+    }
+    .b-site .b-mosaic__tile--big {
+        grid-column: span 8;
+    }
+}
+.b-site .b-mosaic__btn {
     position: relative;
     display: block;
     width: 100%;
     height: 100%;
     overflow: hidden;
-    border-radius: var(--b-r-sm);
-    background: var(--b-concrete);
+    background: var(--b-coal);
     cursor: zoom-in;
 }
-.b-gl__btn img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out), opacity var(--b-dur) var(--b-ease); }
-.b-gl__ph { position: absolute; inset: 50% auto auto 50%; width: 22%; max-width: 72px; translate: -50% -50%; color: var(--b-concrete-2); }
-.b-gl__cap { position: absolute; inset: 12px 12px auto; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
-.b-gl__zoom {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--b-sun);
-    color: var(--b-night);
+.b-site .b-mosaic__btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1.8s var(--b-ease);
+}
+.b-site .b-mosaic__btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(12, 11, 10, 0.78) 0%, rgba(12, 11, 10, 0) 46%);
     opacity: 0;
-    transform: scale(0.6) rotate(-45deg);
-    transition: opacity var(--b-dur) var(--b-ease), transform var(--b-dur) var(--b-ease);
+    transition: opacity var(--b-t2) var(--b-ease);
 }
-.b-gl__zoom svg { width: 17px; height: 17px; }
+.b-site .b-mosaic__cap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 22px 24px;
+    text-align: left;
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+        opacity var(--b-t2) var(--b-ease),
+        transform var(--b-t2) var(--b-ease);
+}
+.b-site .b-mosaic__title {
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--b-ink);
+}
 @media (hover: hover) {
-    .b-gl__grid:has(.b-gl__btn:hover) .b-gl__btn:not(:hover) img { opacity: 0.45; }
-    .b-gl__btn:hover img { transform: scale(1.06); }
-    .b-gl__btn:hover .b-gl__zoom { opacity: 1; transform: none; }
+    .b-site .b-mosaic__btn:hover img {
+        transform: scale(1.045);
+    }
+    .b-site .b-mosaic__btn:hover::after,
+    .b-site .b-mosaic__btn:hover .b-mosaic__cap {
+        opacity: 1;
+        transform: none;
+    }
 }
-.b-gl__btn:focus-visible { outline-offset: 3px; }
-.b-gl__btn:focus-visible .b-gl__zoom { opacity: 1; transform: none; }
-@media (hover: none) { .b-gl__zoom { opacity: 1; transform: none; width: 34px; height: 34px; } }
-
-html:has(.b-gl)::view-transition-group(*) { animation-duration: 520ms; animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1); }
+.b-site .b-mosaic__btn:focus-visible {
+    outline-offset: -3px;
+}
+.b-site .b-mosaic__btn:focus-visible::after,
+.b-site .b-mosaic__btn:focus-visible .b-mosaic__cap {
+    opacity: 1;
+    transform: none;
+}
 </style>

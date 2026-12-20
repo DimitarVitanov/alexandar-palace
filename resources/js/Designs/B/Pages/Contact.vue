@@ -1,28 +1,31 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+// Contact · full-screen twilight hero, details beside the message form (POST /contacts, same fields
+// as classic), a dark map, and the distances from the classic page.
+import { ref, computed } from 'vue';
+import { useForm, usePage } from '@inertiajs/vue3';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
 import Layout from '../Layout.vue';
-import { useB } from '../composables/useB';
-import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
-import SectionHead from '../Components/SectionHead.vue';
+import SectionTitle from '../Components/SectionTitle.vue';
 import Field from '../Components/Field.vue';
-import Btn from '../Components/Btn.vue';
-import Icon from '../Components/Icon.vue';
+import Button from '../Components/Button.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
 
 const props = defineProps({
     page: Object,
-    sections: Object,
+    sections: { type: [Object, Array], default: () => ({}) },
     rooms: Array,
     settings: Object,
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, page, site, L } = useB();
-const hero = computed(() => props.sections?.hero);
+const inertiaPage = usePage();
+const heroImg = useHero();
+const { t, ml, s, site, siteName } = useB();
+const hero = computed(() => (Array.isArray(props.sections) ? null : props.sections?.hero));
 
-// Same route, fields and honeypot as classic
 const form = useForm({
     website: '', // honeypot (see Honeypot.vue)
     name: '',
@@ -31,117 +34,120 @@ const form = useForm({
     phone: '',
     message: '',
 });
-const showSuccess = ref(false);
-const successMessage = ref('');
+const sent = ref('');
 const submit = () => {
     form.post('/contacts', {
         preserveScroll: true,
         onSuccess: () => {
             form.reset();
-            showSuccess.value = true;
-            successMessage.value = page.props.flash?.success || t('contact.success_message');
-            setTimeout(() => { showSuccess.value = false; }, 10000);
+            sent.value = inertiaPage.props.flash?.success || t('contact.success_message');
+            setTimeout(() => { sent.value = ''; }, 10000);
         },
     });
 };
+const err = (key) => form.errors[key] || '';
 
-const emails = computed(() => [site.value.contact?.email, site.value.contact?.email_sales, site.value.contact?.email_spa].filter(Boolean));
-const reception24 = computed(() => /24\s*\/\s*7/.test(String(site.value.contact?.reception_hours || '')));
-const lead = computed(() => [
-    reception24.value ? ml({ en: 'Reception is open 24/7.', mk: 'Рецепцијата работи 24/7.', sr: 'Recepcija radi 24/7.', tr: 'Resepsiyon 7/24 açık.', sq: 'Recepsioni punon 24/7.' }) : '',
-    ml({ en: 'Call, write or come by.', mk: 'Јавете се, пишете ни или навратете.', sr: 'Pozovite, pišite ili navratite.', tr: 'Arayın, yazın ya da uğrayın.', sq: 'Telefononi, shkruani ose ejani.' }),
-].filter(Boolean).join(' '));
+const copy = computed(() => ({
+    heroAlt: ml({ en: 'Hotel Alexandar Palace lit at twilight', mk: 'Хотел Александар Палас осветлен во самрак', sr: 'Hotel Alexandar Palace osvetljen u sumrak', tr: 'Alacakaranlıkta ışıklandırılmış Alexandar Palace Otel', sq: 'Hotel Alexandar Palace i ndriçuar në muzg' }),
+    heroText: ml({ en: 'On the right bank of the Vardar, beside the city park. Reception is open around the clock.', mk: 'На десниот брег на Вардар, покрај Градскиот парк. Рецепцијата работи деноноќно.', sr: 'Na desnoj obali Vardara, pored Gradskog parka. Recepcija radi non-stop.', tr: 'Vardar\'ın sağ kıyısında, Şehir Parkı\'nın yanında. Resepsiyon 24 saat açıktır.', sq: 'Në bregun e djathtë të Vardarit, pranë Parkut të Qytetit. Recepsioni është i hapur gjatë gjithë kohës.' }),
+    writeTitle: ml({ en: 'Write to us', mk: 'Пишете ни', sr: 'Pišite nam', tr: 'Bize yazın', sq: 'Na shkruani' }),
+    reservations: ml({ en: 'Reservations & information', mk: 'Резервации и информации', sr: 'Rezervacije i informacije', tr: 'Rezervasyon ve bilgi', sq: 'Rezervime dhe informacione' }),
+    sales: ml({ en: 'Sales & events', mk: 'Продажба и настани', sr: 'Prodaja i događaji', tr: 'Satış ve etkinlikler', sq: 'Shitje dhe evente' }),
+    spa: ml({ en: 'Spa', mk: 'Спа', sr: 'Spa', tr: 'Spa', sq: 'Spa' }),
+    mapTitle: ml({ en: 'Find us', mk: 'Пронајдете нè', sr: 'Pronađite nas', tr: 'Bizi bulun', sq: 'Na gjeni' }),
+    gettingLabel: ml({ en: 'Getting here', mk: 'Како да стигнете', sr: 'Kako do nas', tr: 'Ulaşım', sq: 'Si të vini' }),
+    gettingTitle: ml({ en: 'Distances from the hotel', mk: 'Растојанија од хотелот', sr: 'Udaljenosti od hotela', tr: 'Otelden mesafeler', sq: 'Distancat nga hoteli' }),
+    borders: ml({ en: 'Borders', mk: 'Граници', sr: 'Granice', tr: 'Sınırlar', sq: 'Kufijtë' }),
+}));
 
-// Distances (classic Contact page values and texts)
+const min = (n) => `${n} ${n === 1 ? t('contact.minute') : t('contact.minutes')}`;
 const distances = computed(() => [
-    { km: '23', label: t('contact.airport'), note: `30 ${t('contact.minutes')}` },
-    { km: '5', label: t('contact.railway_station'), note: `10 ${t('contact.minutes')}` },
-    { km: '5', label: t('contact.bus_station'), note: `10 ${t('contact.minutes')}` },
-    { km: '3', label: t('contact.city_center'), note: `7 ${t('contact.minutes')}` },
-    { km: '0.1', label: t('contact.city_park'), note: `1 ${t('contact.minute')}` },
-    { km: '110', label: t('contact.ski_center_mavrovo'), note: t('contact.hotel_bistra') },
-    { km: '185', label: t('contact.ohrid_lake'), note: t('contact.hotel_metropol') },
-    { km: '47', label: `${t('contact.border_with')} ${t('contact.serbia')}`, note: '' },
-    { km: '134', label: `${t('contact.border_with')} ${t('contact.bulgaria')}`, note: '' },
-    { km: '160', label: `${t('contact.border_with')} ${t('contact.greece')}`, note: '' },
-    { km: '192', label: `${t('contact.border_with')} ${t('contact.albania')}`, note: '' },
+    { place: t('contact.city_park'), value: `0.1 km · ${min(1)}` },
+    { place: t('contact.city_center'), value: `3 km · ${min(7)}` },
+    { place: t('contact.railway_station'), value: `5 km · ${min(10)}` },
+    { place: t('contact.bus_station'), value: `5 km · ${min(10)}` },
+    { place: t('contact.airport'), value: `23 km · ${min(30)}` },
+    { place: t('contact.ski_center_mavrovo'), value: `${t('contact.hotel_bistra')} · 110 km` },
+    { place: t('contact.ohrid_lake'), value: `${t('contact.hotel_metropol')} · 185 km` },
+]);
+const borders = computed(() => [
+    { place: t('contact.serbia'), value: '47 km' },
+    { place: t('contact.bulgaria'), value: '134 km' },
+    { place: t('contact.greece'), value: '160 km' },
+    { place: t('contact.albania'), value: '192 km' },
 ]);
 </script>
 
 <template>
     <Layout
-        :title="seo?.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
+        :title="seo?.title" :description="seo?.description" :keywords="seo?.keywords"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
+        hide-booking-section
     >
-        <PageHero
-            image="img/about-us-modified.webp"
-            :alt="site.site_name || 'Hotel Aleksandar Palace'"
-            pos="70% 70%"
-            pos-mobile="40% 60%"
-            :eyebrow="site.site_name || ''"
-            :title="hero?.title || t('contact.hero_title')"
-            :lead="lead"
-        />
+        <PageHero :image="heroImg(asset('img/library/hotel-twilight.webp'))" :alt="copy.heroAlt"
+                  :label="hero?.subtitle || t('contact.hero_subtitle')" :title="hero?.title || t('contact.hero_title')"
+                  :text="copy.heroText" position="50% 45%" mobile-position="48% 50%" />
 
-        <section class="b-section b-section--after-hero b-tone-night">
-            <div class="b-wrap b-grid b-ct">
-                <!-- Channels -->
-                <div class="b-ct__info">
-                    <div v-if="site.contact?.phone" v-reveal class="b-ct__block">
-                        <p class="b-label b-muted">{{ t('contact.phone') }}</p>
-                        <a :href="site.contact.phone_href" class="b-ct__big b-link">{{ site.contact.phone }}</a>
-                        <p v-if="site.contact.reception_hours" class="b-muted">{{ L.reception }} · {{ site.contact.reception_hours }}</p>
-                    </div>
-                    <div v-if="emails.length" v-reveal class="b-ct__block" style="--d: 1">
-                        <p class="b-label b-muted">{{ t('contact.email_label') }}</p>
-                        <ul class="b-ct__mails">
-                            <li v-for="mail in emails" :key="mail"><a :href="`mailto:${mail}`" class="b-link">{{ mail }}</a></li>
-                        </ul>
-                    </div>
-                    <div v-reveal class="b-ct__block" style="--d: 2">
-                        <p class="b-label b-muted">{{ t('contact.address') }}</p>
-                        <address class="b-ct__addr"><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></address>
-                        <a v-if="site.contact?.map_url" :href="site.contact.map_url" target="_blank" rel="noopener" class="b-more">{{ L.directions }} <Icon name="arrow-up-right" class="b-more__icon" /></a>
-                    </div>
-                    <div v-if="site.social?.instagram || site.social?.facebook" v-reveal class="b-ct__block" style="--d: 3">
-                        <p class="b-label b-muted">{{ L.follow }}</p>
-                        <div class="b-menu__social">
-                            <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" class="b-icon-btn" aria-label="Facebook"><Icon name="facebook" /></a>
-                            <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" class="b-icon-btn" aria-label="Instagram"><Icon name="instagram" /></a>
+        <!-- Details + form -->
+        <section class="b-section" aria-labelledby="b-contact-title">
+            <div class="b-container b-contact">
+                <div class="b-contact__info">
+                    <SectionTitle id="b-contact-title" :label="siteName" :title="t('contact.get_in_touch')" />
+                    <dl v-reveal class="b-contact__list b-stagger">
+                        <div>
+                            <dt class="b-label">{{ t('contact.address') }}</dt>
+                            <dd>
+                                <template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template>
+                                <br><a v-if="site.contact?.map_url" :href="site.contact.map_url" target="_blank" rel="noopener" class="b-link" style="margin-top: 6px">{{ s.directions }}</a>
+                            </dd>
                         </div>
-                    </div>
+                        <div>
+                            <dt class="b-label">{{ t('contact.phone') }}</dt>
+                            <dd>
+                                <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="b-contact__phone b-underline">{{ site.contact.phone }}</a>
+                                <span class="b-meta" style="display: block; margin-top: 4px">{{ s.reception247 }}</span>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="b-label">{{ t('contact.email_label') }}</dt>
+                            <dd class="b-contact__emails">
+                                <span v-if="site.contact?.email"><small>{{ copy.reservations }}</small><a :href="`mailto:${site.contact.email}`" class="b-underline">{{ site.contact.email }}</a></span>
+                                <span v-if="site.contact?.email_sales"><small>{{ copy.sales }}</small><a :href="`mailto:${site.contact.email_sales}`" class="b-underline">{{ site.contact.email_sales }}</a></span>
+                                <span v-if="site.contact?.email_spa"><small>{{ copy.spa }}</small><a :href="`mailto:${site.contact.email_spa}`" class="b-underline">{{ site.contact.email_spa }}</a></span>
+                            </dd>
+                        </div>
+                        <div v-if="site.social?.instagram || site.social?.facebook">
+                            <dt class="b-label">{{ s.follow }}</dt>
+                            <dd class="b-social" style="margin-top: 6px">
+                                <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" class="b-underline">Instagram</a>
+                                <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" class="b-underline">Facebook</a>
+                            </dd>
+                        </div>
+                    </dl>
                 </div>
 
-                <!-- Form -->
-                <div class="b-ct__form b-tone-bone">
-                    <h2 class="b-h2">{{ t('contact.get_in_touch') }}</h2>
-                    <p v-if="showSuccess" class="b-alert b-alert--ok" role="status"><Icon name="check" />{{ successMessage }}</p>
-                    <form class="b-form" autocomplete="off" @submit.prevent="submit">
+                <div v-reveal="{ delay: 150 }" class="b-contact__form b-reveal">
+                    <h3 class="b-h3" style="margin-bottom: 40px">{{ copy.writeTitle }}</h3>
+                    <p v-if="sent" class="b-note b-note--success" role="status" style="margin-bottom: 32px">{{ sent }}</p>
+                    <form class="b-form b-form--2" novalidate @submit.prevent="submit">
                         <Honeypot v-model="form.website" />
-                        <div class="b-form__row b-form__row--2">
-                            <Field id="name_contact" :label="t('contact.name')" :error="form.errors.name" v-slot="f">
-                                <input id="name_contact" v-model="form.name" type="text" class="b-input" autocomplete="given-name" required v-bind="f.attrs">
-                            </Field>
-                            <Field id="lastname_contact" :label="t('contact.last_name')" :error="form.errors.lastname" v-slot="f">
-                                <input id="lastname_contact" v-model="form.lastname" type="text" class="b-input" autocomplete="family-name" v-bind="f.attrs">
-                            </Field>
-                            <Field id="email_contact" :label="t('contact.email')" :error="form.errors.email" v-slot="f">
-                                <input id="email_contact" v-model="form.email" type="email" class="b-input" autocomplete="email" required v-bind="f.attrs">
-                            </Field>
-                            <Field id="phone_contact" :label="t('contact.telephone')" :error="form.errors.phone" v-slot="f">
-                                <input id="phone_contact" v-model="form.phone" type="tel" class="b-input" autocomplete="tel" v-bind="f.attrs">
-                            </Field>
-                        </div>
-                        <Field id="message_contact" :label="t('contact.message')" :error="form.errors.message" v-slot="f">
-                            <textarea id="message_contact" v-model="form.message" class="b-input" rows="5" required v-bind="f.attrs"></textarea>
+                        <Field id="name_contact" :label="t('contact.name')" :error="err('name')" v-slot="f">
+                            <input id="name_contact" v-model="form.name" type="text" class="b-input" autocomplete="given-name" required :aria-invalid="f.invalid" :aria-describedby="f.errorId">
                         </Field>
-                        <p v-if="form.errors.website" class="b-field__error" role="alert"><Icon name="alert" />{{ form.errors.website }}</p>
-                        <div>
-                            <Btn type="submit" size="lg" :label="t('contact.submit')" :disabled="form.processing" />
+                        <Field id="lastname_contact" :label="t('contact.last_name')" :error="err('lastname')" v-slot="f">
+                            <input id="lastname_contact" v-model="form.lastname" type="text" class="b-input" autocomplete="family-name" :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="email_contact" :label="t('contact.email')" :error="err('email')" v-slot="f">
+                            <input id="email_contact" v-model="form.email" type="email" class="b-input" autocomplete="email" required :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="phone_contact" :label="t('contact.telephone')" :error="err('phone')" v-slot="f">
+                            <input id="phone_contact" v-model="form.phone" type="tel" class="b-input" autocomplete="tel" :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="message_contact" :label="t('contact.message')" :error="err('message')" span v-slot="f">
+                            <textarea id="message_contact" v-model="form.message" class="b-input" rows="5" required :aria-invalid="f.invalid" :aria-describedby="f.errorId"></textarea>
+                        </Field>
+                        <div class="b-span-2" style="margin-top: 8px">
+                            <Button type="submit" variant="sand" :disabled="form.processing">{{ t('contact.submit') }}</Button>
                         </div>
                     </form>
                 </div>
@@ -149,57 +155,33 @@ const distances = computed(() => [
         </section>
 
         <!-- Map -->
-        <section v-if="site.contact?.map_embed_url" class="b-section b-tone-night" style="padding-top: 0">
-            <div class="b-wrap">
-                <div v-reveal="'clip'" class="b-map">
-                    <iframe title="Hotel Aleksandar Palace on Google Maps" :src="site.contact.map_embed_url" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-                </div>
+        <section v-if="site.contact?.map_embed_url" class="b-map" :aria-label="copy.mapTitle">
+            <iframe :title="`${siteName} · Google Maps`" :src="site.contact.map_embed_url" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+            <div class="b-map__card">
+                <p class="b-label">{{ copy.mapTitle }}</p>
+                <p style="margin-top: 10px; line-height: 1.6"><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></p>
+                <a v-if="site.contact?.map_url" :href="site.contact.map_url" target="_blank" rel="noopener" class="b-link" style="margin-top: 8px">{{ s.directions }}</a>
             </div>
         </section>
 
         <!-- Distances -->
-        <section class="b-section b-tone-bone">
-            <div class="b-wrap">
-                <SectionHead :title="ml({ en: 'Distances', mk: 'Растојанија', sr: 'Udaljenosti', tr: 'Mesafeler', sq: 'Distancat' })">
-                    <template #aside>
-                        <a href="https://www.airports.com.mk" target="_blank" rel="noopener" class="b-more">{{ t('contact.airport_timetable') }} <Icon name="arrow-up-right" class="b-more__icon" /></a>
-                    </template>
-                </SectionHead>
-                <ol class="b-dist">
-                    <li v-for="(d, i) in distances" :key="i" v-reveal :style="{ '--d': i % 4 }">
-                        <p class="b-dist__km"><span class="b-num">{{ d.km }}</span><sup>km</sup></p>
-                        <p class="b-dist__label">{{ d.label }}</p>
-                        <p v-if="d.note" class="b-label b-muted">{{ d.note }}</p>
-                    </li>
-                </ol>
+        <section class="b-section b-section--coal" aria-labelledby="b-distances">
+            <div class="b-container b-distances">
+                <SectionTitle id="b-distances" :label="copy.gettingLabel" :title="copy.gettingTitle" />
+                <div>
+                    <dl v-reveal class="b-specs b-stagger">
+                        <div v-for="d in distances" :key="d.place"><dt>{{ d.place }}</dt><dd>{{ d.value }}</dd></div>
+                    </dl>
+                    <p class="b-label" style="margin: 48px 0 8px">{{ copy.borders }}</p>
+                    <dl v-reveal class="b-specs b-stagger">
+                        <div v-for="d in borders" :key="d.place"><dt>{{ t('contact.border_with') }} {{ d.place }}</dt><dd>{{ d.value }}</dd></div>
+                    </dl>
+                    <p class="b-meta" style="margin-top: 28px">
+                        {{ t('contact.airport_timetable') }}:
+                        <a href="https://www.airports.com.mk" target="_blank" rel="noopener" class="b-underline" style="color: var(--b-ink)">airports.com.mk</a>
+                    </p>
+                </div>
             </div>
         </section>
     </Layout>
 </template>
-
-<style>
-.b-ct { row-gap: clamp(56px, 8vw, 96px); }
-@media (min-width: 1024px) {
-    .b-ct__info { grid-column: 1 / span 5; }
-    .b-ct__form { grid-column: 7 / -1; align-self: start; }
-}
-.b-ct__info { display: grid; gap: clamp(36px, 4vw, 56px); align-content: start; }
-.b-ct__block { display: grid; gap: 14px; justify-items: start; padding-top: 18px; border-top: 1px solid var(--b-line); }
-.b-ct__big { font-family: var(--b-font-display); font-size: clamp(1.6rem, 3.2vw, 2.9rem); font-weight: 500; letter-spacing: -0.04em; line-height: 1.1; }
-.b-ct__mails { display: grid; gap: 6px; font-size: clamp(1.05rem, 1.5vw, 1.35rem); }
-.b-ct__mails a { overflow-wrap: anywhere; }
-.b-ct__addr { font-style: normal; font-size: clamp(1.05rem, 1.5vw, 1.35rem); line-height: 1.45; }
-.b-ct__form { display: grid; gap: clamp(24px, 3vw, 36px); padding: clamp(22px, 4vw, 56px); border-radius: var(--b-r-lg); }
-.b-ct__mapbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 16px; }
-.b-ct__mapbar > span { display: inline-flex; align-items: center; gap: 10px; }
-.b-ct__pin { width: 20px; height: 20px; color: var(--b-sun); }
-
-.b-dist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--b-line); }
-@media (min-width: 768px) { .b-dist { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1280px) { .b-dist { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.b-dist li { display: grid; gap: 8px; align-content: start; padding: 20px 16px 26px 0; border-bottom: 1px solid var(--b-line); }
-.b-dist__km { margin-top: 10px; font-family: var(--b-font-display); font-size: clamp(2.2rem, 4.4vw, 4rem); font-weight: 300; letter-spacing: -0.05em; line-height: 0.9; }
-.b-dist__km .b-num { font-family: inherit; }
-.b-dist__km sup { margin-left: 0.15em; font-family: var(--b-font-body); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.06em; vertical-align: 2.4em; }
-.b-dist__label { font-weight: 500; line-height: 1.3; }
-</style>

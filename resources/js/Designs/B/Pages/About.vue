@@ -1,363 +1,489 @@
 <script setup>
-import { computed } from 'vue';
+// About · full-screen hero (the Presidential lounge), the hotel's story with its key numbers, the
+// building by day, a slider through the hotel, Skopje close by, practical answers (FAQ, same as
+// classic) and a closing call. CMS sections (history, local_amenities, faq) replace the defaults
+// when they have content.
+import { ref, computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Layout from '../Layout.vue';
-import { useB } from '../composables/useB';
-import { vReveal } from '../directives';
-import { HISTORY, LOCAL_AMENITIES, FACILITIES, FAQ } from '../data/about';
 import PageHero from '../Components/PageHero.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import RevealText from '../Components/RevealText.vue';
+import SectionTitle from '../Components/SectionTitle.vue';
+import Chapter from '../Components/Chapter.vue';
+import Rail from '../Components/Rail.vue';
 import Frame from '../Components/Frame.vue';
-import Stat from '../Components/Stat.vue';
-import Icon from '../Components/Icon.vue';
-import SunMark from '../Components/SunMark.vue';
+import ClosingCall from '../Components/ClosingCall.vue';
+import StayPlanner from '../Components/StayPlanner.vue';
+import Button from '../Components/Button.vue';
+import { useHero, responsiveImage } from '@/composables/useResponsiveImage';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
 
 const props = defineProps({
     page: Object,
-    sections: [Object, Array],
+    sections: { type: [Object, Array], default: () => ({}) },
     testimonials: Array,
-    settings: [Object, Array],
+    settings: Object,
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, locale, site, L } = useB();
+const heroImg = useHero();
+const { t, ml, locale, s, site, siteName, onlineBooking } = useB();
 
-// CMS sections (Admin → Pages → About), with the classic page's texts as fallbacks
-const hero = computed(() => props.sections?.hero);
-const history = computed(() => props.sections?.history);
-const amenities = computed(() => props.sections?.local_amenities);
-const facilities = computed(() => props.sections?.facilities);
-const faq = computed(() => props.sections?.faq);
+const section = (key) => (Array.isArray(props.sections) ? null : props.sections?.[key]) || null;
+const history = computed(() => section('history'));
+const local = computed(() => section('local_amenities'));
+const faqSection = computed(() => section('faq'));
 
-const hotelName = computed(() => ml({ en: 'Alexandar Palace Hotel', mk: 'Хотел Александар Палас', sr: 'Hotel Alexandar Palace', tr: 'Alexandar Palace Otel', sq: 'Hoteli Alexandar Palace' }));
-const story = computed(() => HISTORY[locale.value] || HISTORY.en);
-const places = computed(() => amenities.value?.data?.items || LOCAL_AMENITIES[locale.value] || LOCAL_AMENITIES.en);
-const placeImages = computed(() => amenities.value?.data?.images || ['img/about/restaurants.webp', 'img/about/nature.webp', 'img/about/culture.webp']);
-const facilityList = computed(() => facilities.value?.data?.items || FACILITIES[locale.value] || FACILITIES.en);
-const faqList = computed(() => faq.value?.data?.items || FAQ[locale.value] || FAQ.en);
+const num = (n) => (locale.value === 'en' ? n.toLocaleString('en-US') : n.toLocaleString('de-DE'));
 
-const reception = computed(() => (/24\s*\/\s*7/.test(String(site.value.contact?.reception_hours || '')) ? '24/7' : ''));
+const copy = computed(() => ({
+    heroTitle: ml({ en: 'About the hotel', mk: 'За хотелот', sr: 'O hotelu', tr: 'Otel hakkında', sq: 'Rreth hotelit' }),
+    heroText: ml({
+        en: 'Beside Skopje’s city park, about 3 km from the centre.',
+        mk: 'Покрај Градскиот парк во Скопје, околу 3 km од центарот.',
+        sr: 'Pored Gradskog parka u Skoplju, oko 3 km od centra.',
+        tr: 'Üsküp Şehir Parkı’nın yanında, merkeze yaklaşık 3 km.',
+        sq: 'Pranë Parkut të Qytetit në Shkup, rreth 3 km nga qendra.',
+    }),
+    heroAlt: ml({ en: 'The lounge of the Presidential Suite, with a crystal chandelier', mk: 'Дневниот простор на Претседателскиот апартман со кристален лустер', sr: 'Salon Predsedničkog apartmana sa kristalnim lusterom', tr: 'Kristal avizeli Başkanlık Süiti salonu', sq: 'Salloni i Suitës Presidenciale me llambadar kristali' }),
+    storyLabel: ml({ en: 'Our story', mk: 'Нашата приказна', sr: 'Naša priča', tr: 'Hikâyemiz', sq: 'Historia jonë' }),
+    statement: [
+        ml({ en: 'Hospitality by the river,', mk: 'Гостопримство покрај реката,', sr: 'Gostoprimstvo pored reke,', tr: 'Nehir kıyısında misafirperverlik,', sq: 'Mikpritje pranë lumit,' }),
+        ml({ en: 'minutes from the city', mk: 'на неколку минути од градот', sr: 'na nekoliko minuta od grada', tr: 'şehre birkaç dakika uzaklıkta', sq: 'disa minuta nga qyteti' }),
+    ],
+    story: [
+        ml({
+            en: 'Alexandar Palace stands on the right bank of the Vardar, next to the city park and about 3 km from the centre of Skopje: close to the city’s landmarks, in calm and green surroundings.',
+            mk: 'Александар Палас се наоѓа на десниот брег на Вардар, веднаш до Градскиот парк и на околу 3 km од центарот на Скопје: блиску до знаменитостите на градот, во мирна и зелена околина.',
+            sr: 'Alexandar Palace se nalazi na desnoj obali Vardara, odmah pored Gradskog parka i oko 3 km od centra Skoplja: blizu znamenitosti grada, u mirnom i zelenom okruženju.',
+            tr: 'Alexandar Palace, Vardar’ın sağ kıyısında, Şehir Parkı’nın hemen yanında ve Üsküp merkezine yaklaşık 3 km mesafededir: şehrin simgelerine yakın, sakin ve yeşil bir çevrede.',
+            sq: 'Alexandar Palace ndodhet në bregun e djathtë të Vardarit, pranë Parkut të Qytetit dhe rreth 3 km nga qendra e Shkupit: afër pikave të njohura të qytetit, në një mjedis të qetë dhe të gjelbër.',
+        }),
+        ml({
+            en: 'Under one roof: rooms and suites, a restaurant and a terrace by the tennis courts, a spa with an indoor pool, a congress centre and a banquet hall, for one night, a conference or a wedding.',
+            mk: 'Под еден покрив: соби и апартмани, ресторан и тераса покрај тениските терени, спа центар со затворен базен, конгресен центар и банкетна сала, за едно ноќевање, конференција или свадба.',
+            sr: 'Pod jednim krovom: sobe i apartmani, restoran i terasa pored teniskih terena, spa centar sa zatvorenim bazenom, kongresni centar i banket sala, za jedno noćenje, konferenciju ili venčanje.',
+            tr: 'Tek çatı altında: odalar ve süitler, tenis kortlarının yanında restoran ve teras, kapalı havuzlu spa, kongre merkezi ve balo salonu; tek bir gece, bir konferans ya da bir düğün için.',
+            sq: 'Nën një çati: dhoma dhe suita, restorant dhe tarracë pranë fushave të tenisit, spa me pishinë të mbyllur, qendër kongresesh dhe sallë banketesh, për një natë, një konferencë apo një dasmë.',
+        }),
+    ],
+    settingAlt: ml({ en: 'Hotel Alexandar Palace by day, with lawns and mountains behind', mk: 'Хотел Александар Палас преку ден, со тревници и планини во позадина', sr: 'Hotel Alexandar Palace danju, sa travnjacima i planinama u pozadini', tr: 'Gündüz Alexandar Palace Otel, çimenler ve arkada dağlar', sq: 'Hotel Alexandar Palace gjatë ditës, me lëndina dhe male në sfond' }),
+    settingLabel: ml({ en: 'The setting', mk: 'Локацијата', sr: 'Lokacija', tr: 'Konum', sq: 'Vendndodhja' }),
+    settingTitle: ml({ en: 'On the banks of the Vardar', mk: 'На брегот на Вардар', sr: 'Na obali Vardara', tr: 'Vardar kıyısında', sq: 'Në bregun e Vardarit' }),
+    settingText: ml({
+        en: 'Green lawns, the city park next door and the mountains on the horizon.',
+        mk: 'Зелени тревници, Градскиот парк веднаш до хотелот и планините на хоризонтот.',
+        sr: 'Zeleni travnjaci, Gradski park odmah pored hotela i planine na horizontu.',
+        tr: 'Yeşil çimenler, hemen yanı başında Şehir Parkı ve ufukta dağlar.',
+        sq: 'Lëndina të gjelbra, Parku i Qytetit aty pranë dhe malet në horizont.',
+    }),
+    gettingHere: ml({ en: 'Getting here', mk: 'Како да стигнете', sr: 'Kako do nas', tr: 'Ulaşım', sq: 'Si të vini' }),
+    hotelLabel: ml({ en: 'Under one roof', mk: 'Под еден покрив', sr: 'Pod jednim krovom', tr: 'Tek çatı altında', sq: 'Nën një çati' }),
+    hotelTitle: ml({ en: 'Explore the hotel', mk: 'Запознајте го хотелот', sr: 'Upoznajte hotel', tr: 'Oteli keşfedin', sq: 'Njihuni me hotelin' }),
+    localLabel: ml({ en: 'Around the hotel', mk: 'Во околината', sr: 'U okolini', tr: 'Otelin çevresinde', sq: 'Rreth hotelit' }),
+    localTitle: ml({ en: 'Discover Skopje', mk: 'Откријте го Скопје', sr: 'Otkrijte Skoplje', tr: 'Üsküp’ü keşfedin', sq: 'Zbuloni Shkupin' }),
+    localText: ml({
+        en: 'The centre is about 3 km away, and Matka Canyon and Mount Vodno are a short trip from the hotel.',
+        mk: 'Центарот е на околу 3 km, а кањонот Матка и Водно се на краток пат од хотелот.',
+        sr: 'Centar je na oko 3 km, a kanjon Matka i Vodno su na kratkom putu od hotela.',
+        tr: 'Merkez yaklaşık 3 km uzaklıkta; Matka Kanyonu ve Vodno Dağı otelden kısa bir yolculuk mesafesinde.',
+        sq: 'Qendra është rreth 3 km larg, ndërsa kanioni i Matkës dhe mali Vodno janë një udhëtim i shkurtër nga hoteli.',
+    }),
+    faqLabel: ml({ en: 'Good to know', mk: 'Корисно да знаете', sr: 'Dobro je znati', tr: 'Bilmeniz gerekenler', sq: 'Mirë të dini' }),
+    faqTitle: ml({ en: 'Questions & answers', mk: 'Прашања и одговори', sr: 'Pitanja i odgovori', tr: 'Sorular ve yanıtlar', sq: 'Pyetje dhe përgjigje' }),
+    faqText: ml({
+        en: 'Can’t find your question? Our reception is happy to help, day and night.',
+        mk: 'Не го најдовте вашето прашање? Нашата рецепција со задоволство ќе ви помогне, дење и ноќе.',
+        sr: 'Ne pronalazite svoje pitanje? Naša recepcija rado će vam pomoći, danju i noću.',
+        tr: 'Sorunuzu bulamadınız mı? Resepsiyonumuz gece gündüz yardımcı olmaktan memnuniyet duyar.',
+        sq: 'Nuk e gjeni pyetjen tuaj? Recepsioni ynë ju ndihmon me kënaqësi, ditë e natë.',
+    }),
+    contactUs: ml({ en: 'Contact us', mk: 'Контактирајте нè', sr: 'Kontaktirajte nas', tr: 'Bize ulaşın', sq: 'Na kontaktoni' }),
+    closingTitle: ml({ en: 'Plan your stay', mk: 'Планирајте го престојот', sr: 'Isplanirajte boravak', tr: 'Konaklamanızı planlayın', sq: 'Planifikoni qëndrimin' }),
+    closingText: ml({
+        en: 'Our reservations team will help you choose the right room and arrange the details of your stay.',
+        mk: 'Нашиот тим за резервации ќе ви помогне да ја изберете вистинската соба и да ги средите деталите на престојот.',
+        sr: 'Naš tim za rezervacije pomoći će vam da izaberete pravu sobu i dogovorite detalje boravka.',
+        tr: 'Rezervasyon ekibimiz doğru odayı seçmenize ve konaklamanızın ayrıntılarını düzenlemenize yardımcı olur.',
+        sq: 'Ekipi ynë i rezervimeve do t’ju ndihmojë të zgjidhni dhomën e duhur dhe të rregulloni detajet e qëndrimit.',
+    }),
+    closingAlt: ml({ en: 'The living room of the Presidential Suite, with cream sofas and a dining table', mk: 'Дневната соба на Претседателскиот апартман со крем фотелји и трпезариска маса', sr: 'Dnevna soba Predsedničkog apartmana sa krem sofama i trpezarijskim stolom', tr: 'Krem kanepeler ve yemek masasıyla Başkanlık Süiti oturma odası', sq: 'Dhoma e ndenjes së Suitës Presidenciale, me divane krem dhe tryezë ngrënieje' }),
+}));
 
-// Line icons for the classic facility icon keys (unknown keys get the sun)
-const GLYPHS = {
-    'customicon-private-parking': '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M9.5 17V7.5h3.4a2.9 2.9 0 0 1 0 5.8H9.5"/>',
-    'customicon-wifi': '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.5a5 5 0 0 1 6.8 0"/><circle cx="12" cy="18.8" r=".9" fill="currentColor"/>',
-    'customicon-cocktail': '<path d="M4.5 4.5h15L12 12.5z"/><path d="M12 12.5V20M8 20h8M15 4.5l2.5-2.5"/><circle cx="10.2" cy="7.2" r="1"/>',
-    'customicon-swimming-pool': '<path d="M8.5 14V5.8a2.1 2.1 0 0 1 3.8-1.2M14.5 14V5.8a2.1 2.1 0 0 1 3.8-1.2M8.5 8.2h6M8.5 11.6h6"/><path d="M2.5 17.5c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.1-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.1 1.2M2.5 20.8c1.6 0 1.6-1.2 3.2-1.2s1.6 1.2 3.2 1.2 1.6-1.2 3.1-1.2 1.6 1.2 3.2 1.2 1.6-1.2 3.2-1.2 1.6 1.2 3.1 1.2"/>',
+const facts = computed(() => [
+    { value: '3', unit: 'km', label: ml({ en: 'To the city centre', mk: 'До центарот на градот', sr: 'Do centra grada', tr: 'Şehir merkezine', sq: 'Deri në qendër të qytetit' }) },
+    { value: num(1500), label: ml({ en: 'Guests in the congress centre', mk: 'Гости во конгресниот центар', sr: 'Gostiju u kongresnom centru', tr: 'Kongre merkezinde misafir', sq: 'Të ftuar në qendrën e kongreseve' }) },
+    { value: '750', label: ml({ en: 'Guests at a banquet', mk: 'Гости на банкет', sr: 'Gostiju na banketu', tr: 'Ziyafette misafir', sq: 'Të ftuar në banket' }) },
+    { value: '24/7', label: s.value.reception },
+]);
+
+// Through the hotel (Rail of large slides)
+const slides = computed(() => [
+    { href: '/rooms', image: 'img/library/bedroom-window.webp', label: ml({ en: 'Stay', mk: 'Престој', sr: 'Boravak', tr: 'Konaklama', sq: 'Qëndrimi' }), title: t('nav.rooms'), alt: ml({ en: 'A bedroom with a tufted headboard by the window', mk: 'Спална соба со тапацирано узглавје покрај прозорецот', sr: 'Spavaća soba sa tapaciranim uzglavljem pored prozora', tr: 'Pencere kenarında kapitone başlıklı bir yatak odası', sq: 'Dhomë gjumi me kokë shtrati të veshur pranë dritares' }) },
+    { href: '/amenities', image: 'img/library/spa-loungers.webp', label: ml({ en: 'Unwind', mk: 'Опуштање', sr: 'Opuštanje', tr: 'Rahatlama', sq: 'Çlodhje' }), title: ml({ en: 'Spa & Wellness', mk: 'Спа и велнес', sr: 'Spa i velnes', tr: 'Spa ve Wellness', sq: 'Spa dhe mirëqenie' }), alt: ml({ en: 'Loungers in the spa relaxation room', mk: 'Лежалки во просторот за релаксација во спа центарот', sr: 'Ležaljke u prostoru za relaksaciju u spa centru', tr: 'Spa dinlenme alanındaki şezlonglar', sq: 'Shezlongë në dhomën e relaksit të spa-së' }) },
+    { href: '/restaurant', image: 'img/library/terrace-cocktail.webp', position: '50% 62%', label: ml({ en: 'Dine', mk: 'Гастрономија', sr: 'Gastronomija', tr: 'Lezzet', sq: 'Gastronomi' }), title: ml({ en: 'Restaurant & Terrace', mk: 'Ресторан и тераса', sr: 'Restoran i terasa', tr: 'Restoran ve Teras', sq: 'Restoranti dhe tarraca' }), alt: ml({ en: 'A cocktail on a marble table on the terrace restaurant', mk: 'Коктел на мермерна маса во ресторанот со тераса', sr: 'Koktel na mermernom stolu u restoranu sa terasom', tr: 'Teras restoranında mermer masada bir kokteyl', sq: 'Një koktej mbi tryezë mermeri në restorantin me tarracë' }) },
+    { href: '/congress-center', image: 'img/library/congress-hall.webp', label: ml({ en: 'Meet', mk: 'Средби', sr: 'Sastanci', tr: 'Toplantı', sq: 'Takime' }), title: t('nav.congress'), alt: ml({ en: 'The congress hall set with rows of chairs', mk: 'Конгресната сала со редови столици', sr: 'Kongresna sala sa redovima stolica', tr: 'Sıra sıra sandalyelerle kongre salonu', sq: 'Salla e kongreseve me rreshta karrigesh' }) },
+    { href: '/celebrations', image: 'img/celebrations/celebrations-banner.webp', label: ml({ en: 'Celebrate', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlama', sq: 'Festime' }), title: t('nav.celebrations'), alt: ml({ en: 'The banquet hall set for a wedding', mk: 'Банкетната сала подготвена за свадба', sr: 'Banket sala postavljena za venčanje', tr: 'Düğün için hazırlanmış balo salonu', sq: 'Salla e banketeve e shtruar për një dasmë' }) },
+    { href: '/activities', image: 'img/activities/teniszaweb.webp', position: '50% 62%', label: ml({ en: 'Play', mk: 'Рекреација', sr: 'Rekreacija', tr: 'Rekreasyon', sq: 'Rekreacion' }), title: t('nav.activities'), alt: ml({ en: 'Tennis court with the mountains behind', mk: 'Тениски терен со планините во позадина', sr: 'Teniski teren sa planinama u pozadini', tr: 'Arkasında dağlar olan tenis kortu', sq: 'Fushë tenisi me malet në sfond' }) },
+]);
+const slideImg = (path) => responsiveImage(path, '(min-width: 1280px) 56vw, (min-width: 768px) 62vw, 84vw');
+
+// Skopje close by: CMS items when set, otherwise these
+const mapLink = (name, destination) => ({ name, url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}` });
+const localDefaults = computed(() => [
+    {
+        label: ml({ en: 'Taste', mk: 'Вкус', sr: 'Ukus', tr: 'Lezzet', sq: 'Shije' }),
+        title: ml({ en: 'Local cuisine', mk: 'Локална кујна', sr: 'Lokalna kuhinja', tr: 'Yerel mutfak', sq: 'Kuzhina vendase' }),
+        description: ml({
+            en: 'Traditional taverns and modern restaurants: try tavče gravče, grilled meats and homemade desserts.',
+            mk: 'Традиционални кафеани и модерни ресторани: пробајте тавче гравче, скара и домашни десерти.',
+            sr: 'Tradicionalne kafane i moderni restorani: probajte tavče gravče, roštilj i domaće deserte.',
+            tr: 'Geleneksel meyhaneler ve modern restoranlar: tavče gravče, ızgara etler ve ev yapımı tatlıları deneyin.',
+            sq: 'Taverna tradicionale dhe restorante moderne: provoni tavče gravče, mish në skarë dhe ëmbëlsira shtëpiake.',
+        }),
+        links: [
+            mapLink('Skopski Merak', 'Restaurant Skopski Merak,Debarca St 51, 1000, Skopje 1000, North Macedonia'),
+            mapLink('Pelister', 'Pelister,Boulevard Macedonia, Skopje 1000, North Macedonia'),
+            mapLink('Vodenica Mulino', 'Vodenica Mulino,Mitropolit Teodosij Gologanov 69, Skopje 1000, North Macedonia'),
+        ],
+    },
+    {
+        label: ml({ en: 'Outdoors', mk: 'Природа', sr: 'Priroda', tr: 'Doğa', sq: 'Natyra' }),
+        title: ml({ en: 'Matka & Vodno', mk: 'Матка и Водно', sr: 'Matka i Vodno', tr: 'Matka ve Vodno', sq: 'Matka dhe Vodno' }),
+        description: ml({
+            en: 'Kayak or take a boat through Matka Canyon, or ride the cable car up Mount Vodno for a view over the city.',
+            mk: 'Со кајак или брод низ кањонот Матка, или со жичница на Водно, за поглед врз целиот град.',
+            sr: 'Kajakom ili brodom kroz kanjon Matka, ili žičarom na Vodno, za pogled na ceo grad.',
+            tr: 'Matka Kanyonu’nda kano ya da tekneyle gezin veya şehir manzarası için teleferikle Vodno Dağı’na çıkın.',
+            sq: 'Me kajak ose varkë nëpër kanionin e Matkës, ose me teleferik në malin Vodno për pamje mbi qytetin.',
+        }),
+        links: [],
+    },
+    {
+        label: ml({ en: 'Culture', mk: 'Култура', sr: 'Kultura', tr: 'Kültür', sq: 'Kultura' }),
+        title: ml({ en: 'Art & history', mk: 'Уметност и историја', sr: 'Umetnost i istorija', tr: 'Sanat ve tarih', sq: 'Art dhe histori' }),
+        description: ml({
+            en: 'The Old Bazaar, Kale Fortress and the Museum of Contemporary Art.',
+            mk: 'Старата чаршија, тврдината Кале и Музејот на современа уметност.',
+            sr: 'Stara čaršija, tvrđava Kale i Muzej savremene umetnosti.',
+            tr: 'Eski Çarşı, Kale ve Çağdaş Sanatlar Müzesi.',
+            sq: 'Çarshia e Vjetër, Kalaja dhe Muzeu i Artit Bashkëkohor.',
+        }),
+        links: [mapLink('Museum of Contemporary Art', 'Museum of Contemporary Art Skopje,Samoilova 17, Skopje 1000, North Macedonia')],
+    },
+]);
+const localItems = computed(() => {
+    const items = local.value?.data?.items;
+    return Array.isArray(items) && items.length ? items : localDefaults.value;
+});
+const localImages = computed(() => {
+    const images = local.value?.data?.images;
+    return Array.isArray(images) && images.length ? images : ['img/about/restaurants.webp', 'img/about/nature.webp', 'img/about/culture.webp'];
+});
+
+// FAQ: CMS items when set, otherwise the same answers as classic
+const faqData = {
+    en: [
+        { question: 'Cancellation Policy', answer: 'Free cancellation is available up to 48 hours before check-in. Cancellations made within 48 hours of arrival may be subject to a charge equivalent to one night\'s stay. No-shows will be charged the full reservation amount.' },
+        { question: 'Payment Methods', answer: 'We accept all major credit cards (Visa, MasterCard, American Express), bank transfers, and cash payments. A valid credit card is required at check-in for incidentals. Full payment can be made upon arrival or departure.' },
+        { question: 'Check In / Out Times', answer: 'Check-in time is from 14:00 (2:00 PM). Check-out time is until 11:00 (11:00 AM). Early check-in and late check-out may be available upon request, subject to availability and additional charges.' },
+        { question: 'Accessibility', answer: 'Our hotel is fully accessible for guests with disabilities. We offer accessible rooms, ramps, elevators, and accessible parking spaces. Please contact us in advance to arrange any special requirements.' },
+    ],
+    mk: [
+        { question: 'Политика за откажување', answer: 'Бесплатно откажување е достапно до 48 часа пред пријавување. Откажувањата направени во рок од 48 часа од пристигнувањето може да бидат наплатени еквивалентно на една ноќевање.' },
+        { question: 'Начини на плаќање', answer: 'Прифаќаме сите главни кредитни картички (Visa, MasterCard, American Express), банкарски трансфери и готовински плаќања. Валидна кредитна картичка е потребна при пријавување.' },
+        { question: 'Време на пријавување / одјавување', answer: 'Времето за пријавување е од 14:00 часот. Времето за одјавување е до 11:00 часот. Рано пријавување и доцно одјавување може да бидат достапни на барање.' },
+        { question: 'Пристапност', answer: 'Нашиот хотел е целосно пристапен за гости со попреченост. Нудиме пристапни соби, рампи, лифтови и пристапни паркинг места. Контактирајте нè однапред за посебни барања.' },
+    ],
+    sr: [
+        { question: 'Politika otkazivanja', answer: 'Besplatno otkazivanje je moguće do 48 sati pre prijave. Otkazivanja izvršena u roku od 48 sati pre dolaska mogu biti naplaćena u iznosu jedne noćenja. Nedolazak bez otkazivanja naplaćuje se u punom iznosu rezervacije.' },
+        { question: 'Načini plaćanja', answer: 'Prihvatamo sve glavne kreditne kartice (Visa, MasterCard, American Express), bankovne transfere i gotovinska plaćanja. Važeća kreditna kartica je potrebna prilikom prijave za dodatne troškove. Puno plaćanje se može izvršiti po dolasku ili odlasku.' },
+        { question: 'Vreme prijave / odjave', answer: 'Prijava je moguća od 14:00 časova. Odjava je do 11:00 časova. Ranija prijava i kasnija odjava mogu biti dostupne na zahtev, u zavisnosti od raspoloživosti i uz dodatnu naplatu.' },
+        { question: 'Pristupačnost', answer: 'Naš hotel je u potpunosti pristupačan gostima sa invaliditetom. Nudimo pristupačne sobe, rampe, liftove i pristupačna parking mesta. Kontaktirajte nas unapred kako biste dogovorili posebne zahteve.' },
+    ],
+    tr: [
+        { question: 'İptal Politikası', answer: 'Giriş yapmadan 48 saat öncesine kadar ücretsiz iptal mümkündür. Varıştan 48 saat içinde yapılan iptallerde bir gecelik konaklama ücreti tahsil edilebilir. Gelmeyen misafirlerden rezervasyonun tam tutarı tahsil edilir.' },
+        { question: 'Ödeme Yöntemleri', answer: 'Tüm büyük kredi kartlarını (Visa, MasterCard, American Express), banka havalelerini ve nakit ödemeleri kabul ediyoruz. Giriş sırasında ek masraflar için geçerli bir kredi kartı gereklidir. Tam ödeme varışta veya ayrılışta yapılabilir.' },
+        { question: 'Giriş / Çıkış Saatleri', answer: 'Giriş saati 14:00\'ten itibarendir. Çıkış saati 11:00\'e kadardır. Erken giriş ve geç çıkış, müsaitlik durumuna ve ek ücrete tabi olarak talep üzerine sağlanabilir.' },
+        { question: 'Erişilebilirlik', answer: 'Otelimiz engelli misafirler için tamamen erişilebilirdir. Erişilebilir odalar, rampalar, asansörler ve erişilebilir otopark alanları sunuyoruz. Özel gereksinimlerinizi düzenlemek için lütfen önceden bizimle iletişime geçin.' },
+    ],
+    sq: [
+        { question: 'Politika e anulimit', answer: 'Anulimi falas është i mundur deri në 48 orë para check-in. Anulimet e bëra brenda 48 orëve nga mbërritja mund t\'i nënshtrohen një pagese ekuivalente me një natë qëndrimi. Mospërdorimi pa anulim do të faturohet me shumën e plotë të rezervimit.' },
+        { question: 'Mënyrat e pagesës', answer: 'Pranojmë të gjitha kartat kryesore të kreditit (Visa, MasterCard, American Express), transfertat bankare dhe pagesat në para të gatshme. Një kartë krediti e vlefshme kërkohet gjatë check-in për shpenzime shtesë. Pagesa e plotë mund të bëhet në mbërritje ose nisje.' },
+        { question: 'Orari i check-in / check-out', answer: 'Check-in është nga ora 14:00. Check-out është deri në orën 11:00. Check-in i hershëm dhe check-out i vonuar mund të jenë të disponueshëm sipas kërkesës, në varësi të disponueshmërisë dhe pagesave shtesë.' },
+        { question: 'Aksesueshmëria', answer: 'Hoteli ynë është plotësisht i aksesueshëm për mysafirët me aftësi të kufizuara. Ofrojmë dhoma të aksesueshme, rampa, ashensorë dhe vende parkimi të aksesueshme. Ju lutemi na kontaktoni paraprakisht për të organizuar çdo kërkesë të veçantë.' },
+    ],
 };
+const faqList = computed(() => {
+    const items = faqSection.value?.data?.items;
+    return Array.isArray(items) && items.length ? items : faqData[locale.value] || faqData.en;
+});
+const openFaq = ref(0);
+const toggleFaq = (i) => { openFaq.value = openFaq.value === i ? null : i; };
+
+const stayFacts = computed(() => [
+    { label: s.value.checkIn, value: s.value.fromTime(site.value.hotel?.checkin_time || '14:00') },
+    { label: s.value.checkOut, value: s.value.untilTime(site.value.hotel?.checkout_time || '11:00') },
+    { label: s.value.reception, value: '24/7' },
+    { label: s.value.parking, value: s.value.parkingValue },
+]);
 </script>
 
 <template>
     <Layout
-        :title="seo?.title || ml({ en: 'About Us', mk: 'За Нас', sr: 'O Nama', tr: 'Hakkımızda', sq: 'Rreth Nesh' })"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
+        :title="seo?.title || copy.heroTitle" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
     >
-        <PageHero
-            :image="hero?.image || 'img/about-us-modified.webp'"
-            :alt="site.site_name || 'Hotel Aleksandar Palace'"
-            pos="62% 62%"
-            pos-mobile="36% 62%"
-            :eyebrow="hotelName"
-            :title="ml({ en: 'About the hotel', mk: 'За хотелот', sr: 'O hotelu', tr: 'Otel hakkında', sq: 'Rreth hotelit' })"
-            :lead="ml({
-                en: 'Rooms and suites, a spa, sports courts and halls for meetings and celebrations, all on one site in Skopje.',
-                mk: 'Соби и апартмани, спа, спортски терени и сали за средби и прослави, сè на едно место во Скопје.',
-                sr: 'Sobe i apartmani, spa, sportski tereni i sale za sastanke i proslave, sve na jednom mestu u Skoplju.',
-                tr: 'Odalar ve süitler, spa, spor sahaları, toplantı ve kutlama salonları; hepsi Üsküp’te tek bir yerde.',
-                sq: 'Dhoma dhe suita, spa, fusha sportive dhe salla për takime e festime, të gjitha në një vend në Shkup.',
-            })"
-            size="tall"
-        />
+        <PageHero :image="heroImg(asset('img/library/suite-presidential-lounge.webp'))" :alt="copy.heroAlt"
+                  :label="s.hotelSkopje" :title="copy.heroTitle" :text="copy.heroText"
+                  position="50% 50%" mobile-position="30% 50%" />
 
-        <!-- ============ 01 · HISTORY ============ -->
-        <section class="b-section b-section--after-hero b-tone-night b-ab-story" aria-labelledby="b-ab-story-title">
-            <div class="b-wrap b-grid b-ab-story__grid">
-                <p class="b-kicker b-ab-story__label">{{ hotelName }}</p>
-                <div class="b-ab-story__title">
-                    <RevealText id="b-ab-story-title" tag="h2" class="b-h2" :text="history?.title || ml({ en: 'Our History', mk: 'Нашата Историја', sr: 'Naša Istorija', tr: 'Tarihimiz', sq: 'Historia Jonë' })" />
+        <!-- Story + numbers -->
+        <section class="b-section" aria-labelledby="b-about-story">
+            <div class="b-container">
+                <div class="b-about-story">
+                    <div v-reveal class="b-stagger">
+                        <p class="b-label">{{ copy.storyLabel }}</p>
+                        <h2 id="b-about-story" class="b-intro__statement b-about-story__title">
+                            <span v-for="line in copy.statement" :key="line">{{ line }}</span>
+                        </h2>
+                        <span class="b-rule" aria-hidden="true"></span>
+                    </div>
+                    <div v-reveal="{ delay: 150 }" class="b-reveal">
+                        <div v-if="history?.content" class="b-prose b-about-story__prose" v-html="history.content"></div>
+                        <div v-else class="b-prose b-about-story__prose">
+                            <p v-for="(p, i) in copy.story" :key="i" :class="{ 'b-about-story__first': i === 0 }">{{ p }}</p>
+                        </div>
+                    </div>
                 </div>
-                <p v-if="!history?.content" v-reveal class="b-ab-story__lead">{{ story.lead }}</p>
-                <div class="b-ab-story__a">
-                    <Frame :src="history?.data?.image1 || 'img/about-1.webp'" :alt="hotelName" ratio="3 / 2" sizes="(min-width: 1024px) 62vw, 100vw" reveal parallax />
-                </div>
-                <div class="b-ab-story__b">
-                    <Frame :src="history?.data?.image2 || 'img/about-us-two.webp'" :alt="hotelName" ratio="3 / 4" sizes="(min-width: 1024px) 24vw, 60vw" reveal :delay="2" />
-                </div>
-                <div class="b-ab-story__text">
-                    <div v-if="history?.content" v-reveal class="b-prose" v-html="history.content"></div>
-                    <template v-else>
-                        <p v-for="(para, i) in story.paragraphs" :key="i" v-reveal :style="{ '--d': i }">{{ para }}</p>
-                    </template>
-                </div>
-            </div>
-
-            <div class="b-wrap b-ab-story__stats">
-                <div class="b-stats" style="--cols: 4">
-                    <Stat :value="3" suffix="km" :label="t('contact.city_center')" />
-                    <Stat value="0.1" suffix="km" :label="t('contact.city_park')" />
-                    <Stat :value="23" suffix="km" :label="t('contact.airport')" />
-                    <Stat v-if="reception" :value="reception" :label="L.reception" />
-                    <Stat v-else :value="site.hotel?.checkin_time || '14:00'" :label="L.checkIn" />
-                </div>
+                <dl v-reveal class="b-facts b-facts--4 b-facts--num b-stagger">
+                    <div v-for="fact in facts" :key="fact.label">
+                        <dt>{{ fact.label }}</dt>
+                        <dd>{{ fact.value }}<span v-if="fact.unit" class="b-unit">{{ fact.unit }}</span></dd>
+                    </div>
+                </dl>
             </div>
         </section>
 
-        <!-- ============ 02 · LOCAL AMENITIES ============ -->
-        <section class="b-section b-tone-bone b-ab-places">
-            <div class="b-wrap b-grid">
-                <div class="b-ab-places__head">
-                    <SectionHead :title="amenities?.title || ml({ en: 'Local Amenities', mk: 'Локални Погодности', sr: 'Lokalne Pogodnosti', tr: 'Yerel Olanaklar', sq: 'Lehtësi Lokale' })">
-                        <div v-if="amenities?.content" class="b-head__lead" v-html="amenities.content"></div>
-                        <p v-else class="b-head__lead">{{ t('about.local_amenities_text') }}</p>
-                    </SectionHead>
+        <Chapter image="img/about-us-modified.webp" :alt="copy.settingAlt" :label="copy.settingLabel" :title="copy.settingTitle"
+                 :text="copy.settingText" align="left" :links="[{ href: '/contacts', label: copy.gettingHere }]"
+                 position="50% 50%" mobile-position="52% 50%" />
+
+        <!-- Through the hotel -->
+        <section class="b-section" aria-labelledby="b-about-hotel">
+            <div class="b-container">
+                <div v-reveal class="b-roomslider__head b-reveal">
+                    <div>
+                        <p class="b-label">{{ copy.hotelLabel }}</p>
+                        <h2 id="b-about-hotel" class="b-h2">{{ copy.hotelTitle }}</h2>
+                    </div>
                 </div>
-                <div class="b-ab-places__list">
-                    <article v-for="(item, i) in places" :key="i" class="b-ab-place">
-                        <Frame
-                            v-if="placeImages[i]"
-                            :src="placeImages[i]"
-                            :alt="item.title"
-                            :ratio="i % 2 ? '4 / 5' : '3 / 2'"
-                            sizes="(min-width: 1024px) 46vw, 100vw"
-                            :pos="i % 2 ? '50% 40%' : '50% 50%'"
-                            reveal
-                            round
-                        />
-                        <div class="b-ab-place__body">
-                            <div class="b-stack-y" style="--gap: 14px">
-                                <h3 class="b-h3">{{ item.title }}</h3>
-                                <p class="b-ab-place__text">{{ item.description }}</p>
-                                <ul v-if="item.links?.length" class="b-ab-place__links">
-                                    <li v-for="link in item.links" :key="link.url">
-                                        <a :href="link.url" target="_blank" rel="noopener" class="b-ab-pin">
-                                            <Icon name="pin" />
-                                            <span>{{ link.name }}</span>
-                                            <Icon name="arrow-up-right" class="b-ab-pin__go" />
-                                        </a>
-                                    </li>
-                                </ul>
+            </div>
+            <Rail :label="copy.hotelTitle">
+                <li v-for="slide in slides" :key="slide.href" class="b-slide">
+                    <Link :href="slide.href" class="b-slide__link">
+                        <img v-defer v-bind="slideImg(slide.image)" :alt="slide.alt" class="b-slide__img" :style="slide.position ? { objectPosition: slide.position } : undefined" width="1600" height="1067" loading="lazy" decoding="async">
+                        <div class="b-slide__body">
+                            <div>
+                                <p class="b-label">{{ slide.label }}</p>
+                                <h3 class="b-slide__name">{{ slide.title }}</h3>
                             </div>
+                            <span class="b-link b-slide__more" aria-hidden="true">{{ s.discover }}</span>
+                        </div>
+                    </Link>
+                </li>
+            </Rail>
+        </section>
+
+        <!-- Skopje close by -->
+        <section class="b-section b-section--coal" aria-labelledby="b-about-local">
+            <div class="b-container">
+                <SectionTitle id="b-about-local" :label="copy.localLabel" :title="copy.localTitle" :text="copy.localText" />
+                <div class="b-cards b-about-local">
+                    <article v-for="(item, i) in localItems" :key="item.title" v-reveal="{ delay: i * 120 }" class="b-reveal b-about-local__item">
+                        <Frame v-if="localImages[i]" :src="localImages[i]" :alt="item.title" ratio="4 / 5" width="1000" height="625" zoom />
+                        <div class="b-about-local__body">
+                            <p v-if="item.label" class="b-label">{{ item.label }}</p>
+                            <h3 class="b-h3">{{ item.title }}</h3>
+                            <p class="b-text">{{ item.description }}</p>
+                            <p v-if="item.links?.length" class="b-about-local__links">
+                                <a v-for="link in item.links" :key="link.url" :href="link.url" target="_blank" rel="noopener" class="b-underline">{{ link.name }}</a>
+                            </p>
                         </div>
                     </article>
                 </div>
             </div>
         </section>
 
-        <!-- ============ 03 · FACILITIES ============ -->
-        <section class="b-section b-tone-night">
-            <div class="b-wrap">
-                <SectionHead :title="facilities?.title || ml({ en: 'Main Facilities', mk: 'Главни Капацитети', sr: 'Glavni Sadržaji', tr: 'Ana Olanaklar', sq: 'Lehtësitë Kryesore' })" />
-                <ol class="b-ab-fac">
-                    <li v-for="(item, i) in facilityList" :key="i" v-reveal class="b-ab-fac__item" :style="{ '--d': i }">
-                        <div class="b-ab-fac__top">
-                            <span class="b-ab-fac__glyph">
-                                <svg v-if="GLYPHS[item.icon]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" v-html="GLYPHS[item.icon]"></svg>
-                                <SunMark v-else />
-                            </span>
+        <!-- Good to know -->
+        <section class="b-section" aria-labelledby="b-about-faq">
+            <div class="b-container b-contact">
+                <div>
+                    <SectionTitle id="b-about-faq" :label="copy.faqLabel" :title="copy.faqTitle" :text="copy.faqText" />
+                    <dl v-reveal class="b-specs b-stagger" style="margin-top: 36px">
+                        <div v-for="fact in stayFacts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+                    </dl>
+                    <div class="b-actions" style="margin-top: 32px">
+                        <Button href="/contacts" variant="link">{{ copy.contactUs }}</Button>
+                    </div>
+                </div>
+                <div v-reveal="{ delay: 150 }" class="b-faq b-reveal">
+                    <div v-for="(item, i) in faqList" :key="item.question" class="b-faq__item" :class="{ 'is-open': openFaq === i }">
+                        <h3 class="b-faq__q">
+                            <button :id="`b-faq-btn-${i}`" type="button" :aria-expanded="openFaq === i ? 'true' : 'false'" :aria-controls="`b-faq-panel-${i}`" @click="toggleFaq(i)">
+                                <span>{{ item.question }}</span>
+                                <span class="b-faq__icon" aria-hidden="true"></span>
+                            </button>
+                        </h3>
+                        <div :id="`b-faq-panel-${i}`" class="b-faq__panel" role="region" :aria-labelledby="`b-faq-btn-${i}`" :inert="openFaq !== i">
+                            <div><p>{{ item.answer }}</p></div>
                         </div>
-                        <h3 class="b-ab-fac__title">{{ item.title }}</h3>
-                        <p class="b-ab-fac__text">{{ item.description }}</p>
-                    </li>
-                </ol>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <!-- ============ 04 · FAQ ============ -->
-        <section class="b-section b-tone-bone" aria-labelledby="b-ab-faq-title">
-            <div class="b-wrap b-grid b-ab-faq">
-                <div class="b-ab-faq__head">
-                    <RevealText id="b-ab-faq-title" tag="h2" class="b-h2" :text="faq?.title || ml({ en: 'Frequently Asked Questions', mk: 'Често Поставувани Прашања', sr: 'Često Postavljana Pitanja', tr: 'Sıkça Sorulan Sorular', sq: 'Pyetjet e Bëra Shpesh' })" />
-                    <div v-if="faq?.content" class="b-soft b-ab-faq__lead" v-html="faq.content"></div>
-                    <p v-else class="b-soft b-ab-faq__lead">{{ ml({ en: "Can't find your question in the list? Let us know your questions.", mk: 'Не го најдовте вашето прашање? Контактирајте нè.', sr: 'Ne pronalazite svoje pitanje na listi? Javite nam vaša pitanja.', tr: 'Sorunuzu listede bulamadınız mı? Sorularınızı bize iletin.', sq: 'Nuk e gjetët pyetjen tuaj në listë? Na tregoni pyetjet tuaja.' }) }}</p>
-                    <Link href="/contacts" class="b-more">{{ ml({ en: 'Contact Us', mk: 'Контактирајте нè', sr: 'Kontaktirajte Nas', tr: 'Bizimle İletişime Geçin', sq: 'Na Kontaktoni' }) }} <Icon name="arrow-right" class="b-more__icon" /></Link>
-                </div>
-                <div class="b-faq">
-                    <details v-for="(item, i) in faqList" :key="i" v-reveal class="b-faq__item" name="b-ab-faq" :style="{ '--d': i }">
-                        <summary class="b-faq__q">
-                            <span class="b-faq__qt">{{ item.question }}</span>
-                            <span class="b-faq__icon" aria-hidden="true"><Icon name="plus" /></span>
-                        </summary>
-                        <div class="b-faq__a"><p>{{ item.answer }}</p></div>
-                    </details>
-                </div>
+        <ClosingCall class="b-about-closing" image="img/library/suite-presidential-living.webp" :alt="copy.closingAlt" :label="siteName"
+                     :title="copy.closingTitle" :text="copy.closingText" position="50% 55%">
+            <template v-if="onlineBooking" #planner><StayPlanner id-prefix="about-plan" /></template>
+            <div class="b-actions b-actions--center">
+                <Button v-if="onlineBooking" href="/booking" variant="link">{{ s.bookStay }}</Button>
+                <Button v-else href="/contacts" variant="sand">{{ s.sendEnquiry }}</Button>
+                <Button href="/rooms" variant="link">{{ t('nav.rooms') }}</Button>
             </div>
-        </section>
+        </ClosingCall>
     </Layout>
 </template>
 
 <style>
-/* About — page layout (tokens/components: resources/css/designs/b.css) */
-.b-ab-story__grid { row-gap: clamp(28px, 4vw, 56px); }
-.b-ab-story__label { color: var(--b-fg-muted); }
-.b-ab-story__lead {
-    max-width: 52ch;
-    font-size: var(--b-fs-lead);
-    line-height: 1.55;
-    color: var(--b-fg);
-    text-wrap: pretty;
-}
-.b-ab-story__b { width: 64%; margin: calc(-1 * clamp(80px, 22vw, 160px)) 0 0 auto; position: relative; z-index: 1; }
-.b-ab-story__b .b-frame { box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6); outline: 6px solid var(--b-night); }
-.b-ab-story__text { display: grid; gap: 1.1em; color: var(--b-fg-soft); max-width: 62ch; }
-.b-ab-story__stats { margin-top: clamp(64px, 9vw, 140px); }
-@media (min-width: 1024px) {
-    .b-ab-story__label { grid-column: 1 / span 3; padding-top: 0.9rem; }
-    .b-ab-story__title { grid-column: 4 / -1; }
-    .b-ab-story__lead { grid-column: 4 / -1; max-width: 60ch; }
-    .b-ab-story__a { grid-column: 1 / span 8; margin-top: clamp(24px, 4vw, 72px); }
-    .b-ab-story__b { grid-column: 10 / -1; width: auto; margin: 0; align-self: end; translate: 0 clamp(40px, 6vw, 110px); }
-    .b-ab-story__b .b-frame { outline: 0; box-shadow: none; }
-    .b-ab-story__text { grid-column: 4 / -1; max-width: none; display: block; columns: 2; column-gap: clamp(32px, 4vw, 72px); margin-top: clamp(24px, 5vw, 96px); }
-    .b-ab-story__text > p { break-inside: avoid; margin-bottom: 1.1em; }
-}
-
-.b-ab-band { position: relative; background: linear-gradient(var(--b-night) 50%, var(--b-bone) 50%); overflow-x: clip; }
-
-/* Local amenities: sticky head + postcards */
-.b-ab-places .b-grid { row-gap: 0; }
-.b-ab-places__where { display: flex; align-items: center; gap: 10px; }
-.b-ab-places__sun { width: 18px; height: 18px; color: var(--b-night); }
-.b-ab-places__list { display: grid; gap: clamp(64px, 9vw, 140px); }
-.b-ab-place { display: grid; gap: clamp(20px, 2.4vw, 32px); }
-.b-ab-place__body { display: grid; gap: clamp(16px, 2.4vw, 40px); align-items: start; }
-.b-ab-place__num {
-    font-family: var(--b-font-display);
-    font-size: clamp(2.8rem, 6vw, 5.5rem);
-    font-weight: 200;
-    line-height: 0.8;
-    letter-spacing: -0.07em;
-}
-.b-ab-place__text { color: var(--b-fg-soft); max-width: 58ch; }
-.b-ab-place__links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.b-ab-pin {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.55em;
-    min-height: 40px;
-    padding: 0 0.85em 0 0.75em;
-    border: 1px solid var(--b-line-strong);
-    border-radius: var(--b-r-pill);
-    font-size: 0.875rem;
-    font-weight: 500;
-    transition: background-color var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease), border-color var(--b-dur) var(--b-ease);
-}
-.b-ab-pin svg { width: 15px; height: 15px; flex: none; }
-.b-ab-pin__go { transition: transform var(--b-dur) var(--b-ease); }
-@media (hover: hover) {
-    .b-ab-pin:hover { background: var(--b-night); border-color: var(--b-night); color: var(--b-bone); }
-    .b-ab-pin:hover .b-ab-pin__go { transform: rotate(45deg); color: var(--b-sun); }
-}
-@media (min-width: 1024px) {
-    .b-ab-places__head { grid-column: 1 / span 5; position: sticky; top: calc(var(--b-header-h) + 40px); align-self: start; }
-    .b-ab-places__head .b-head { margin-bottom: 0; }
-    .b-ab-places__list { grid-column: 7 / -1; }
-    .b-ab-place:nth-child(even) { padding-left: 14%; }
-}
-
-/* Facilities */
-.b-ab-fac { display: grid; border-top: 1px solid var(--b-line); }
-@media (min-width: 640px) { .b-ab-fac { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .b-ab-fac { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.b-ab-fac__item {
+/* About (page-specific) */
+.b-site .b-about-story {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: 'top title' 'top text';
-    column-gap: 20px;
-    row-gap: 8px;
-    padding: clamp(22px, 2.4vw, 32px) clamp(14px, 2vw, 28px) clamp(22px, 2.4vw, 32px) 0;
+    gap: 40px;
+    margin-bottom: clamp(64px, 8vw, 120px);
+}
+.b-site .b-about-story__title {
+    margin-top: 24px;
+}
+.b-site .b-about-story .b-rule {
+    margin: 36px 0 0;
+}
+.b-site .b-about-story__prose {
+    font-size: var(--b-fs-lead);
+    line-height: 1.8;
+}
+.b-site .b-about-story__first {
+    color: var(--b-ink);
+}
+@media (min-width: 1024px) {
+    .b-site .b-about-story {
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        gap: clamp(64px, 8vw, 140px);
+        align-items: end;
+    }
+}
+
+/* Skopje close by */
+.b-site .b-about-local {
+    margin-top: clamp(48px, 6vw, 88px);
+}
+.b-site .b-about-local__item .b-frame {
+    max-width: 520px;
+}
+.b-site .b-about-local__body {
+    padding-top: 26px;
+}
+.b-site .b-about-local__body .b-label {
+    margin-bottom: 12px;
+}
+.b-site .b-about-local__body .b-h3 {
+    margin-bottom: 12px;
+}
+.b-site .b-about-local__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin-top: 16px;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    color: var(--b-ink);
+}
+
+/* Closing: the living room is bright, so a deeper shade behind the centred text */
+.b-site .b-about-closing .b-chapter__shade {
+    background:
+        radial-gradient(ellipse 62% 56% at 50% 54%, rgba(12, 11, 10, 0.74) 0%, rgba(12, 11, 10, 0.42) 100%),
+        linear-gradient(180deg, rgba(12, 11, 10, 0.6) 0%, rgba(12, 11, 10, 0) 30%, rgba(12, 11, 10, 0) 70%, rgba(12, 11, 10, 0.75) 100%);
+}
+
+/* FAQ accordion */
+.b-site .b-faq {
+    border-top: 1px solid var(--b-line);
+}
+.b-site .b-faq__item {
     border-bottom: 1px solid var(--b-line);
 }
-@media (min-width: 640px) {
-    .b-ab-fac__item:nth-child(even) { padding-left: clamp(14px, 2vw, 28px); border-left: 1px solid var(--b-line); }
-}
-@media (min-width: 1024px) {
-    .b-ab-fac__item + .b-ab-fac__item { padding-left: clamp(14px, 2vw, 28px); border-left: 1px solid var(--b-line); }
-}
-.b-ab-fac__top { grid-area: top; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; }
-.b-ab-fac__title { grid-area: title; }
-.b-ab-fac__text { grid-area: text; }
-@media (min-width: 640px) {
-    .b-ab-fac__item { grid-template-columns: none; grid-template-areas: none; grid-template-rows: auto 1fr auto; row-gap: 18px; min-height: clamp(240px, 24vw, 340px); }
-    .b-ab-fac__top { grid-area: auto; flex-direction: row; align-items: flex-start; justify-content: space-between; }
-    .b-ab-fac__title, .b-ab-fac__text { grid-area: auto; }
-}
-.b-ab-fac__glyph {
-    display: grid;
-    place-items: center;
-    width: clamp(56px, 5vw, 72px);
-    aspect-ratio: 1;
-    border: 1px solid var(--b-line-strong);
-    border-radius: 50%;
-    color: var(--b-sun);
-    transition: background-color var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease), border-color var(--b-dur) var(--b-ease), transform var(--b-dur) var(--b-ease);
-}
-.b-ab-fac__glyph svg { width: 46%; height: 46%; }
-.b-ab-fac__title { align-self: end; margin-top: 4px; font-size: clamp(1.25rem, 1.9vw, 1.85rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.08; }
-.b-ab-fac__text { color: var(--b-fg-soft); font-size: 0.9375rem; line-height: 1.55; max-width: 36ch; }
-@media (hover: hover) {
-    .b-ab-fac__item:hover .b-ab-fac__glyph { background: var(--b-sun); border-color: var(--b-sun); color: var(--b-night); transform: rotate(-8deg) scale(1.04); }
-}
-
-/* FAQ */
-.b-ab-faq { row-gap: clamp(36px, 5vw, 56px); }
-.b-ab-faq__head { display: grid; gap: clamp(18px, 2vw, 26px); align-content: start; justify-items: start; }
-.b-ab-faq__head .b-head__top { width: 100%; }
-.b-ab-faq__lead { max-width: 40ch; }
-@media (min-width: 1024px) {
-    .b-ab-faq__head { grid-column: 1 / span 5; position: sticky; top: calc(var(--b-header-h) + 40px); align-self: start; }
-    .b-faq { grid-column: 7 / -1; }
-}
-.b-faq { border-top: 1px solid var(--b-line-strong); interpolate-size: allow-keywords; }
-.b-faq__item { border-bottom: 1px solid var(--b-line-strong); }
-.b-faq__q {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+.b-site .b-faq__q button {
+    display: flex;
     align-items: center;
-    gap: 14px;
-    padding: clamp(20px, 2.2vw, 30px) 0;
-    cursor: pointer;
-    list-style: none;
+    justify-content: space-between;
+    gap: 24px;
+    width: 100%;
+    min-height: 76px;
+    padding: 18px 0;
+    text-align: left;
+    font-size: clamp(15px, 1.25vw, 17px);
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: color var(--b-t1) var(--b-ease);
 }
-.b-faq__q::-webkit-details-marker { display: none; }
-.b-faq__q:focus-visible { outline-offset: 4px; }
-.b-faq__qt {
-    font-family: var(--b-font-display);
-    font-size: clamp(1.1rem, 1.8vw, 1.7rem);
-    font-weight: 500;
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-    transition: transform var(--b-dur) var(--b-ease);
+.b-site .b-faq__q button:hover {
+    color: var(--b-sand);
 }
-.b-faq__icon {
+.b-site .b-faq__icon {
+    position: relative;
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+.b-site .b-faq__icon::before,
+.b-site .b-faq__icon::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 1px;
+    background: var(--b-sand);
+    transition: transform var(--b-t2) var(--b-ease);
+}
+.b-site .b-faq__icon::after {
+    transform: rotate(90deg);
+}
+.b-site .b-faq__item.is-open .b-faq__icon::after {
+    transform: rotate(0deg);
+}
+.b-site .b-faq__panel {
     display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--b-line-strong);
-    border-radius: 50%;
-    transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease), border-color var(--b-dur) var(--b-ease);
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--b-t2) var(--b-ease);
 }
-.b-faq__icon svg { width: 18px; height: 18px; }
-.b-faq__item[open] .b-faq__icon { transform: rotate(135deg); background: var(--b-night); border-color: var(--b-night); color: var(--b-sun); }
-.b-faq__a { padding: 0 clamp(0px, 4vw, 56px) clamp(22px, 2.4vw, 32px) 0; }
-.b-faq__a p { max-width: 58ch; color: var(--b-fg-soft); }
-@media (hover: hover) {
-    .b-faq__q:hover .b-faq__qt { transform: translateX(0.3em); }
-    .b-faq__q:hover .b-faq__icon { border-color: var(--b-night); }
+.b-site .b-faq__item.is-open .b-faq__panel {
+    grid-template-rows: 1fr;
 }
-@supports selector(::details-content) {
-    .b-faq__item::details-content {
-        block-size: 0;
-        overflow: clip;
-        opacity: 0;
-        transition: block-size var(--b-dur) var(--b-ease), opacity var(--b-dur) var(--b-ease), content-visibility var(--b-dur) allow-discrete;
-    }
-    .b-faq__item[open]::details-content { block-size: auto; opacity: 1; }
+.b-site .b-faq__panel > div {
+    overflow: hidden;
+}
+.b-site .b-faq__panel p {
+    max-width: 620px;
+    padding: 0 0 28px;
+    color: var(--b-ink-2);
+    opacity: 0;
+    transition: opacity var(--b-t2) var(--b-ease);
+}
+.b-site .b-faq__item.is-open .b-faq__panel p {
+    opacity: 1;
 }
 </style>

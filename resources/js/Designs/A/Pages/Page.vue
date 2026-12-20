@@ -1,15 +1,19 @@
 <script setup>
-// Generic CMS page (PageController::show): hero with the page title, the page content as a long
-// read, then its sections — photo + text rows that alternate sides, or text-only rows.
+// Design A · generic CMS page. Same props as classic Page (PageController@show: page, sections, seo).
+// The page's HTML content, then its sections: sections with a (real) photo alternate photo/text,
+// the others are text blocks.
 import { computed } from 'vue';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Button from '@/Designs/A/Components/Button.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useSite } from '@/composables/useSite';
-import Layout from '../Layout.vue';
-import PageHero from '../Components/PageHero.vue';
-import Heading from '../Components/Heading.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
-import { plainText } from '../lib/format';
-import { vReveal } from '../lib/motion';
+import { PHOTOS } from '@/Designs/A/lib/photos';
+import { img } from '@/Designs/A/lib/media';
+import { isUsablePhoto } from '@/Designs/A/lib/placeholders';
+import { useCopy } from '@/Designs/A/lib/copy';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 const props = defineProps({
     page: { type: Object, default: () => ({}) },
@@ -19,10 +23,25 @@ const props = defineProps({
 
 const { ml } = useLocale();
 const site = useSite();
+const copy = useCopy();
 
-const title = computed(() => plainText(props.page?.title || '') || site.value.site_name || 'Alexandar Palace');
+// config/designs.php → heroes.a.Page
+const HERO = 'img/library/suite-presidential-salon.webp';
+
+const text = (value) => (value && typeof value === 'object' ? ml(value) : value || '');
+const title = computed(() => text(props.page?.title) || 'Aleksandar Palace');
+const content = computed(() => text(props.page?.content));
+
 const blocks = computed(() => Object.values(props.sections || {})
-    .filter((section) => section && section.is_active !== false && (section.title || section.content || section.image)));
+    .filter((s) => s && s.is_active !== false && (text(s.title) || text(s.content) || isUsablePhoto(s.image)))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((s, i) => ({
+        id: s.id ?? i,
+        title: text(s.title),
+        subtitle: text(s.subtitle),
+        content: text(s.content),
+        image: isUsablePhoto(s.image) ? s.image : '',
+    })));
 </script>
 
 <template>
@@ -34,79 +53,87 @@ const blocks = computed(() => Object.values(props.sections || {})
         :canonical="seo?.canonical"
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
-        :no-index="Boolean(page?.noindex)"
+        :no-index="!!page?.noindex"
     >
         <PageHero
-            src="img/library/suite-presidential-vanity.webp"
-            :alt="ml({ en: 'A vanity with a round mirror and glasses in a suite', mk: 'Тоалетна маса со тркалезно огледало и чаши во апартман', sr: 'Toaletni sto s okruglim ogledalom i čašama u apartmanu', tr: 'Bir süitte yuvarlak aynalı makyaj masası ve bardaklar', sq: 'Një tavolinë tualeti me pasqyrë të rrumbullakët dhe gota në një suitë' })"
-            :title="page?.title || title"
-            size="medium"
-            position="50% 40%"
+            :image="HERO"
+            position="50% 55%"
+            :alt="ml(PHOTOS.presidentialSalon.alt)"
+            label="Aleksandar Palace"
+            :title="title"
+            :crumbs="[{ label: title }]"
+            :overlap="false"
         />
 
-        <!-- Page content -->
-        <section v-if="page?.content" class="a-section a-tone-paper cms-intro" :aria-label="title">
-            <div class="a-wrap a-grid cms-intro__grid">
-                <p v-reveal class="a-col a-label cms-intro__label">{{ title }}</p>
-                <div v-reveal="80" class="a-col a-prose cms-intro__body" v-html="page.content"></div>
+        <section v-if="content" class="a-section a-bg-white" :aria-label="title">
+            <div class="a-container a-container--narrow">
+                <div class="a-prose a-cms" v-reveal v-html="content"></div>
             </div>
         </section>
 
-        <!-- Sections -->
-        <section v-if="blocks.length" class="a-section a-tone-paper cms-sections" :class="{ 'a-section--flush-top': page?.content }" :aria-label="title">
-            <div class="a-wrap">
-                <article
-                    v-for="(block, i) in blocks"
-                    :key="block.id || i"
-                    class="a-grid cms-row"
-                    :class="{ 'has-image': block.image, 'is-flipped': i % 2 === 1 }"
-                    :aria-labelledby="block.title ? `cms-${i}` : null"
-                >
-                    <div v-if="block.image" class="a-col cms-row__media">
-                        <ImageFrame :src="block.image" :alt="plainText(block.title || title)" :ratio="i % 2 ? '4/5' : '4/3'" sizes="(min-width: 900px) 56vw, 100vw" />
+        <section
+            v-for="(block, i) in blocks"
+            :key="block.id"
+            class="a-section"
+            :class="(i + (content ? 1 : 0)) % 2 ? 'a-bg-white' : 'a-bg-ivory'"
+            :aria-labelledby="block.title ? `a-cms-${block.id}` : null"
+        >
+            <div class="a-container" :class="{ 'a-container--narrow': !block.image }">
+                <div v-if="block.image" class="a-split a-split--even a-cms-split" :class="{ 'a-cms-split--flip': i % 2 }">
+                    <div class="a-cms-split__media" v-reveal>
+                        <img v-defer v-bind="img(block.image, '(min-width: 1024px) 50vw, 100vw')" :alt="block.title || title" loading="lazy" decoding="async">
                     </div>
-                    <div class="a-col cms-row__head">
-                        <p v-if="block.subtitle" v-reveal class="a-label">{{ block.subtitle }}</p>
-                        <Heading v-if="block.title" :id="`cms-${i}`" :text="block.title" size="h2" />
+                    <div v-reveal="1">
+                        <p v-if="block.subtitle" class="a-label">{{ block.subtitle }}</p>
+                        <h2 v-if="block.title" :id="`a-cms-${block.id}`" class="a-h2">{{ block.title }}</h2>
+                        <div v-if="block.content" class="a-prose a-cms" style="margin-top: 28px" v-html="block.content"></div>
                     </div>
-                    <div v-if="block.content" v-reveal="120" class="a-col a-prose cms-row__body" v-html="block.content"></div>
-                </article>
+                </div>
+                <div v-else class="a-cms-text" v-reveal>
+                    <p v-if="block.subtitle" class="a-label">{{ block.subtitle }}</p>
+                    <h2 v-if="block.title" :id="`a-cms-${block.id}`" class="a-h2">{{ block.title }}</h2>
+                    <div v-if="block.content" class="a-prose a-cms" style="margin-top: 28px" v-html="block.content"></div>
+                </div>
             </div>
         </section>
 
-        <!-- Nothing yet -->
-        <section v-if="!page?.content && !blocks.length" class="a-section a-tone-paper">
-            <div class="a-wrap">
-                <p class="a-lead a-muted">{{ ml({ en: 'This page is being prepared.', mk: 'Оваа страница се подготвува.', sr: 'Ova stranica se priprema.', tr: 'Bu sayfa hazırlanıyor.', sq: 'Kjo faqe po përgatitet.' }) }}</p>
-            </div>
-        </section>
+        <CtaBand
+            :label="copy.contactUs"
+            :title="ml({ en: 'Questions? We are here to help', mk: 'Прашања? Тука сме да помогнеме', sr: 'Pitanja? Tu smo da pomognemo', tr: 'Sorularınız mı var? Yardıma hazırız', sq: 'Pyetje? Jemi këtu për t’ju ndihmuar' })"
+            :text="ml({ en: 'Our reception is open 24/7. Call us or send a message and we will reply as soon as possible.', mk: 'Нашата рецепција е отворена 24/7. Јавете ни се или испратете порака и ќе ви одговориме што е можно поскоро.', sr: 'Naša recepcija radi 24/7. Pozovite nas ili pošaljite poruku i odgovorićemo u najkraćem roku.', tr: 'Resepsiyonumuz 7/24 açıktır. Bizi arayın ya da mesaj gönderin, en kısa sürede yanıt verelim.', sq: 'Recepsioni ynë është i hapur 24/7. Na telefononi ose dërgoni një mesazh dhe do t’ju përgjigjemi sa më shpejt.' })"
+        >
+            <Button href="/contacts" variant="gold" arrow>{{ copy.sendEnquiry }}</Button>
+            <Button v-if="site.contact?.phone" :href="site.contact.phone_href" variant="light" icon="phone">{{ site.contact.phone }}</Button>
+        </CtaBand>
     </Layout>
 </template>
 
-<style scoped>
-.cms-intro__grid { row-gap: 24px; }
-.cms-intro__label { padding-top: .5em; }
-.cms-intro__body { font-size: 1.125rem; line-height: 1.7; }
-.cms-intro__body > :deep(p:first-child) { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: var(--a-fs-lead); line-height: 1.38; }
-@media (min-width: 900px) {
-    .cms-intro__label { grid-column: 1 / span 3; }
-    .cms-intro__body { grid-column: 5 / span 7; }
+<style>
+/* Page (Design A) — CMS content */
+.a-cms h2 { font-size: var(--a-fs-h3); line-height: 1.2; margin-top: 1.8em !important; }
+.a-cms h3 { font-size: var(--a-fs-h4); line-height: 1.3; margin-top: 1.6em !important; }
+.a-cms h2 + *,
+.a-cms h3 + * { margin-top: 0.7em !important; }
+.a-cms ol { padding-left: 1.3em; }
+.a-cms li + li { margin-top: 0.4em; }
+.a-cms img { height: auto; }
+.a-cms table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.a-cms :is(th, td) { padding: 12px 10px; border-bottom: 1px solid var(--a-line); text-align: left; }
+.a-cms th { color: var(--a-navy); font-weight: 600; }
+.a-cms-text { text-align: left; }
+.a-cms-split__media {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--a-ivory-deep);
 }
-
-.cms-row { row-gap: 24px; align-items: start; padding-top: 28px; border-top: 1px solid var(--a-rule); }
-.cms-row + .cms-row { margin-top: clamp(88px, 9vw, 168px); }
-.cms-row__head { display: grid; gap: 14px; align-content: start; }
-.cms-row__body { margin-top: 4px; }
-.cms-row.has-image { border-top: 0; padding-top: 0; row-gap: 28px; }
-@media (min-width: 900px) {
-    .cms-row__head { grid-column: 1 / span 4; }
-    .cms-row__body { grid-column: 6 / span 7; margin-top: 0; }
-    /* With a photo: image on 7 columns, title + text beside it, sides alternate */
-    .cms-row.has-image { align-items: center; }
-    .cms-row.has-image .cms-row__media { grid-column: 1 / span 7; grid-row: 1 / span 2; }
-    .cms-row.has-image .cms-row__head { grid-column: 9 / span 4; grid-row: 1; align-self: end; }
-    .cms-row.has-image .cms-row__body { grid-column: 9 / span 4; grid-row: 2; align-self: start; }
-    .cms-row.has-image.is-flipped .cms-row__media { grid-column: 7 / span 5; }
-    .cms-row.has-image.is-flipped .cms-row__head, .cms-row.has-image.is-flipped .cms-row__body { grid-column: 2 / span 4; }
+.a-cms-split__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+@media (min-width: 1024px) {
+    .a-cms-split--flip > :first-child { order: 2; }
 }
 </style>

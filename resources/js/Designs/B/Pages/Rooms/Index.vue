@@ -1,16 +1,16 @@
 <script setup>
+// Rooms & Suites · full-screen hero, availability search (when online booking is on), one large
+// photo row per room type, stay details, closing call. Same props and search query as classic.
 import { computed } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
-import { effectivePrice } from '@/utils/roomPrice';
 import Layout from '../../Layout.vue';
-import { useB, pad } from '../../composables/useB';
-import { vReveal } from '../../directives';
 import PageHero from '../../Components/PageHero.vue';
-import BookingCapsule from '../../Components/BookingCapsule.vue';
-import Frame from '../../Components/Frame.vue';
-import Btn from '../../Components/Btn.vue';
-import SunMark from '../../Components/SunMark.vue';
-import Icon from '../../Components/Icon.vue';
+import RoomRow from '../../Components/RoomRow.vue';
+import StayPlanner from '../../Components/StayPlanner.vue';
+import ClosingCall from '../../Components/ClosingCall.vue';
+import Button from '../../Components/Button.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../../reveal';
+import { useB, asset } from '../../lib';
 
 const props = defineProps({
     rooms: { type: Array, default: () => [] },
@@ -19,19 +19,15 @@ const props = defineProps({
     featuredImage: String,
 });
 
-const { t, ml, locale, site, onlineBooking, L, roomPrice, amenityLabel } = useB();
-const orCall = computed(() => ml({ en: 'or call', mk: 'или јавете се на', sr: 'ili pozovite', tr: 'veya arayın', sq: 'ose telefononi' }));
-
-const dateLocales = { en: 'en-GB', mk: 'mk-MK', sr: 'sr-Latn-RS', tr: 'tr-TR', sq: 'sq-AL' };
-const formatDate = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString(dateLocales[locale.value] || 'en-GB', { day: '2-digit', month: 'short' }) : '');
+const heroImg = useHero();
+const { t, ml, s, site, siteName, locale, onlineBooking, guests } = useB();
 
 const searched = computed(() => Boolean(props.searchParams?.has_searched));
-const minPrice = computed(() => {
-    const prices = props.rooms.map((r) => effectivePrice(r)).filter((p) => p > 0);
-    return prices.length ? Math.min(...prices) : 0;
-});
 
-// Same links as classic: keep the searched dates/guests on the way to details and booking
+const dateLocales = { en: 'en-GB', mk: 'mk-MK', sr: 'sr-Latn-RS', tr: 'tr-TR', sq: 'sq-AL' };
+const formatDate = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString(dateLocales[locale.value] || 'en-GB', { day: 'numeric', month: 'long' }) : '');
+
+// Keep the visitor's search on the room and booking links (same as classic)
 const availabilityQuery = () => {
     if (!searched.value) return '';
     const query = new URLSearchParams({ adults: props.searchParams.adults, children: props.searchParams.children });
@@ -41,138 +37,119 @@ const availabilityQuery = () => {
     }
     return query.toString();
 };
-const bookingHref = (room) => {
-    const query = availabilityQuery();
-    return `/booking?room=${encodeURIComponent(room.slug)}${query ? `&${query}` : ''}`;
-};
 const roomHref = (room) => {
     const query = availabilityQuery();
     return `/rooms/${room.slug}${query ? `?${query}` : ''}`;
 };
-const resetSearch = () => router.get('/rooms');
+const bookingHref = (room) => {
+    const query = availabilityQuery();
+    return `/booking?room=${encodeURIComponent(room.slug)}${query ? `&${query}` : ''}`;
+};
 
-const summary = computed(() => {
-    const p = props.searchParams || {};
-    const parts = [`${p.adults} ${ml({ en: 'adults', mk: 'возрасни', sr: 'odraslih', tr: 'yetişkin', sq: 'të rritur' })}`];
-    if (p.children > 0) parts.push(`${p.children} ${ml({ en: 'children', mk: 'деца', sr: 'dece', tr: 'çocuk', sq: 'fëmijë' })}`);
-    if (p.check_in && p.check_out) parts.push(`${formatDate(p.check_in)} → ${formatDate(p.check_out)}`);
-    return parts.join(' · ');
-});
+const copy = computed(() => ({
+    heroText: ml({
+        en: 'Single and double rooms, and junior, executive and presidential suites.',
+        mk: 'Единечни и двокреветни соби, и јуниор, извршни и претседателски апартмани.',
+        sr: 'Jednokrevetne i dvokrevetne sobe, i junior, izvršni i predsednički apartmani.',
+        tr: 'Tek ve çift kişilik odalar; junior, executive ve başkanlık süitleri.',
+        sq: 'Dhoma teke dhe dyshe, si dhe suita junior, ekzekutive dhe presidenciale.',
+    }),
+    heroAlt: ml({ en: 'The study of the Presidential Suite, with crystal chandeliers', mk: 'Работниот простор на Претседателскиот апартман со кристални лустери', sr: 'Radni kutak Predsedničkog apartmana sa kristalnim lusterima', tr: 'Kristal avizeli Başkanlık Süiti çalışma alanı', sq: 'Studioja e Suitës Presidenciale me llambadarë kristali' }),
+    results: ml({ en: 'Available for your dates', mk: 'Достапно за вашите датуми', sr: 'Dostupno za vaše datume', tr: 'Tarihleriniz için müsait', sq: 'Të lira për datat tuaja' }),
+    resultsGuests: ml({ en: 'Rooms for your party', mk: 'Соби за вашето друштво', sr: 'Sobe za vaše društvo', tr: 'Grubunuza uygun odalar', sq: 'Dhoma për grupin tuaj' }),
+    of: (n, total) => ml({ en: `${n} of ${total} room types`, mk: `${n} од ${total} типови соби`, sr: `${n} od ${total} tipova soba`, tr: `${total} oda tipinden ${n}`, sq: `${n} nga ${total} lloje dhomash` }),
+    showAll: ml({ en: 'Show all rooms', mk: 'Прикажи ги сите соби', sr: 'Prikaži sve sobe', tr: 'Tüm odaları göster', sq: 'Shfaq të gjitha dhomat' }),
+    noneTitle: ml({ en: 'Nothing available for this search', mk: 'Нема достапни соби за ова пребарување', sr: 'Nema dostupnih soba za ovu pretragu', tr: 'Bu arama için müsait oda yok', sq: 'Asgjë e lirë për këtë kërkim' }),
+    noneText: ml({ en: 'Try other dates, or contact us and our team will find an option for you.', mk: 'Обидете се со други датуми или контактирајте нè и нашиот тим ќе најде решение за вас.', sr: 'Pokušajte druge datume ili nas kontaktirajte i naš tim će pronaći rešenje za vas.', tr: 'Başka tarihler deneyin veya bize ulaşın, ekibimiz size uygun bir seçenek bulsun.', sq: 'Provoni data të tjera ose na kontaktoni dhe ekipi ynë do të gjejë një zgjidhje për ju.' }),
+    planTitle: ml({ en: 'Find your dates', mk: 'Изберете датуми', sr: 'Izaberite datume', tr: 'Tarihlerinizi seçin', sq: 'Zgjidhni datat' }),
+    detailsLabel: ml({ en: 'Good to know', mk: 'Корисно да знаете', sr: 'Dobro je znati', tr: 'Bilmeniz gerekenler', sq: 'Mirë të dini' }),
+    detailsTitle: ml({ en: 'Your stay', mk: 'Вашиот престој', sr: 'Vaš boravak', tr: 'Konaklamanız', sq: 'Qëndrimi juaj' }),
+    closingTitle: ml({ en: 'Plan your stay', mk: 'Планирајте го престојот', sr: 'Isplanirajte boravak', tr: 'Konaklamanızı planlayın', sq: 'Planifikoni qëndrimin' }),
+    closingText: ml({ en: 'Our reservations team will help you choose the right room and arrange the details of your stay.', mk: 'Нашиот тим за резервации ќе ви помогне да ја изберете вистинската соба и да ги средите деталите на престојот.', sr: 'Naš tim za rezervacije pomoći će vam da izaberete pravu sobu i dogovorite detalje boravka.', tr: 'Rezervasyon ekibimiz doğru odayı seçmenize ve konaklamanızın ayrıntılarını düzenlemenize yardımcı olur.', sq: 'Ekipi ynë i rezervimeve do t\'ju ndihmojë të zgjidhni dhomën e duhur dhe të rregulloni detajet e qëndrimit.' }),
+    closingAlt: ml({ en: 'A bedroom with a tufted headboard and soft window light', mk: 'Спална соба со тапацирано узглавје и мека светлина од прозорецот', sr: 'Spavaća soba sa tapaciranim uzglavljem i mekim svetlom sa prozora', tr: 'Kapitone başlıklı ve yumuşak pencere ışıklı bir yatak odası', sq: 'Dhomë gjumi me kokë shtrati të veshur dhe dritë të butë nga dritarja' }),
+}));
 
-const shortDescription = (room) => (typeof room.short_description === 'object' && room.short_description
-    ? room.short_description[locale.value] || room.short_description.en
-    : room.short_description || '');
+const stayFacts = computed(() => [
+    { label: s.value.checkIn, value: s.value.fromTime(site.value.hotel?.checkin_time || '14:00') },
+    { label: s.value.checkOut, value: s.value.untilTime(site.value.hotel?.checkout_time || '11:00') },
+    { label: s.value.reception, value: '24/7' },
+    { label: s.value.parking, value: s.value.parkingValue },
+]);
 </script>
 
 <template>
     <Layout
-        :title="seo.title"
-        :description="seo.description"
-        :keywords="seo.keywords"
-        :image="seo.image"
-        :canonical="seo.canonical"
-        :schema="seo.schema"
-        :alternateUrls="seo.alternateUrls"
+        :title="seo.title" :description="seo.description" :keywords="seo.keywords" :image="seo.image"
+        :canonical="seo.canonical" :schema="seo.schema" :alternate-urls="seo.alternateUrls"
     >
         <PageHero
-            :image="featuredImage || 'img/library/bedroom-lamp.webp'"
-            :alt="t('home.rooms_title')"
-            :title="t('home.rooms_title')"
-            :lead="ml({
-                en: 'From single rooms to the Presidential Suite.',
-                mk: 'Од еднокреветни соби до Претседателскиот апартман.',
-                sr: 'Od jednokrevetnih soba do Predsedničkog apartmana.',
-                tr: 'Tek kişilik odalardan Başkanlık Süiti’ne.',
-                sq: 'Nga dhomat teke deri te Suita Presidenciale.',
-            })"
-            size="tall"
-            pos="50% 50%"
-            pos-mobile="30% 50%"
-        >
-            <BookingCapsule v-if="onlineBooking" :defaults="searchParams || {}" />
-            <div v-else class="b-hero__actions">
-                <Btn href="/contacts" :label="L.enquire" size="lg" />
-                <a v-if="site.contact?.phone_href" :href="site.contact.phone_href" class="b-textlink">{{ orCall }}&nbsp;<span>{{ site.contact.phone }}</span></a>
+            :image="heroImg(asset(featuredImage || 'img/library/suite-presidential-study.webp'))"
+            :alt="copy.heroAlt" :label="siteName" :title="t('home.rooms_title')" :text="copy.heroText"
+            position="50% 50%" mobile-position="40% 50%"
+        />
+
+        <!-- Availability search (online booking only) -->
+        <section v-if="onlineBooking" class="b-section b-section--tight b-section--coal" aria-labelledby="b-plan-title">
+            <div class="b-container">
+                <h2 id="b-plan-title" class="b-label">{{ copy.planTitle }}</h2>
+                <StayPlanner id-prefix="rooms-plan" :check-in="searchParams?.check_in || ''" :check-out="searchParams?.check_out || ''"
+                             :adults="searchParams?.adults || 1" :children="searchParams?.children || 0" />
             </div>
-        </PageHero>
+        </section>
 
-        <section class="b-section b-section--after-hero b-tone-night" aria-labelledby="b-rooms-list">
-            <div class="b-wrap">
-                <h2 id="b-rooms-list" class="b-sr">{{ t('home.rooms_title') }}</h2>
-
-                <!-- Search results -->
-                <div v-if="searched" class="b-results">
-                    <div>
-                        <p class="b-label b-muted">{{ ml({ en: 'Available Rooms', mk: 'Достапни соби', sr: 'Dostupne Sobe', tr: 'Uygun Odalar', sq: 'Dhoma të Disponueshme' }) }}</p>
-                        <p class="b-h3" style="margin-top: 8px">
-                            <span class="b-num b-accent">{{ pad(rooms.length) }}</span>
-                            <span class="b-muted"> / {{ pad(searchParams.total_rooms || 0) }}</span>
-                        </p>
-                        <p class="b-label" style="margin-top: 10px">{{ summary }}</p>
+        <section class="b-section" :aria-label="t('home.rooms_title')" :style="onlineBooking ? 'padding-top: clamp(64px, 7vw, 112px)' : null">
+            <div class="b-container">
+                <!-- Search summary -->
+                <div v-if="searched" v-reveal class="b-reveal" style="margin-bottom: clamp(56px, 8vw, 112px)">
+                    <div class="b-actions" style="justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--b-line); padding-bottom: 28px">
+                        <div>
+                            <p class="b-label">{{ searchParams.check_in ? copy.results : copy.resultsGuests }}</p>
+                            <p class="b-h3" style="margin-top: 12px">
+                                <template v-if="searchParams.check_in && searchParams.check_out">{{ formatDate(searchParams.check_in) }} – {{ formatDate(searchParams.check_out) }} · </template>
+                                {{ guests((searchParams.adults || 0) + (searchParams.children || 0)) }}
+                            </p>
+                            <p v-if="rooms.length" class="b-meta" style="margin-top: 6px">{{ copy.of(rooms.length, searchParams.total_rooms) }}</p>
+                        </div>
+                        <Button href="/rooms" variant="link">{{ copy.showAll }}</Button>
                     </div>
-                    <Btn variant="ghost" icon="close" :label="ml({ en: 'Show All', mk: 'Прикажи ги сите', sr: 'Prikaži Sve', tr: 'Tümünü Göster', sq: 'Shfaq të Gjitha' })" @click="resetSearch" />
                 </div>
 
                 <!-- No results -->
-                <div v-if="searched && rooms.length === 0" class="b-empty">
-                    <SunMark class="b-empty__sun b-sun-spin" />
-                    <h3 class="b-h2">{{ ml({ en: 'No Rooms Available', mk: 'Нема достапни соби', sr: 'Nema Dostupnih Soba', tr: 'Uygun Oda Yok', sq: 'Nuk ka Dhoma të Disponueshme' }) }}</h3>
-                    <p class="b-lead b-soft">
-                        {{ ml({ en: 'Please try different dates or contact us directly.', mk: 'Ве молиме изберете други датуми или контактирајте нè директно.', sr: 'Molimo pokušajte sa drugim datumima ili nas kontaktirajte direktno.', tr: 'Lütfen farklı tarihler deneyin veya doğrudan bizimle iletişime geçin.', sq: 'Ju lutemi provoni data të tjera ose na kontaktoni drejtpërdrejt.' }) }}
-                    </p>
-                    <div class="b-feature__actions" style="justify-content: center">
-                        <Btn :label="ml({ en: 'Show All Rooms', mk: 'Прикажи ги сите соби', sr: 'Prikaži Sve Sobe', tr: 'Tüm Odaları Göster', sq: 'Shfaq të Gjitha Dhomat' })" @click="resetSearch" />
-                        <Btn href="/contacts" variant="ghost" :label="ml({ en: 'Contact Us', mk: 'Контактирајте нè', sr: 'Kontaktirajte Nas', tr: 'Bize Ulaşın', sq: 'Na Kontaktoni' })" />
+                <div v-if="searched && !rooms.length" v-reveal class="b-stagger b-center" style="padding-block: 24px 40px">
+                    <h2 class="b-h2">{{ copy.noneTitle }}</h2>
+                    <span class="b-rule b-rule--center" aria-hidden="true"></span>
+                    <p class="b-lead" style="max-width: 560px; margin-inline: auto">{{ copy.noneText }}</p>
+                    <div class="b-actions b-actions--center" style="margin-top: 36px">
+                        <Button href="/rooms" variant="sand">{{ copy.showAll }}</Button>
+                        <Button href="/contacts">{{ s.sendEnquiry }}</Button>
                     </div>
                 </div>
 
-                <!-- Rooms -->
-                <div class="b-features">
-                    <article v-for="(room, i) in rooms" :key="room.id" class="b-feature" :class="{ 'b-feature--flip': i % 2 }" :aria-labelledby="`room-${room.id}`">
-                        <Link :href="roomHref(room)" class="b-feature__media" tabindex="-1" aria-hidden="true">
-                            <Frame :src="room.featured_image" :alt="room.name" ratio="4 / 3" sizes="(min-width: 1024px) 58vw, 100vw" reveal parallax round />
-                        </Link>
-                        <div class="b-feature__body">
-                            <p v-if="roomPrice(room)" class="b-rm-price">{{ L.from }} <strong>{{ roomPrice(room) }}</strong> {{ L.perNight }}</p>
-                            <h3 :id="`room-${room.id}`" v-reveal class="b-feature__title"><Link :href="roomHref(room)">{{ room.name }}</Link></h3>
-                            <p v-if="shortDescription(room)" v-reveal class="b-soft" style="--d: 1; max-width: 46ch">{{ shortDescription(room) }}</p>
-                            <dl class="b-specs b-specs--3">
-                                <div v-if="room.square_meters"><dt class="b-label">{{ L.size }}</dt><dd>{{ room.square_meters }} m²</dd></div>
-                                <div v-if="room.max_guests"><dt class="b-label">{{ L.guests }}</dt><dd>{{ room.max_guests }}</dd></div>
-                                <div v-if="room.bed_type"><dt class="b-label">{{ L.bed }}</dt><dd>{{ room.bed_type }}</dd></div>
-                            </dl>
-                            <p v-if="room.amenities?.length" class="b-rm-amen">{{ room.amenities.slice(0, 4).map(amenityLabel).join(' · ') }}</p>
-                            <div class="b-feature__actions">
-                                <Btn v-if="onlineBooking" :href="bookingHref(room)" external :label="ml({ en: 'Book Now', mk: 'Резервирај', sr: 'Rezerviši Sada', tr: 'Hemen Rezervasyon Yap', sq: 'Rezervo Tani' })" />
-                                <Btn v-else href="/contacts" :label="L.enquire" />
-                                <Link :href="roomHref(room)" class="b-textlink"><span>{{ L.details }}</span><Icon name="arrow-right" /></Link>
-                            </div>
-                        </div>
-                    </article>
+            </div>
+            <RoomRow v-for="(room, index) in rooms" :key="room.id" :room="room" :href="roomHref(room)"
+                     :book-href="onlineBooking ? bookingHref(room) : ''" :flip="index % 2 === 1" />
+        </section>
+
+        <!-- Stay details -->
+        <section class="b-section b-section--coal" aria-labelledby="b-stay-title">
+            <div class="b-container">
+                <div v-reveal class="b-stagger" style="margin-bottom: 48px">
+                    <p class="b-label">{{ copy.detailsLabel }}</p>
+                    <h2 id="b-stay-title" class="b-h2" style="margin-top: 18px">{{ copy.detailsTitle }}</h2>
                 </div>
+                <dl v-reveal class="b-facts b-facts--4 b-stagger">
+                    <div v-for="fact in stayFacts" :key="fact.label">
+                        <dt>{{ fact.label }}</dt>
+                        <dd>{{ fact.value }}</dd>
+                    </div>
+                </dl>
             </div>
         </section>
+
+        <ClosingCall image="img/library/bedroom-window.webp" :alt="copy.closingAlt" :label="siteName" :title="copy.closingTitle" :text="copy.closingText" :contacts="true">
+            <div class="b-actions b-actions--center">
+                <Button :href="onlineBooking ? '/booking' : '/contacts'" variant="sand">{{ onlineBooking ? s.bookStay : s.sendEnquiry }}</Button>
+            </div>
+        </ClosingCall>
     </Layout>
 </template>
-
-<style>
-.b-rm-price { font-size: 1rem; color: var(--b-fg-muted); }
-.b-rm-price strong { font-family: var(--b-font-display); font-size: 1.5rem; font-weight: 500; letter-spacing: -0.03em; color: var(--b-fg); }
-.b-rm-amen { font-size: 0.9375rem; color: var(--b-fg-muted); }
-.b-results {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 20px;
-    margin-bottom: clamp(56px, 8vw, 120px);
-    padding: clamp(20px, 3vw, 36px);
-    border: 1px solid var(--b-line);
-    border-left: 3px solid var(--b-sun);
-    border-radius: var(--b-r);
-    background: var(--b-surface);
-}
-.b-empty { display: grid; justify-items: center; gap: 22px; padding: clamp(40px, 7vw, 96px) 0; text-align: center; }
-.b-empty .b-lead { max-width: 44ch; }
-.b-empty__sun { width: 72px; color: var(--b-sun); }
-</style>

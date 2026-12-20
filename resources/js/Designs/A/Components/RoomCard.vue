@@ -1,58 +1,45 @@
 <script setup>
-// Room card: 4:5 photo, serif name, spec line (m² · bed · guests), "From €X / night" when the
-// room has a price, and one text link (stretched over the whole card). The photo shares a
-// view-transition-name with the room page hero, so the card morphs into it.
-//
-// <RoomCard :room="room" />            props: room, href (default /rooms/<slug>), headingLevel ('h3'),
-//                                      sizes, index (shows "01" above the name when set)
+// Large room card: 4:3 photo (zooms on hover), name, "22 m² · 2 guests · Double bed",
+// "From €100 / night" and a View details link with a gold underline. The whole card is
+// clickable (stretched link on the title).
+//   <RoomCard :room="room" sizes="(min-width: 1024px) 33vw, 85vw" />
 import { computed } from 'vue';
-import { useLocale } from '@/composables/useLocale';
-import ALink from './ALink.vue';
+import { Link } from '@inertiajs/vue3';
+import { img } from '../lib/media';
+import { useRoomText } from '../lib/rooms';
+import { useCopy } from '../lib/copy';
 import Icon from './Icon.vue';
-import ImageFrame from './ImageFrame.vue';
-import { fromPrice, roomSpecs } from '../lib/rooms';
-import { warmImage } from '../lib/media';
-import { indexLabel } from '../lib/format';
-import { S } from '../lib/strings';
 
 const props = defineProps({
     room: { type: Object, required: true },
     href: { type: String, default: '' },
-    headingLevel: { type: String, default: 'h3' },
-    sizes: { type: String, default: '(min-width: 900px) 30vw, 80vw' },
-    index: { type: Number, default: 0 },
-    reveal: { type: [String, Boolean], default: 'clip' },
+    sizes: { type: String, default: '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 85vw' },
+    as: { type: String, default: 'h3' },
 });
 
-const { ml } = useLocale();
+const r = useRoomText();
+const copy = useCopy();
 const link = computed(() => props.href || `/rooms/${props.room.slug}`);
-const specs = computed(() => roomSpecs(props.room, ml));
-const price = computed(() => fromPrice(props.room, ml));
-const warm = () => warmImage(props.room.featured_image, '100vw');
+const image = computed(() => img(props.room.featured_image, props.sizes));
 </script>
 
 <template>
     <article class="a-room-card">
-        <ImageFrame
-            class="a-room-card__media"
-            :src="room.featured_image"
-            :alt="room.name"
-            ratio="4/5"
-            :sizes="sizes"
-            :reveal="reveal"
-            :vt="room.slug ? `room-${room.slug}` : ''"
-        />
+        <div class="a-room-card__media a-zoom">
+            <img v-defer v-bind="image" :alt="room.name" width="1200" height="900" loading="lazy" decoding="async">
+            <span class="a-room-card__kind">{{ r.kind(room) }}</span>
+        </div>
         <div class="a-room-card__body">
-            <p v-if="index" class="a-index">{{ indexLabel(index) }}</p>
-            <component :is="headingLevel" class="a-room-card__name">{{ room.name }}</component>
-            <ul v-if="specs.length" class="a-specs a-label">
-                <li v-for="spec in specs" :key="spec">{{ spec }}</li>
-            </ul>
-            <p v-if="price" class="a-room-card__price">{{ price }}</p>
-            <ALink :href="link" class="a-link a-room-card__link" prefetch view-transition @pointerenter="warm" @focus="warm">
-                <span>{{ ml(S.discoverRoom) }}<span class="a-sr"> — {{ room.name }}</span></span>
-                <Icon name="arrow" />
-            </ALink>
+            <component :is="as" class="a-room-card__title">
+                <Link :href="link" class="a-stretched">{{ room.name }}</Link>
+            </component>
+            <p class="a-room-card__facts">
+                <template v-for="(fact, i) in r.facts(room)" :key="i"><span v-if="i" class="a-dot" aria-hidden="true">·</span>{{ fact }}</template>
+            </p>
+            <div class="a-room-card__foot">
+                <p class="a-price"><span class="a-price__from">{{ copy.from }}</span> <strong>€{{ r.price(room) }}</strong> <span class="a-price__unit">/ {{ copy.night }}</span></p>
+                <span class="a-link-arrow" aria-hidden="true">{{ copy.viewDetails }} <Icon name="arrow-right" :size="16" :stroke="1.3" /></span>
+            </div>
         </div>
     </article>
 </template>

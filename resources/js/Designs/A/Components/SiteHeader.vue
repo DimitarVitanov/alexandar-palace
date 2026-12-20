@@ -1,75 +1,80 @@
 <script setup>
-// "Menu | wordmark | Book" header: transparent over the hero, paper once the page scrolls,
-// tucked away while scrolling down (after the first screen) and back on scroll up.
-// With online booking off, "Book" becomes "Enquire" (→ contact page).
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { useLocale } from '@/composables/useLocale';
-import { useOnlineBooking } from '@/composables/useOnlineBooking';
+// Fixed header: transparent with white text over the page hero, solid white with a soft shadow
+// once the page scrolls (or always, with :transparent="false"). Menu button + language on the
+// left, the logo centred, the gold Book now / Enquire button on the right.
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { useSite } from '@/composables/useSite';
-import ALink from './ALink.vue';
-import { S } from '../lib/strings';
+import { useOnlineBooking } from '@/composables/useOnlineBooking';
+import { useCopy } from '../lib/copy';
+import Button from './Button.vue';
+import Icon from './Icon.vue';
+import LanguageSwitcher from './LanguageSwitcher.vue';
+import MenuOverlay from './MenuOverlay.vue';
 
 const props = defineProps({
-    solid: { type: Boolean, default: false },
-    menuOpen: { type: Boolean, default: false },
+    transparent: { type: Boolean, default: true },
 });
-const emit = defineEmits(['menu']);
 
-const { t } = useI18n();
-const { ml } = useLocale();
-const { onlineBooking } = useOnlineBooking();
 const site = useSite();
+const copy = useCopy();
+const { onlineBooking } = useOnlineBooking();
 
 const scrolled = ref(false);
-const hidden = ref(false);
-let lastY = 0;
-let frame = 0;
+const menuOpen = ref(false);
+const toggle = ref(null);
+
+const solid = computed(() => !props.transparent || scrolled.value);
+const bookHref = computed(() => (onlineBooking.value ? '/booking' : '/contacts'));
+const bookLabel = computed(() => (onlineBooking.value ? copy.value.bookNow : copy.value.enquire));
+const logo = computed(() => site.value.logo || '/assets/paradise/img/logo.png');
 
 const onScroll = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-        const y = window.scrollY;
-        scrolled.value = y > 40;
-        if (Math.abs(y - lastY) > 6) {
-            hidden.value = y > lastY && y > window.innerHeight * 0.9;
-            lastY = y;
-        }
-    });
+    scrolled.value = window.scrollY > 40;
 };
-
 onMounted(() => {
-    lastY = window.scrollY;
-    scrolled.value = lastY > 40;
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
 });
-onBeforeUnmount(() => {
-    window.removeEventListener('scroll', onScroll);
-    cancelAnimationFrame(frame);
-});
+onUnmounted(() => window.removeEventListener('scroll', onScroll));
 
-const name = computed(() => site.value.site_name || 'Alexandar Palace');
+const openMenu = () => {
+    menuOpen.value = true;
+};
+const closeMenu = async () => {
+    menuOpen.value = false;
+    await nextTick();
+    toggle.value?.focus();
+};
 </script>
 
 <template>
-    <header class="a-header" :class="{ 'is-solid': solid || scrolled, 'is-hidden': hidden && !menuOpen }">
-        <div class="a-wrap a-header__bar">
-            <button
-                type="button"
-                class="a-header__menu"
-                aria-haspopup="dialog"
-                aria-controls="a-menu"
-                :aria-expanded="menuOpen ? 'true' : 'false'"
-                @click="emit('menu')"
-            >
-                <span class="a-burger" aria-hidden="true"><i></i><i></i></span>
-                <span class="a-header__menu-text">{{ ml(S.menu) }}</span>
-            </button>
-            <ALink href="/" class="a-wordmark" :aria-label="`${name} — ${t('nav.home')}`">
-                <span>{{ name }}</span>
-            </ALink>
-            <ALink v-if="onlineBooking" href="/booking" class="a-header__book"><span>{{ ml(S.book) }}</span></ALink>
-            <ALink v-else href="/contacts" class="a-header__book"><span>{{ ml(S.enquire) }}</span></ALink>
+    <header class="a-header" :class="{ 'is-solid': solid }">
+        <div class="a-header__bar">
+            <div class="a-header__left">
+                <button ref="toggle" type="button" class="a-header__menu" aria-controls="a-menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="openMenu">
+                    <span class="a-burger" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="a-header__menu-label">{{ copy.menu }}</span>
+                </button>
+                <LanguageSwitcher class="a-header__lang" />
+            </div>
+
+            <Link href="/" class="a-header__logo" :aria-label="site.site_name || 'Alexandar Palace'">
+                <img :src="logo" width="200" height="75" :alt="site.site_name || 'Alexandar Palace'">
+            </Link>
+
+            <div class="a-header__right">
+                <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="a-header__phone">
+                    <Icon name="phone" :size="15" :stroke="1.3" />
+                    <span>{{ site.contact.phone }}</span>
+                </a>
+                <Button :href="bookHref" variant="gold" size="sm" class="a-header__book">{{ bookLabel }}</Button>
+                <!-- Phones: one gold icon button (book online, or call the reception) -->
+                <Link v-if="onlineBooking" href="/booking" class="a-header__book-m" :aria-label="bookLabel"><Icon name="calendar" :size="20" :stroke="1.4" /></Link>
+                <a v-else :href="site.contact?.phone_href || '/contacts'" class="a-header__book-m" :aria-label="`${copy.callUs} ${site.contact?.phone || ''}`"><Icon name="phone" :size="20" :stroke="1.4" /></a>
+            </div>
         </div>
     </header>
+
+    <MenuOverlay :open="menuOpen" @close="closeMenu" />
 </template>

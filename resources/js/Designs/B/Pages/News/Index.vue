@@ -1,124 +1,172 @@
 <script setup>
+// News · full-screen hero, the latest post as a half-bleed feature (first page), the rest as cards,
+// pagination (Laravel paginator, 9 per page), an empty state, and a closing call.
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Layout from '../../Layout.vue';
-import { useB } from '../../composables/useB';
 import PageHero from '../../Components/PageHero.vue';
+import SectionTitle from '../../Components/SectionTitle.vue';
+import Frame from '../../Components/Frame.vue';
 import NewsCard from '../../Components/NewsCard.vue';
-import Btn from '../../Components/Btn.vue';
-import Icon from '../../Components/Icon.vue';
-import SunMark from '../../Components/SunMark.vue';
+import ClosingCall from '../../Components/ClosingCall.vue';
+import Button from '../../Components/Button.vue';
+import Arrow from '../../Components/Arrow.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../../reveal';
+import { useB, asset } from '../../lib';
+import { LIBRARY, photoOr, formatDate, isoDate, localized } from '../../media';
 
 const props = defineProps({
     news: { type: Object, default: () => ({ data: [] }) },
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, site, L } = useB();
+const heroImg = useHero();
+const { t, ml, locale, s, siteName, onlineBooking } = useB();
 
 const posts = computed(() => props.news?.data || []);
-const page = computed(() => Number(props.news?.current_page) || 1);
-const lastPage = computed(() => Number(props.news?.last_page) || 1);
-// Lead story on the first page, the rest in the grid
-const lead = computed(() => (page.value === 1 ? posts.value[0] : null));
-const rest = computed(() => (lead.value ? posts.value.slice(1) : posts.value));
-const offset = computed(() => (page.value - 1) * (Number(props.news?.per_page) || 9));
-
-// Paginator links → relative URLs (numbers only; prev/next get their own buttons)
+const firstPage = computed(() => (props.news?.current_page || 1) === 1);
+const featured = computed(() => (firstPage.value ? posts.value[0] : null));
+const rest = computed(() => (featured.value ? posts.value.slice(1) : posts.value));
+const lastPage = computed(() => props.news?.last_page || 1);
+const pageLinks = computed(() => (props.news?.links || []).filter((l) => /^\d+$/.test(String(l.label).trim())));
+// Same-site relative URLs for Inertia links
 const rel = (url) => {
-    if (!url) return null;
+    if (!url) return '';
     try {
         const u = new URL(url, 'http://x');
-        return `${u.pathname}${u.search}`;
+        return u.pathname + u.search;
     } catch {
         return url;
     }
 };
-const pages = computed(() => (props.news?.links || []).filter((l) => /^\d+$/.test(String(l.label).trim()) || l.label === '...').map((l) => ({ label: String(l.label).trim(), href: rel(l.url), active: !!l.active })));
-const prev = computed(() => rel(props.news?.prev_page_url));
-const next = computed(() => rel(props.news?.next_page_url));
 
-const T = computed(() => ({
-    empty: ml({ en: 'No news found.', mk: 'Не се пронајдени новости.', sr: 'Nema pronađenih vesti.', tr: 'Haber bulunamadı.', sq: 'Nuk u gjetën lajme.' }),
-    pagination: ml({ en: 'Pagination', mk: 'Страници', sr: 'Stranice', tr: 'Sayfalar', sq: 'Faqet' }),
-    articles: ml({ en: 'articles', mk: 'објави', sr: 'objava', tr: 'yazı', sq: 'artikuj' }),
-    page: ml({ en: 'Page', mk: 'Страница', sr: 'Strana', tr: 'Sayfa', sq: 'Faqja' }),
+const copy = computed(() => ({
+    heroAlt: ml(LIBRARY.find((p) => p.src === 'img/library/suite-presidential-office.webp')?.alt || {}),
+    heroText: ml({ en: 'Events, offers and news from the hotel.', mk: 'Настани, понуди и новости од хотелот.', sr: 'Događaji, ponude i novosti iz hotela.', tr: 'Otelden etkinlikler, teklifler ve haberler.', sq: 'Evente, oferta dhe lajme nga hoteli.' }),
+    latest: ml({ en: 'Latest', mk: 'Најново', sr: 'Najnovije', tr: 'En yeni', sq: 'Më të rejat' }),
+    more: ml({ en: 'More news', mk: 'Повеќе новости', sr: 'Još vesti', tr: 'Diğer haberler', sq: 'Më shumë lajme' }),
+    pages: ml({ en: 'Pages', mk: 'Страници', sr: 'Stranice', tr: 'Sayfalar', sq: 'Faqet' }),
+    pageOf: (n, total) => ml({ en: `Page ${n} of ${total}`, mk: `Страница ${n} од ${total}`, sr: `Strana ${n} od ${total}`, tr: `Sayfa ${n} / ${total}`, sq: `Faqja ${n} nga ${total}` }),
+    emptyTitle: ml({ en: 'No news at the moment', mk: 'Моментално нема новости', sr: 'Trenutno nema vesti', tr: 'Şu anda haber yok', sq: 'Për momentin nuk ka lajme' }),
+    emptyMore: ml({ en: 'Events and offers will appear here. In the meantime, our reception is happy to help.', mk: 'Тука ќе се појавуваат настани и понуди. Дотогаш, нашата рецепција е на ваше располагање.', sr: 'Ovde će se pojavljivati događaji i ponude. Do tada, naša recepcija vam stoji na raspolaganju.', tr: 'Etkinlikler ve teklifler burada yer alacak. Bu arada resepsiyonumuz size yardımcı olmaktan memnuniyet duyar.', sq: 'Këtu do të shfaqen evente dhe oferta. Ndërkohë, recepsioni ynë është në dispozicionin tuaj.' }),
+    closingTitle: ml({ en: 'Plan your stay', mk: 'Планирајте го престојот', sr: 'Isplanirajte boravak', tr: 'Konaklamanızı planlayın', sq: 'Planifikoni qëndrimin' }),
+    closingAlt: ml(LIBRARY.find((p) => p.src === 'img/library/bedroom-window.webp')?.alt || {}),
 }));
 </script>
 
 <template>
     <Layout
-        :title="seo?.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
+        :title="seo?.title" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
     >
-        <PageHero
-            image="img/library/suite-presidential-office.webp"
-            :alt="site.site_name || 'Hotel Aleksandar Palace'"
-            :title="t('home.news_title')"
-            :eyebrow="site.site_name || ''"
-            :lead="ml({ en: 'Events, offers and updates from the hotel.', mk: 'Настани, понуди и новости од хотелот.', sr: 'Događaji, ponude i novosti iz hotela.', tr: 'Otelden etkinlikler, teklifler ve haberler.', sq: 'Evente, oferta dhe të reja nga hoteli.' })"
-            size="short"
-            pos="50% 50%"
-        />
+        <PageHero :image="heroImg(asset('img/library/suite-presidential-office.webp'))" :alt="copy.heroAlt" :label="siteName"
+                  :title="t('home.news_title')" :text="copy.heroText" position="50% 55%" mobile-position="35% 50%" />
 
-        <section class="b-section b-section--after-hero b-tone-night b-nl">
-            <div class="b-wrap">
-                <p v-if="lastPage > 1" class="b-head__top b-kicker b-nl__top">{{ T.page }} {{ page }} / {{ lastPage }}</p>
+        <template v-if="posts.length">
+            <!-- Latest post -->
+            <section v-if="featured" class="b-section" aria-labelledby="b-news-latest">
+                <article class="b-roomrow b-newsfeature">
+                    <Link :href="`/news/${featured.slug}`" class="b-roomrow__media" tabindex="-1" aria-hidden="true">
+                        <Frame :src="photoOr(featured.featured_image, featured.id)" alt="" sizes="(min-width: 1024px) 64vw, 100vw" zoom reveal />
+                    </Link>
+                    <div v-reveal class="b-roomrow__body b-stagger">
+                        <p class="b-label">
+                            {{ copy.latest }}<template v-if="featured.published_at"> · <time :datetime="isoDate(featured.published_at)">{{ formatDate(featured.published_at, locale) }}</time></template>
+                        </p>
+                        <h2 id="b-news-latest" class="b-h2"><Link :href="`/news/${featured.slug}`">{{ localized(featured.title, locale) }}</Link></h2>
+                        <span class="b-rule" aria-hidden="true"></span>
+                        <p v-if="featured.excerpt" class="b-text">{{ localized(featured.excerpt, locale) }}</p>
+                        <p v-if="featured.category" class="b-meta" style="margin-top: 14px">{{ featured.category }}</p>
+                        <div class="b-actions" style="margin-top: 34px">
+                            <Button :href="`/news/${featured.slug}`">{{ t('home.read_more') }}</Button>
+                        </div>
+                    </div>
+                </article>
+            </section>
 
-                <NewsCard v-if="lead" :post="lead" feature title-tag="h2" :index="1" class="b-nl__lead" />
-
-                <div v-if="rest.length" class="b-news-grid">
-                    <NewsCard v-for="(post, i) in rest" :key="post.id" :post="post" title-tag="h2" :index="offset + i + (lead ? 2 : 1)" :delay="i % 3" />
+            <!-- Other posts -->
+            <section v-if="rest.length" class="b-section" :class="{ 'b-section--top-0': featured }" aria-labelledby="b-news-more">
+                <div class="b-container">
+                    <SectionTitle id="b-news-more" :label="lastPage > 1 ? copy.pageOf(news.current_page, lastPage) : siteName" :title="featured ? copy.more : t('home.news_title')" :rule="false" />
+                    <div class="b-cards b-newsgrid" :class="{ 'b-newsgrid--2': rest.length === 2 || rest.length === 4 }">
+                        <div v-for="(post, i) in rest" :key="post.id" v-reveal="{ delay: (i % 3) * 120 }" class="b-reveal">
+                            <NewsCard :post="post" />
+                        </div>
+                    </div>
                 </div>
+            </section>
 
-                <div v-if="!posts.length" class="b-nl__empty">
-                    <SunMark class="b-nl__sun b-sun-spin" />
-                    <p class="b-h3">{{ T.empty }}</p>
-                    <Btn href="/" variant="ghost" :label="t('nav.home')" />
+            <!-- Pagination -->
+            <nav v-if="lastPage > 1" class="b-container b-pager" :aria-label="copy.pages">
+                <Link v-if="news.prev_page_url" :href="rel(news.prev_page_url)" class="b-arrow b-arrow--prev" :aria-label="s.prev"><Arrow dir="left" /></Link>
+                <span v-else class="b-arrow b-arrow--prev" aria-hidden="true" style="opacity: 0.25"><Arrow dir="left" /></span>
+                <ul>
+                    <li v-for="link in pageLinks" :key="link.label">
+                        <Link v-if="!link.active && link.url" :href="rel(link.url)" class="b-pager__n">{{ link.label }}</Link>
+                        <span v-else class="b-pager__n is-current" aria-current="page">{{ link.label }}</span>
+                    </li>
+                </ul>
+                <Link v-if="news.next_page_url" :href="rel(news.next_page_url)" class="b-arrow b-arrow--next" :aria-label="s.next"><Arrow /></Link>
+                <span v-else class="b-arrow b-arrow--next" aria-hidden="true" style="opacity: 0.25"><Arrow /></span>
+            </nav>
+        </template>
+
+        <!-- Empty -->
+        <section v-else class="b-section b-center" aria-labelledby="b-news-empty">
+            <div class="b-container b-container--narrow">
+                <SectionTitle id="b-news-empty" :label="t('home.news_title')" :title="copy.emptyTitle" :text="copy.emptyMore" align="center" />
+                <div v-reveal="{ delay: 200 }" class="b-actions b-actions--center b-reveal" style="margin-top: 40px">
+                    <Button href="/contacts" variant="sand">{{ t('nav.contact') }}</Button>
+                    <Button href="/" variant="link">{{ s.home }}</Button>
                 </div>
-
-                <nav v-if="lastPage > 1" class="b-nl__pager" :aria-label="T.pagination">
-                    <Link v-if="prev" :href="prev" class="b-icon-btn" :aria-label="L.previous"><Icon name="arrow-left" /></Link>
-                    <span v-else class="b-icon-btn is-off" aria-hidden="true"><Icon name="arrow-left" /></span>
-                    <ol>
-                        <li v-for="(p, i) in pages" :key="i">
-                            <Link v-if="p.href && !p.active" :href="p.href" class="b-nl__page">{{ p.label }}</Link>
-                            <span v-else class="b-nl__page" :class="{ 'is-active': p.active }" :aria-current="p.active ? 'page' : undefined">{{ p.label }}</span>
-                        </li>
-                    </ol>
-                    <Link v-if="next" :href="next" class="b-icon-btn" :aria-label="L.next"><Icon name="arrow-right" /></Link>
-                    <span v-else class="b-icon-btn is-off" aria-hidden="true"><Icon name="arrow-right" /></span>
-                </nav>
             </div>
         </section>
+
+        <ClosingCall image="img/library/bedroom-window.webp" :alt="copy.closingAlt" :label="siteName" :title="copy.closingTitle" position="50% 50%">
+            <div class="b-actions b-actions--center">
+                <Button :href="onlineBooking ? '/booking' : '/contacts'" variant="sand">{{ onlineBooking ? s.bookStay : s.sendEnquiry }}</Button>
+                <Button href="/rooms" variant="link">{{ t('nav.rooms') }}</Button>
+            </div>
+        </ClosingCall>
     </Layout>
 </template>
 
 <style>
-.b-nl__top { margin-bottom: clamp(28px, 4vw, 48px); }
-.b-nl__lead { padding-bottom: clamp(48px, 6vw, 88px); margin-bottom: clamp(48px, 6vw, 88px); border-bottom: 1px solid var(--b-line); }
-.b-nl__empty { display: grid; justify-items: center; gap: 22px; padding: clamp(40px, 7vw, 96px) 0; text-align: center; }
-.b-nl__sun { width: 72px; color: var(--b-sun); }
-.b-nl__pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: clamp(64px, 8vw, 120px); }
-.b-nl__pager ol { display: flex; gap: 4px; }
-.b-nl__page {
+/* ───────────── News (design B) ───────────── */
+.b-site .b-newsfeature .b-h2 a {
+    transition: color var(--b-t1) var(--b-ease);
+}
+.b-site .b-newsfeature .b-h2 a:hover {
+    color: var(--b-sand);
+}
+.b-site .b-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding-bottom: var(--b-section);
+}
+.b-site .b-pager ul {
+    display: flex;
+    gap: 4px;
+}
+.b-site .b-pager__n {
     display: grid;
     place-items: center;
-    min-width: 48px;
-    height: 48px;
-    padding: 0 10px;
-    border-radius: var(--b-r-pill);
-    font-family: var(--b-font-mono);
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-    transition: background-color var(--b-dur-fast) var(--b-ease), color var(--b-dur-fast) var(--b-ease);
+    min-width: 44px;
+    height: 44px;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    color: var(--b-ink-3);
+    border-bottom: 1px solid transparent;
+    transition:
+        color var(--b-t1) var(--b-ease),
+        border-color var(--b-t1) var(--b-ease);
 }
-.b-nl__page.is-active { background: var(--b-sun); color: var(--b-night); font-weight: 600; }
-@media (hover: hover) { a.b-nl__page:hover { background: var(--b-concrete); } }
-.b-icon-btn.is-off { opacity: 0.3; }
+.b-site a.b-pager__n:hover,
+.b-site .b-pager__n.is-current {
+    color: var(--b-ink);
+    border-bottom-color: var(--b-sand);
+}
 </style>

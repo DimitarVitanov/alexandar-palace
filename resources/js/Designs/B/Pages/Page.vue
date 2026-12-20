@@ -1,12 +1,17 @@
 <script setup>
-// Generic CMS page (Admin → Pages): title, rich-text content and optional sections.
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+// Generic CMS page (privacy policy, terms, …) · full-screen hero (config/designs.php → b.heroes.Page),
+// the page's rich text in a reading column, its sections (half-bleed rows when they have a real
+// photo, text blocks otherwise), and a short "questions?" call to reception.
+import { computed } from 'vue';
 import Layout from '../Layout.vue';
-import { useB, plain } from '../composables/useB';
-import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
-import Frame from '../Components/Frame.vue';
-import Icon from '../Components/Icon.vue';
+import SectionTitle from '../Components/SectionTitle.vue';
+import MediaRow from '../Components/MediaRow.vue';
+import Button from '../Components/Button.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
+import { LIBRARY, isPlaceholder, localized } from '../media';
 
 const props = defineProps({
     page: { type: Object, default: () => ({}) },
@@ -14,84 +19,70 @@ const props = defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
-const { ml, locale, site, L } = useB();
+const heroImg = useHero();
+const { t, ml, locale, s, site, siteName } = useB();
 
-// Translatable fields arrive localised; older rows may still hold { en, mk, … } maps
-const text = (value) => (value && typeof value === 'object' ? value[locale.value] || value.en || Object.values(value)[0] || '' : value || '');
-const title = computed(() => text(props.page?.title) || site.value.site_name || '');
-const content = computed(() => text(props.page?.content));
-const list = computed(() => {
-    const source = props.sections && typeof props.sections === 'object' ? Object.values(props.sections) : [];
-    return source
-        .filter((s) => s && s.is_active !== false && (text(s.title) || text(s.content) || s.image))
-        .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+const title = computed(() => localized(props.page?.title, locale.value));
+const cleanHtml = (html) => String(html || '').replace(/<img\b[^>]*\bsrc=["']([^"']*)["'][^>]*>/gi, (tag, src) => (isPlaceholder(src) ? '' : tag));
+const content = computed(() => cleanHtml(localized(props.page?.content, locale.value)));
+
+const blocks = computed(() => {
+    const list = Array.isArray(props.sections) ? props.sections : Object.values(props.sections || {});
+    return list
+        .filter((section) => section && section.is_active !== false)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((section) => ({
+            id: section.id ?? section.key,
+            title: localized(section.title, locale.value),
+            subtitle: localized(section.subtitle, locale.value),
+            content: cleanHtml(localized(section.content, locale.value)),
+            image: isPlaceholder(section.image) ? '' : section.image,
+        }))
+        .filter((block) => block.title || block.content);
 });
 
-// Table of contents from the content's headings (long legal/info pages)
-const prose = ref(null);
-const toc = ref([]);
-const slug = (s, i) => `${plain(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 48) || 'section'}-${i + 1}`;
-const buildToc = () => {
-    const el = prose.value;
-    if (!el) { toc.value = []; return; }
-    toc.value = [...el.querySelectorAll('h2, h3')].map((h, i) => {
-        if (!h.id) h.id = slug(h.textContent, i);
-        return { id: h.id, text: h.textContent.trim(), level: h.tagName === 'H3' ? 3 : 2 };
-    }).filter((h) => h.text);
-};
-onMounted(buildToc);
-watch(content, () => nextTick(buildToc));
-
-const T = computed(() => ({
-    contents: ml({ en: 'Contents', mk: 'Содржина', sr: 'Sadržaj', tr: 'İçindekiler', sq: 'Përmbajtja' }),
+const copy = computed(() => ({
+    heroAlt: ml(LIBRARY.find((p) => p.src === 'img/library/bedroom-light.webp')?.alt || {}),
+    questions: ml({ en: 'Any questions?', mk: 'Имате прашања?', sr: 'Imate pitanja?', tr: 'Sorunuz mu var?', sq: 'Keni pyetje?' }),
+    questionsText: ml({ en: 'Write to us or call the reception, open around the clock.', mk: 'Пишете ни или јавете се на рецепцијата, која работи деноноќно.', sr: 'Pišite nam ili pozovite recepciju, koja radi non-stop.', tr: 'Bize yazın ya da 24 saat açık resepsiyonu arayın.', sq: 'Na shkruani ose telefononi recepsionin, të hapur gjatë gjithë kohës.' }),
 }));
 </script>
 
 <template>
     <Layout
-        :title="seo?.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
-        :noIndex="!!page?.noindex"
+        :title="seo?.title" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
     >
-        <PageHero image="img/library/bedroom-light.webp" :alt="title" :title="title" :eyebrow="site.site_name || ''" size="short" pos="50% 50%" />
+        <PageHero :image="heroImg(asset('img/library/bedroom-light.webp'))" :alt="copy.heroAlt" :label="siteName" :title="title || siteName"
+                  size="tall" position="50% 50%" mobile-position="62% 50%" />
 
-        <section class="b-section b-section--after-hero b-tone-night b-pg">
-            <div class="b-wrap b-grid">
-                <aside class="b-pg__aside" :class="{ 'has-toc': toc.length > 1 }">
-                    <nav v-if="toc.length > 1" class="b-pg__toc" :aria-label="T.contents">
-                        <p class="b-label b-muted">{{ T.contents }}</p>
-                        <ol>
-                            <li v-for="(h, i) in toc" :key="h.id" :class="{ 'is-sub': h.level === 3 }">
-                                <a :href="`#${h.id}`"><span>{{ h.text }}</span></a>
-                            </li>
-                        </ol>
-                    </nav>
-                    <p v-else class="b-kicker">{{ site.site_name }}</p>
-                </aside>
-                <div class="b-pg__main">
-                    <div v-if="content" ref="prose" class="b-prose b-pg__prose" v-html="content"></div>
-                </div>
-            </div>
+        <section v-if="content" class="b-section" :aria-label="title">
+            <div v-reveal class="b-container b-container--narrow b-prose b-pageprose b-reveal" v-html="content"></div>
         </section>
 
-        <section v-if="list.length" class="b-section b-tone-bone b-pg-secs">
-            <div class="b-wrap">
-                <div class="b-features">
-                    <article v-for="(section, i) in list" :key="section.id || i" class="b-feature" :class="{ 'b-feature--flip': i % 2, 'b-pg-sec--text': !section.image }">
-                        <div v-if="section.image" class="b-feature__media">
-                            <Frame :src="section.image" :alt="text(section.title) || title" ratio="4 / 3" sizes="(min-width: 1024px) 58vw, 100vw" reveal parallax round />
-                        </div>
-                        <div class="b-feature__body">
-                            <p v-if="text(section.subtitle)" class="b-kicker">{{ text(section.subtitle) }}</p>
-                            <h2 v-if="text(section.title)" v-reveal class="b-feature__title">{{ text(section.title) }}</h2>
-                            <div v-if="text(section.content)" v-reveal class="b-prose" style="--d: 1" v-html="text(section.content)"></div>
-                        </div>
-                    </article>
+        <template v-if="blocks.length">
+            <section class="b-section b-pageblocks" :class="{ 'b-section--top-0': content }" :aria-label="title">
+                <template v-for="(block, i) in blocks" :key="block.id">
+                    <MediaRow v-if="block.image" :src="block.image" :alt="block.title" :flip="i % 2 === 1">
+                        <p v-if="block.subtitle" class="b-label">{{ block.subtitle }}</p>
+                        <h2 v-if="block.title" class="b-h2">{{ block.title }}</h2>
+                        <span class="b-rule" aria-hidden="true"></span>
+                        <div class="b-prose" v-html="block.content"></div>
+                    </MediaRow>
+                    <div v-else class="b-container b-container--narrow b-pageblock">
+                        <SectionTitle v-if="block.title" :label="block.subtitle" :title="block.title" />
+                        <div v-reveal class="b-prose b-reveal" v-html="block.content"></div>
+                    </div>
+                </template>
+            </section>
+        </template>
+
+        <section class="b-section b-section--coal b-center" aria-labelledby="b-page-questions">
+            <div class="b-container b-container--narrow">
+                <SectionTitle id="b-page-questions" :label="s.reception247" :title="copy.questions" :text="copy.questionsText" align="center" />
+                <div v-reveal="{ delay: 200 }" class="b-actions b-actions--center b-reveal" style="margin-top: 40px">
+                    <Button href="/contacts" variant="sand">{{ t('nav.contact') }}</Button>
+                    <Button v-if="site.contact?.phone" :href="site.contact.phone_href" variant="link">{{ site.contact.phone }}</Button>
                 </div>
             </div>
         </section>
@@ -99,42 +90,41 @@ const T = computed(() => ({
 </template>
 
 <style>
-.b-pg .b-grid { row-gap: clamp(32px, 5vw, 56px); }
-.b-pg__aside { display: grid; gap: 18px; align-content: start; }
-@media (min-width: 1024px) {
-    .b-pg__aside { grid-column: 1 / span 3; position: sticky; top: calc(var(--b-header-h) + 32px); align-self: start; }
-    .b-pg__main { grid-column: 5 / span 7; }
+/* ───────────── Generic page (design B) ───────────── */
+.b-site .b-pageprose {
+    font-size: 17px;
+    line-height: 1.85;
 }
-.b-pg__toc { display: grid; gap: 14px; }
-.b-pg__toc ol { border-top: 1px solid var(--b-line); }
-.b-pg__toc li { border-bottom: 1px solid var(--b-line); }
-.b-pg__toc a { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 8px; padding: 10px 0; font-size: 0.9375rem; line-height: 1.35; color: var(--b-fg-soft); transition: color var(--b-dur-fast) var(--b-ease); }
-.b-pg__toc li.is-sub a { padding-left: 1rem; font-size: 0.875rem; }
-@media (hover: hover) { .b-pg__toc a:hover { color: var(--b-sun); } }
-.b-pg__prose { max-width: 68ch; font-size: clamp(1.0625rem, 1.15vw, 1.1875rem); line-height: 1.7; }
-.b-pg__prose :is(h2, h3) { scroll-margin-top: calc(var(--b-header-h) + 24px); }
-.b-pg__prose h2 { font-size: var(--b-fs-h3); }
-.b-pg__prose h3 { font-size: var(--b-fs-h4); }
-.b-pg__prose img { width: 100%; height: auto; margin-block: 1.5em; border-radius: var(--b-r); }
-.b-pg__prose table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
-.b-pg__prose th,
-.b-pg__prose td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--b-line); text-align: left; vertical-align: top; }
-.b-pg__prose th { font-family: var(--b-font-mono); font-size: var(--b-fs-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--b-fg-muted); }
-
-.b-pg-sec__num {
-    position: absolute;
-    z-index: 2;
-    right: clamp(12px, 2vw, 28px);
-    bottom: 0;
-    translate: 0 42%;
-    font-family: var(--b-font-display);
-    font-size: clamp(4.5rem, 12vw, 12rem);
-    font-weight: 200;
-    line-height: 0.8;
-    letter-spacing: -0.07em;
-    color: var(--b-night);
-    pointer-events: none;
+.b-site .b-pageprose :where(h2) {
+    margin-top: 2.2em;
+    padding-top: 1.4em;
+    border-top: 1px solid var(--b-line);
+    font-size: clamp(20px, 1.8vw, 26px);
+    font-weight: 300;
+    letter-spacing: 0.14em;
 }
-.b-feature--flip .b-pg-sec__num { right: auto; left: clamp(12px, 2vw, 28px); }
-@media (min-width: 1024px) { .b-pg-sec--text { grid-template-columns: minmax(0, 1fr); } .b-pg-sec--text .b-feature__body { max-width: 62ch; } }
+.b-site .b-pageprose :where(h3) {
+    margin-top: 1.8em;
+    font-size: 13px;
+    font-weight: 450;
+    letter-spacing: 0.26em;
+    color: var(--b-sand);
+}
+.b-site .b-pageprose > :first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+.b-site .b-pageprose :where(img) {
+    width: 100%;
+    height: auto;
+}
+.b-site .b-pageblock + .b-pageblock,
+.b-site .b-pageblocks .b-roomrow + .b-pageblock,
+.b-site .b-pageblock + .b-roomrow {
+    margin-top: clamp(72px, 8vw, 128px);
+}
+.b-site .b-pageblock .b-prose {
+    margin-top: 8px;
+}
 </style>

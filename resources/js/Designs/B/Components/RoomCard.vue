@@ -1,37 +1,24 @@
 <script setup>
-// Dark room card: photo, name, size · guests and the price (only when the room has one).
-// Use inside a Rail or a grid.
-//   <RoomCard :room="room" :index="i + 1" />
-//   <RoomCard :room="room" :index="2" :href="`/rooms/${room.slug}?${query}`" sizes="(min-width: 1024px) 30vw, 80vw" />
-import { computed } from 'vue';
+// Portrait room card (related rooms, short lists): photo 4:5, m² · guests, name, "From €".
 import { Link } from '@inertiajs/vue3';
-import { responsiveImage } from '@/composables/useResponsiveImage';
-import { useB } from '../composables/useB';
+import Frame from './Frame.vue';
+import RoomMeta from './RoomMeta.vue';
+import { useB } from '../lib';
 
-const props = defineProps({
+defineProps({
     room: { type: Object, required: true },
-    index: { type: Number, default: 1 },
-    href: { type: String, default: null },
-    sizes: { type: String, default: '(min-width: 1024px) 30vw, 80vw' },
-    tag: { type: String, default: 'h3' },
+    level: { type: Number, default: 3 },
 });
-
-const { L, roomPrice, roomSpecs } = useB();
-const price = computed(() => roomPrice(props.room));
-const image = computed(() => responsiveImage(props.room.featured_image, props.sizes));
+const { s, price } = useB();
 </script>
 
 <template>
-    <Link :href="href || `/rooms/${room.slug}`" class="b-room">
-        <div class="b-room__media">
-            <img v-defer loading="lazy" decoding="async" v-bind="image" :alt="room.name" width="600" height="660">
-        </div>
-        <div class="b-room__body">
-            <component :is="tag" class="b-room__name">{{ room.name }}</component>
-            <p class="b-room__specs">
-                <template v-for="(spec, i) in roomSpecs(room).slice(0, 2)" :key="spec.icon"><span v-if="i" aria-hidden="true"> · </span><span class="b-sr">{{ spec.label }}: </span>{{ spec.text }}</template>
-            </p>
-            <p v-if="price" class="b-room__price">{{ L.from }} {{ price }} <span>{{ L.perNight }}</span></p>
+    <Link :href="`/rooms/${room.slug}`" class="b-roomcard">
+        <Frame :src="room.featured_image" :alt="room.name" sizes="(min-width: 768px) 32vw, 100vw" position="50% 50%" />
+        <div class="b-roomcard__body">
+            <p class="b-label"><RoomMeta :room="room" /></p>
+            <component :is="`h${level}`" class="b-roomcard__name">{{ room.name }}</component>
+            <p class="b-meta">{{ s.from }} €{{ price(room) }} / {{ s.night }}</p>
         </div>
     </Link>
 </template>

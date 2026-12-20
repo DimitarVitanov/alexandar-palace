@@ -1,19 +1,13 @@
 <script setup>
-// Design A page shell: SEO tags, header + overlay menu, the page, the availability panel
-// (like classic's BookingSection), footer, and the phone booking bar.
-// Same SEO props as the classic Layout (resources/js/Components/Frontend/Layout.vue), passed
-// straight to SeoHead, so pages pass title/description/schema exactly as in classic.
+// Design A ("Grand Luxury") page layout: SEO tags, fixed header + menu overlay, footer.
+// Same SEO props as the classic Layout (pass them straight through from the page's `seo`).
 import '../../../css/designs/a.css';
-import { ref } from 'vue';
-import { usePage } from '@inertiajs/vue3';
-import { useLocale } from '@/composables/useLocale';
 import SeoHead from '@/Components/Frontend/SeoHead.vue';
 import SiteHeader from './Components/SiteHeader.vue';
-import MenuOverlay from './Components/MenuOverlay.vue';
 import SiteFooter from './Components/SiteFooter.vue';
-import MobileBookingBar from './Components/MobileBookingBar.vue';
-import BookingPanel from './Components/BookingPanel.vue';
-import { S } from './lib/strings';
+import { useLocale } from '@/composables/useLocale';
+
+const { ml } = useLocale();
 
 defineProps({
     title: { type: String, default: '' },
@@ -31,19 +25,11 @@ defineProps({
     modifiedTime: { type: String, default: '' },
     section: { type: String, default: '' },
     tags: { type: Array, default: () => [] },
-    // Classic semantics: the availability panel shows before the footer unless hidden
+    // Kept for API parity with the classic Layout; Design A has no generic booking strip
     hideBookingSection: { type: Boolean, default: false },
-    // Pages without a dark full-bleed hero start with the solid (paper) header
-    solidHeader: { type: Boolean, default: false },
-    // The phone booking bar (hide it on the reservation page itself)
-    mobileBar: { type: Boolean, default: true },
+    // false for pages without a photo hero: the header is solid from the start
+    transparentHeader: { type: Boolean, default: true },
 });
-
-const { ml } = useLocale();
-const page = usePage();
-const preview = Boolean(page.props.design?.preview);
-const menu = ref(null);
-const menuOpen = ref(false);
 </script>
 
 <template>
@@ -51,23 +37,15 @@ const menuOpen = ref(false);
         :title="title" :description="description" :keywords="keywords" :image="image" :canonical="canonical"
         :alternate-urls="alternateUrls" :no-index="noIndex" :og-type="ogType" :schema="schema" :author="author"
         :published-time="publishedTime" :modified-time="modifiedTime" :section="section" :tags="tags"
-        theme-color="#2F3A2F"
+        theme-color="#0F1C2E"
     />
 
-    <div class="a-site" :class="{ 'is-preview': preview }">
-        <a class="a-skip" href="#main">{{ ml(S.skip) }}</a>
-
-        <SiteHeader :solid="solidHeader" :menu-open="menuOpen" @menu="menu?.open()" />
-        <MenuOverlay ref="menu" @toggle="menuOpen = $event" />
-
-        <main id="main" tabindex="-1">
+    <div class="a-site">
+        <a href="#a-main" class="a-skip">{{ ml({ en: 'Skip to content', mk: 'Прескокни до содржината', sr: 'Preskoči na sadržaj', tr: 'İçeriğe geç', sq: 'Kalo te përmbajtja' }) }}</a>
+        <SiteHeader :transparent="transparentHeader" />
+        <main id="a-main" class="a-main" :class="{ 'a-main--offset': !transparentHeader }" tabindex="-1">
             <slot />
         </main>
-
-        <BookingPanel v-if="!hideBookingSection" />
-
         <SiteFooter />
-
-        <MobileBookingBar v-if="mobileBar" />
     </div>
 </template>

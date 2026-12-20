@@ -1,26 +1,23 @@
 <script setup>
-import { computed, ref } from 'vue';
+// Design A · a room or suite. Same props as classic Rooms/Show (RoomController@show).
+import { ref, computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import SectionHeading from '@/Designs/A/Components/SectionHeading.vue';
+import RoomCard from '@/Designs/A/Components/RoomCard.vue';
+import Lightbox from '@/Designs/A/Components/Lightbox.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useLocale } from '@/composables/useLocale';
-import { useOnlineBooking } from '@/composables/useOnlineBooking';
 import { useSite } from '@/composables/useSite';
-import Layout from '../../Layout.vue';
-import PageHero from '../../Components/PageHero.vue';
-import ALink from '../../Components/ALink.vue';
-import Heading from '../../Components/Heading.vue';
-import Icon from '../../Components/Icon.vue';
-import ImageFrame from '../../Components/ImageFrame.vue';
-import Lightbox from '../../Components/Lightbox.vue';
-import Rail from '../../Components/Rail.vue';
-import RoomCard from '../../Components/RoomCard.vue';
-import SectionHead from '../../Components/SectionHead.vue';
-import TextLink from '../../Components/TextLink.vue';
-import { formatPrice } from '../../lib/format';
-import { amenityLabel, bedLabel, guestsLabel, hasPrice, roomLead, viewLabel } from '../../lib/rooms';
-import { effectivePrice } from '@/utils/roomPrice';
-import { vReveal } from '../../lib/motion';
-import { S } from '../../lib/strings';
+import { useOnlineBooking } from '@/composables/useOnlineBooking';
+import { img } from '@/Designs/A/lib/media';
+import { useRoomText } from '@/Designs/A/lib/rooms';
+import { useCopy } from '@/Designs/A/lib/copy';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 const props = defineProps({
     room: { type: Object, required: true },
@@ -29,39 +26,32 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-const { locale, ml } = useLocale();
-const { onlineBooking, comingSoon } = useOnlineBooking();
-const site = useSite();
+const { ml } = useLocale();
 const page = usePage();
+const site = useSite();
+const copy = useCopy();
+const r = useRoomText();
+const { onlineBooking } = useOnlineBooking();
 
+const hotel = computed(() => site.value.hotel || {});
 const bookingHref = computed(() => {
     const query = new URLSearchParams(page.url.split('?')[1] || '');
     query.set('room', props.room.slug);
-    query.delete('locale');
-    query.delete('design');
     return `/booking?${query.toString()}`;
 });
 
-const price = computed(() => (hasPrice(props.room) ? formatPrice(effectivePrice(props.room)) : ''));
-const short = computed(() => roomLead(props.room, locale.value, ml));
-const heroLabel = computed(() => [props.room.bed_type ? bedLabel(props.room.bed_type, ml) : '', props.room.view_type ? viewLabel(props.room.view_type, ml) : ''].filter(Boolean).join(' · '));
+const amenities = computed(() => (props.room.amenities || []).map(r.amenity));
+const gallery = computed(() => (props.room.gallery_images || []).filter(Boolean));
+const mosaic = computed(() => gallery.value.slice(0, 5));
+const lightboxImages = computed(() => gallery.value.map((path, i) => ({ ...img(path, '100vw'), alt: `${props.room.name} · ${i + 1}` })));
+const open = ref(null);
 
 const facts = computed(() => [
-    props.room.square_meters ? { label: ml({ en: 'Size', mk: 'Површина', sr: 'Veličina', tr: 'Boyut', sq: 'Madhësia' }), value: `${props.room.square_meters} m²` } : null,
-    props.room.bed_type ? { label: ml({ en: 'Bed', mk: 'Кревет', sr: 'Krevet', tr: 'Yatak', sq: 'Shtrat' }), value: bedLabel(props.room.bed_type, ml) } : null,
-    props.room.max_guests ? { label: ml({ en: 'Guests', mk: 'Гости', sr: 'Gosti', tr: 'Misafirler', sq: 'Mysafirë' }), value: guestsLabel(props.room.max_guests, ml) } : null,
-    props.room.bedrooms ? { label: ml({ en: 'Bedrooms', mk: 'Спални', sr: 'Spavaće Sobe', tr: 'Yatak Odası', sq: 'Dhoma Gjumi' }), value: props.room.bedrooms } : null,
-    props.room.bathrooms ? { label: ml({ en: 'Bathrooms', mk: 'Бањи', sr: 'Kupatila', tr: 'Banyo', sq: 'Banjo' }), value: props.room.bathrooms } : null,
-    props.room.view_type ? { label: ml(S.view), value: viewLabel(props.room.view_type, ml) } : null,
-    price.value ? { label: ml({ en: 'Price', mk: 'Цена', sr: 'Cena', tr: 'Fiyat', sq: 'Çmimi' }), value: `€${price.value} / ${ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' })}` } : null,
-].filter(Boolean));
-
-const amenities = computed(() => (props.room.amenities || []).map((a) => amenityLabel(a, ml)));
-
-const gallery = computed(() => (props.room.gallery_images || []).filter(Boolean).map((src, i) => ({ src, alt: `${props.room.name} — ${ml(S.photo)} ${i + 1}` })));
-const mosaic = computed(() => gallery.value.slice(0, 4));
-const lightbox = ref(null);
-const priceLine = (p) => ml({ en: `From €${p} / night`, mk: `Од €${p} / ноќ`, sr: `Od €${p} / noć`, tr: `Gecelik €${p}'dan itibaren`, sq: `Nga €${p} / natë` });
+    props.room.square_meters && { icon: 'area', label: ml({ en: 'Size', mk: 'Површина', sr: 'Veličina', tr: 'Büyüklük', sq: 'Madhësia' }), value: r.size(props.room) },
+    props.room.max_guests && { icon: 'guests', label: ml({ en: 'Guests', mk: 'Гости', sr: 'Gosti', tr: 'Misafir', sq: 'Mysafirë' }), value: r.guests(props.room.max_guests) },
+    props.room.bed_type && { icon: 'bed', label: ml({ en: 'Bed', mk: 'Кревет', sr: 'Krevet', tr: 'Yatak', sq: 'Shtrati' }), value: r.bed(props.room) },
+    props.room.bathrooms && { icon: 'bath', label: ml({ en: 'Bathrooms', mk: 'Бањи', sr: 'Kupatila', tr: 'Banyo', sq: 'Banjo' }), value: String(props.room.bathrooms) },
+].filter(Boolean).slice(0, 4));
 </script>
 
 <template>
@@ -73,170 +63,114 @@ const priceLine = (p) => ml({ en: `From €${p} / night`, mk: `Од €${p} / н
         :canonical="seo.canonical"
         :schema="seo.schema"
         :alternate-urls="seo.alternateUrls"
-        :hide-booking-section="true"
     >
         <PageHero
-            :key="room.id"
-            :src="room.featured_image"
+            :image="room.featured_image"
             :alt="room.name"
-            :label="heroLabel || t('home.rooms_small')"
+            :label="r.kind(room)"
             :title="room.name"
-            :vt="`room-${room.slug}`"
-        >
-            <template #aside>
-                <p v-if="price" class="show-hero__price"><span class="a-label">{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }}</span> <span class="a-num">€{{ price }}</span> <span class="a-label">/ {{ ml({ en: 'night', mk: 'ноќ', sr: 'noć', tr: 'gece', sq: 'natë' }) }}</span></p>
-                <a v-if="onlineBooking" :href="bookingHref" class="a-btn a-btn--light">{{ ml({ en: 'Book This Room', mk: 'Резервирај', sr: 'Rezerviši Ovu Sobu', tr: 'Bu Odayı Rezerve Et', sq: 'Rezervo Këtë Dhomë' }) }}</a>
-                <ALink v-else href="/contacts" class="a-btn a-btn--light">{{ ml(S.enquire) }}</ALink>
-            </template>
-        </PageHero>
+            :text="r.short(room)"
+            :crumbs="[{ label: t('home.rooms_title'), href: '/rooms' }, { label: room.name }]"
+        />
+
+        <!-- Key facts -->
+        <div class="a-overlap">
+            <div class="a-container">
+                <div class="a-facts">
+                    <div v-for="f in facts" :key="f.icon" class="a-facts__item">
+                        <Icon :name="f.icon" :size="26" :stroke="1.2" />
+                        <div><small>{{ f.label }}</small><strong>{{ f.value }}</strong></div>
+                    </div>
+                    <div class="a-facts__cta">
+                        <p class="a-price"><span class="a-price__from">{{ copy.from }}</span> <strong>€{{ r.price(room) }}</strong> <span class="a-price__unit">/ {{ copy.night }}</span></p>
+                        <Button v-if="onlineBooking" :href="bookingHref" variant="gold" size="sm">{{ copy.bookNow }}</Button>
+                        <Button v-else href="/contacts" variant="gold" size="sm">{{ copy.enquire }}</Button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Overview -->
-        <section class="a-section a-tone-paper show-overview" aria-labelledby="overview-title">
-            <div class="a-wrap a-grid">
-                <aside class="a-col show-facts" :aria-label="room.name">
-                    <dl>
-                        <div v-for="fact in facts" :key="fact.label" class="show-facts__row">
-                            <dt class="a-label">{{ fact.label }}</dt>
-                            <dd>{{ fact.value }}</dd>
-                        </div>
-                    </dl>
-                </aside>
-                <div class="a-col show-overview__text">
-                    <h2 id="overview-title" class="a-label">{{ ml(S.theRoom) }}</h2>
-                    <Heading v-if="short" as="p" :text="short" size="h3" class="show-overview__title" />
-                    <div v-if="room.description" v-reveal class="a-prose show-overview__prose" v-html="room.description"></div>
+        <section class="a-section a-section--after-overlap a-bg-white" aria-labelledby="a-overview-title">
+            <div class="a-container">
+                <div class="a-split a-split--wide">
+                    <div v-reveal>
+                        <p class="a-label">{{ ml({ en: 'Overview', mk: 'Преглед', sr: 'Pregled', tr: 'Genel bakış', sq: 'Përmbledhje' }) }}</p>
+                        <h2 id="a-overview-title" class="a-h2">{{ ml({ en: `About the ${r.isSuite(room) ? 'suite' : 'room'}`, mk: r.isSuite(room) ? 'За апартманот' : 'За собата', sr: r.isSuite(room) ? 'O apartmanu' : 'O sobi', tr: r.isSuite(room) ? 'Süit hakkında' : 'Oda hakkında', sq: r.isSuite(room) ? 'Rreth suitës' : 'Rreth dhomës' }) }}</h2>
+                        <div class="a-prose" style="margin-top: 32px" v-html="room.description"></div>
+                    </div>
+                    <aside class="a-aside a-aside--sticky" v-reveal="1">
+                        <p class="a-label a-label--light">{{ copy.reservations }}</p>
+                        <h2 class="a-aside__title">{{ room.name }}</h2>
+                        <p class="a-price"><span class="a-price__from">{{ copy.from }}</span> <strong>€{{ r.price(room) }}</strong> <span class="a-price__unit">/ {{ copy.night }}</span></p>
+                        <ul class="a-aside__list">
+                            <li><span>{{ copy.checkIn }}</span><strong>{{ copy.checkInFrom }} {{ hotel.checkin_time || '14:00' }}</strong></li>
+                            <li><span>{{ copy.checkOut }}</span><strong>{{ copy.checkOutUntil }} {{ hotel.checkout_time || '11:00' }}</strong></li>
+                            <li v-if="room.max_guests"><span>{{ ml({ en: 'Guests', mk: 'Гости', sr: 'Gosti', tr: 'Misafir', sq: 'Mysafirë' }) }}</span><strong>{{ r.guests(room.max_guests) }}</strong></li>
+                        </ul>
+                        <Button v-if="onlineBooking" :href="bookingHref" variant="gold" block arrow>{{ ml({ en: 'Book this room', mk: 'Резервирајте ја собата', sr: 'Rezervišite ovu sobu', tr: 'Bu odayı rezerve edin', sq: 'Rezervoni këtë dhomë' }) }}</Button>
+                        <Button v-else href="/contacts" variant="gold" block arrow>{{ copy.sendEnquiry }}</Button>
+                        <p v-if="!onlineBooking" class="a-aside__note">{{ ml({ en: 'Online reservations are coming soon. Until then, our team will arrange your stay by phone or email.', mk: 'Онлајн резервациите наскоро. Дотогаш, нашиот тим ќе го организира вашиот престој преку телефон или е-пошта.', sr: 'Online rezervacije uskoro. Do tada će naš tim organizovati vaš boravak telefonom ili e-poštom.', tr: 'Online rezervasyon çok yakında. O zamana kadar ekibimiz konaklamanızı telefon veya e-posta ile ayarlar.', sq: 'Rezervimet online së shpejti. Deri atëherë, ekipi ynë do ta organizojë qëndrimin tuaj me telefon ose email.' }) }}</p>
+                        <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="a-aside__phone"><Icon name="phone" :size="20" :stroke="1.3" />{{ site.contact.phone }}</a>
+                    </aside>
                 </div>
             </div>
-        </section>
-
-        <!-- Gallery -->
-        <section v-if="gallery.length" class="a-section a-section--flush-top a-tone-paper show-gallery" :aria-label="ml(S.gallery)">
-            <div class="a-wrap">
-                <div class="show-mosaic" :class="`has-${mosaic.length}`">
-                    <button
-                        v-for="(image, i) in mosaic"
-                        :key="image.src"
-                        type="button"
-                        class="show-mosaic__item"
-                        :aria-label="`${ml(S.viewPhotos)} — ${image.alt}`"
-                        @click="lightbox?.open(i)"
-                    >
-                        <ImageFrame :src="image.src" alt="" :ratio="i === 0 ? '3/2' : '4/5'" :sizes="i === 0 ? '(min-width: 900px) 60vw, 100vw' : '(min-width: 900px) 30vw, 50vw'" :parallax="i === 0" />
-                    </button>
-                </div>
-                <div class="show-gallery__foot">
-                    <button type="button" class="a-link" @click="lightbox?.open(0)">
-                        <span>{{ ml(S.viewPhotos) }} ({{ gallery.length }})</span>
-                        <Icon name="arrow" />
-                    </button>
-                </div>
-            </div>
-            <Lightbox ref="lightbox" :images="gallery" :label="room.name" />
         </section>
 
         <!-- Amenities -->
-        <section v-if="amenities.length" class="a-section a-tone-stone show-amenities" aria-labelledby="amenities-title">
-            <div class="a-wrap a-grid">
-                <div class="a-col" style="--W: 4">
-                    <SectionHead :label="room.name" :title="ml({ en: 'Amenities', mk: 'Удобности', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Pajisje' })" heading-id="amenities-title" />
-                </div>
-                <ul v-reveal:stagger class="a-col show-amenities__list" style="--S: 6; --W: 7">
-                    <li v-for="label in amenities" :key="label">
-                        <span>{{ label }}</span>
-                    </li>
+        <section v-if="amenities.length" class="a-section a-section--tight a-bg-ivory" aria-labelledby="a-amenities-title">
+            <div class="a-container">
+                <SectionHeading :label="ml({ en: 'In your room', mk: 'Во вашата соба', sr: 'U vašoj sobi', tr: 'Odanızda', sq: 'Në dhomën tuaj' })" size="md">
+                    <template #title><span id="a-amenities-title">{{ ml({ en: 'Amenities & services', mk: 'Удобности и услуги', sr: 'Sadržaji i usluge', tr: 'Olanaklar ve hizmetler', sq: 'Pajisje dhe shërbime' }) }}</span></template>
+                </SectionHeading>
+                <ul class="a-amenities">
+                    <li v-for="(a, i) in amenities" :key="a.key" v-reveal="i % 4"><Icon :name="a.icon" :size="24" :stroke="1.2" />{{ a.label }}</li>
                 </ul>
             </div>
         </section>
 
-        <!-- Book -->
-        <section class="a-section a-tone-cypress show-cta" aria-labelledby="cta-title">
-            <div class="a-wrap a-grid">
-                <div class="a-col" style="--W: 7">
-                    <p v-reveal class="a-label">{{ onlineBooking ? ml({ en: 'Book Now', mk: 'Резервирајте Сега', sr: 'Rezerviši Sada', tr: 'Hemen Rezervasyon Yap', sq: 'Rezervo Tani' }) : comingSoon.title }}</p>
-                    <Heading id="cta-title" :text="room.name" size="h1" class="show-cta__title" />
-                    <p v-if="price" v-reveal="120" class="a-lead show-cta__price">{{ priceLine(price) }}</p>
+        <!-- Gallery -->
+        <section v-if="gallery.length" class="a-section a-bg-white" aria-labelledby="a-gallery-title">
+            <div class="a-container">
+                <SectionHeading align="split" :label="t('nav.gallery')">
+                    <template #title><span id="a-gallery-title">{{ ml({ en: 'A look inside', mk: 'Поглед одвнатре', sr: 'Pogled iznutra', tr: 'İçeriden bir bakış', sq: 'Një vështrim brenda' }) }}</span></template>
+                    <template #actions>
+                        <Button variant="link" arrow @click="open = 0">{{ ml({ en: `View all photos (${gallery.length})`, mk: `Сите фотографии (${gallery.length})`, sr: `Sve fotografije (${gallery.length})`, tr: `Tüm fotoğraflar (${gallery.length})`, sq: `Të gjitha fotot (${gallery.length})` }) }}</Button>
+                    </template>
+                </SectionHeading>
+                <div class="a-mosaic">
+                    <button v-for="(path, i) in mosaic" :key="path + i" type="button" class="a-mosaic__item" :aria-label="`${room.name} · ${i + 1} / ${gallery.length}`" @click="open = i" v-reveal="i">
+                        <img v-defer v-bind="img(path, i === 0 ? '(min-width: 900px) 50vw, 100vw' : '(min-width: 900px) 25vw, 50vw')" alt="" loading="lazy" decoding="async">
+                        <span v-if="i === mosaic.length - 1 && gallery.length > mosaic.length" class="a-mosaic__more">+{{ gallery.length - mosaic.length }}</span>
+                    </button>
                 </div>
-                <div class="a-col show-cta__actions" style="--S: 9; --W: 4">
-                    <p v-if="!onlineBooking" v-reveal class="a-muted">{{ comingSoon.text }}</p>
-                    <a v-if="onlineBooking" v-reveal="160" :href="bookingHref" class="a-btn a-btn--solid">{{ ml({ en: 'Book This Room', mk: 'Резервирај', sr: 'Rezerviši Ovu Sobu', tr: 'Bu Odayı Rezerve Et', sq: 'Rezervo Këtë Dhomë' }) }} <Icon name="arrow" /></a>
-                    <ALink v-else v-reveal="160" href="/contacts" class="a-btn a-btn--solid">{{ comingSoon.contact }} <Icon name="arrow" /></ALink>
-                    <a v-if="site.contact?.phone" v-reveal="220" :href="site.contact.phone_href" class="show-cta__phone">
-                        <span class="a-label">{{ comingSoon.phoneLabel }}</span>
-                        <span class="a-h4">{{ site.contact.phone }}</span>
-                    </a>
-                </div>
+                <Lightbox v-model="open" :images="lightboxImages" />
             </div>
         </section>
 
         <!-- Other rooms -->
-        <section v-if="relatedRooms.length" class="a-section a-tone-paper show-related" aria-labelledby="related-title">
-            <div class="a-wrap">
-                <SectionHead
-                    :title="ml({ en: 'Other rooms & suites', mk: 'Други соби и апартмани', sr: 'Druge sobe i apartmani', tr: 'Diğer oda ve süitler', sq: 'Dhoma dhe suita të tjera' })"
-                    heading-id="related-title"
-                >
-                    <template #aside><TextLink href="/rooms">{{ t('home.view_all_rooms') }}</TextLink></template>
-                </SectionHead>
+        <section v-if="relatedRooms.length" class="a-section a-bg-ivory" aria-labelledby="a-related-title">
+            <div class="a-container">
+                <SectionHeading align="split" :label="ml({ en: 'More options', mk: 'Повеќе опции', sr: 'Više opcija', tr: 'Diğer seçenekler', sq: 'Më shumë opsione' })">
+                    <template #title><span id="a-related-title">{{ ml({ en: 'Other rooms & suites', mk: 'Други соби и апартмани', sr: 'Druge sobe i apartmani', tr: 'Diğer oda ve süitler', sq: 'Dhoma dhe suita të tjera' }) }}</span></template>
+                    <template #actions><Button href="/rooms" variant="link" arrow>{{ t('home.view_all_rooms') }}</Button></template>
+                </SectionHeading>
+                <div class="a-grid-3">
+                    <div v-for="(related, i) in relatedRooms.slice(0, 3)" :key="related.id" v-reveal="i">
+                        <RoomCard :room="related" />
+                    </div>
+                </div>
             </div>
-            <Rail class="show-related__rail" :label="t('home.rooms_title')">
-                <li v-for="related in relatedRooms.slice(0, 3)" :key="related.id">
-                    <RoomCard :room="related" />
-                </li>
-            </Rail>
         </section>
+
+        <CtaBand
+            :label="copy.reservations"
+            :title="onlineBooking ? ml({ en: `Reserve the ${room.name}`, mk: `Резервирајте: ${room.name}`, sr: `Rezervišite: ${room.name}`, tr: `${room.name} için rezervasyon`, sq: `Rezervoni: ${room.name}` }) : ml({ en: 'Plan your stay with us', mk: 'Планирајте го престојот со нас', sr: 'Isplanirajte boravak sa nama', tr: 'Konaklamanızı bizimle planlayın', sq: 'Planifikoni qëndrimin me ne' })"
+            :text="ml({ en: `From €${r.price(room)} per night. Our reception is open 24/7.`, mk: `Од €${r.price(room)} за ноќ. Нашата рецепција е отворена 24/7.`, sr: `Od €${r.price(room)} po noći. Naša recepcija radi 24/7.`, tr: `Fiyatlar gecelik €${r.price(room)} ile başlar. Resepsiyonumuz 7/24 açıktır.`, sq: `Nga €${r.price(room)} për natë. Recepsioni ynë është i hapur 24/7.` })"
+        >
+            <Button v-if="onlineBooking" :href="bookingHref" variant="gold" arrow>{{ copy.bookNow }}</Button>
+            <Button v-else-if="site.contact?.phone" :href="site.contact.phone_href" variant="gold" icon="phone">{{ site.contact.phone }}</Button>
+            <Button href="/contacts" variant="light">{{ copy.contactUs }}</Button>
+        </CtaBand>
     </Layout>
 </template>
-
-<style scoped>
-.show-hero__price { display: flex; align-items: baseline; gap: 10px; }
-.show-hero__price .a-num { font-size: clamp(2rem, 1.6rem + 1.6vw, 3.25rem); line-height: 1; color: var(--a-paper); }
-
-.show-overview .a-grid { row-gap: 56px; }
-.show-facts { order: 2; }
-.show-facts dl { border-top: 1px solid var(--a-rule); }
-.show-facts__row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--a-rule); }
-.show-facts__row dd { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 340; font-size: 1.1875rem; text-align: right; }
-.show-overview__text { display: grid; gap: 24px; }
-.show-overview__title { max-width: 22em; font-size: clamp(1.625rem, 1.3rem + 1.3vw, 2.625rem); line-height: 1.16; }
-.show-overview__prose { margin-top: 12px; column-gap: var(--a-gap); }
-@media (min-width: 900px) {
-    .show-facts { order: 0; grid-column: 1 / span 3; align-self: start; position: sticky; top: calc(var(--a-header-h) + 32px); }
-    .show-overview__text { grid-column: 5 / span 8; }
-}
-@media (min-width: 1200px) {
-    .show-overview__prose { max-width: none; columns: 2; }
-    .show-overview__prose :deep(p) { break-inside: avoid; }
-}
-
-.show-mosaic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-gap); align-items: start; }
-.show-mosaic__item { display: block; padding: 0; cursor: zoom-in; text-align: left; }
-.show-mosaic__item:first-child { grid-column: 1 / -1; }
-.show-mosaic__item:nth-child(3) { margin-top: 48px; }
-.show-mosaic__item :deep(.a-frame__layer) { transition: transform 1.4s var(--a-ease); }
-.show-mosaic__item:hover :deep(.a-frame__layer) { transform: scale(1.03); }
-.show-mosaic.has-2 .show-mosaic__item:nth-child(2) { grid-column: 1 / -1; }
-@media (max-width: 899px) { .show-mosaic__item:nth-child(4) { display: none; } }
-@media (min-width: 900px) {
-    .show-mosaic { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-    .show-mosaic__item:nth-child(1) { grid-column: 1 / span 8; }
-    .show-mosaic__item:nth-child(2) { grid-column: 9 / span 4; margin-top: clamp(64px, 8vw, 140px); }
-    .show-mosaic__item:nth-child(3) { grid-column: 2 / span 4; margin-top: clamp(40px, 5vw, 96px); }
-    .show-mosaic__item:nth-child(4) { grid-column: 7 / span 6; margin-top: clamp(120px, 14vw, 240px); }
-    .show-mosaic__item:nth-child(4) :deep(.a-frame__box) { aspect-ratio: 3 / 2; }
-    .show-mosaic.has-2 .show-mosaic__item:nth-child(2) { grid-column: 9 / span 4; }
-}
-.show-gallery__foot { display: flex; justify-content: flex-end; margin-top: 40px; }
-
-.show-amenities .a-grid { row-gap: 40px; }
-.show-amenities__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--a-gap); }
-.show-amenities__list li { display: flex; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--a-rule); }
-@media (min-width: 1200px) { .show-amenities__list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-
-.show-cta .a-grid { row-gap: 40px; align-items: end; }
-.show-cta__title { margin-top: 18px; }
-.show-cta__price { margin-top: 22px; color: var(--a-fg-muted); }
-.show-cta__actions { display: grid; gap: 24px; justify-items: start; }
-.show-cta__phone { display: grid; gap: 6px; color: var(--a-fg); }
-
-.show-related__rail { margin-top: clamp(40px, 4vw, 72px); }
-</style>

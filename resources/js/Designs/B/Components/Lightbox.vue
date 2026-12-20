@@ -1,60 +1,72 @@
 <script setup>
-// Full-screen image viewer on a modal <dialog> (Esc closes, focus is kept inside).
-// v-model is the open image index (null = closed). Arrow keys / buttons / swipe navigate.
-//   <Lightbox v-model="lightbox" :images="room.gallery_images.map((p) => ({ src: p, alt: room.name }))" />
-import { computed, nextTick, ref, watch } from 'vue';
-import { responsiveImage } from '@/composables/useResponsiveImage';
-import { useB, pad } from '../composables/useB';
-import Icon from './Icon.vue';
+// Full-screen photo viewer. v-model:index (null = closed). Esc closes, ←/→ and swipe browse.
+// Teleported to <body>, so its root carries .b-site for the design's tokens.
+import { ref, computed, watch, nextTick, onUnmounted } from 'vue';
+import Arrow from './Arrow.vue';
+import { useB, asset } from '../lib';
 
 const props = defineProps({
-    images: { type: Array, default: () => [] },   // [{ src, alt }]
-    modelValue: { type: Number, default: null },
+    images: { type: Array, default: () => [] }, // [{ src, alt }] (src: path under /assets/paradise)
+    index: { type: Number, default: null },
 });
-const emit = defineEmits(['update:modelValue']);
+const emit = defineEmits(['update:index']);
+const { s } = useB();
 
-const { L } = useB();
-const dialog = ref(null);
-const current = computed(() => props.images[props.modelValue ?? 0]);
-const img = computed(() => (current.value ? responsiveImage(current.value.src, '100vw') : {}));
+const open = computed(() => props.index !== null && props.index >= 0 && props.images.length > 0);
+const current = computed(() => props.images[props.index] || null);
+const closeBtn = ref(null);
+let opener = null;
 
-const close = () => emit('update:modelValue', null);
-const go = (dir) => emit('update:modelValue', (props.modelValue + dir + props.images.length) % props.images.length);
-
-watch(() => props.modelValue, async (value) => {
-    await nextTick();
-    const el = dialog.value;
-    if (!el) return;
-    if (value !== null && !el.open) el.showModal();
-    if (value === null && el.open) el.close();
-});
+const go = (delta) => emit('update:index', (props.index + delta + props.images.length) % props.images.length);
+const close = () => emit('update:index', null);
 
 const onKey = (e) => {
-    if (e.key === 'ArrowRight') go(1);
-    if (e.key === 'ArrowLeft') go(-1);
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 'ArrowLeft') go(-1);
 };
-let x0 = null;
-const onTouchStart = (e) => { x0 = e.touches[0].clientX; };
+
+let startX = null;
+const onTouchStart = (e) => { startX = e.touches[0].clientX; };
 const onTouchEnd = (e) => {
-    if (x0 === null) return;
-    const dx = e.changedTouches[0].clientX - x0;
+    if (startX === null) return;
+    const dx = e.changedTouches[0].clientX - startX;
     if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
-    x0 = null;
+    startX = null;
 };
+
+watch(open, async (isOpen) => {
+    document.documentElement.classList.toggle('b-lock', isOpen);
+    if (isOpen) {
+        opener = document.activeElement;
+        document.addEventListener('keydown', onKey);
+        await nextTick();
+        closeBtn.value?.focus();
+    } else {
+        document.removeEventListener('keydown', onKey);
+        opener?.focus?.();
+    }
+});
+onUnmounted(() => {
+    document.removeEventListener('keydown', onKey);
+    if (open.value) document.documentElement.classList.remove('b-lock');
+});
 </script>
 
 <template>
-    <dialog ref="dialog" class="b-lightbox" :aria-label="current?.alt || L.photo" @close="modelValue !== null && close()" @keydown="onKey" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
-        <div class="b-lightbox__bar">
-            <span class="b-label">{{ pad((modelValue ?? 0) + 1) }} / {{ pad(images.length) }}</span>
-            <button type="button" class="b-icon-btn" :aria-label="L.close" autofocus @click="close"><Icon name="close" /></button>
+    <Teleport to="body">
+        <div v-if="open" class="b-site b-lightbox" role="dialog" aria-modal="true" :aria-label="s.gallery">
+            <div class="b-lightbox__bar">
+                <span aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
+                <button ref="closeBtn" type="button" class="b-lightbox__close" @click="close">{{ s.close }} <span aria-hidden="true">×</span></button>
+            </div>
+            <div class="b-lightbox__stage" @click.self="close" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
+                <img :key="current.src" :src="asset(current.src)" :alt="current.alt" class="b-lightbox__img" decoding="async">
+            </div>
+            <div v-if="images.length > 1" class="b-lightbox__nav">
+                <button type="button" class="b-arrow b-arrow--prev" :aria-label="s.prev" @click="go(-1)"><Arrow dir="left" /></button>
+                <button type="button" class="b-arrow b-arrow--next" :aria-label="s.next" @click="go(1)"><Arrow /></button>
+            </div>
         </div>
-        <div class="b-lightbox__stage" @click.self="close">
-            <img v-if="current" :key="current.src" v-bind="img" :alt="current.alt" decoding="async">
-        </div>
-        <div v-if="images.length > 1" class="b-lightbox__nav">
-            <button type="button" class="b-icon-btn" :aria-label="L.previous" @click="go(-1)"><Icon name="arrow-left" /></button>
-            <button type="button" class="b-icon-btn" :aria-label="L.next" @click="go(1)"><Icon name="arrow-right" /></button>
-        </div>
-    </dialog>
+    </Teleport>
 </template>

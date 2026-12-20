@@ -1,14 +1,17 @@
 <script setup>
-// Menu of the Day (/restaurant-menu): standalone presentation page, noindex like classic.
-// Same data as classic: the admin menu sections, or the sample sections while it is empty.
-import { computed, onMounted, ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
+// Menu of the day (/restaurant-menu, noindex, not linked yet) · a type-led menu card: a full-screen
+// typographic opening with an index of the courses, one section per course (sticky heading beside
+// the dishes, dotted leaders to the price), and a call to reserve. Same data as classic: the
+// `sections` from Admin → Menu, or classic's fallback menu while there are none.
+import { computed } from 'vue';
 import Layout from '../Layout.vue';
-import { useB, longestWord } from '../composables/useB';
-import { vReveal } from '../directives';
-import { DEMO_SECTIONS } from '../data/menuOfTheDay';
-import Btn from '../Components/Btn.vue';
-import Icon from '../Components/Icon.vue';
+import Wordmark from '../Components/Wordmark.vue';
+import ScrollHint from '../Components/ScrollHint.vue';
+import ClosingCall from '../Components/ClosingCall.vue';
+import Button from '../Components/Button.vue';
+import { vReveal } from '../reveal';
+import { useB } from '../lib';
+import { demoSectionsData } from '../data/dayMenuDemo';
 
 const props = defineProps({
     sections: { type: Array, default: () => [] },
@@ -16,176 +19,202 @@ const props = defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
-const { ml, locale, site, L } = useB();
+const { ml, locale, site } = useB();
 
-const menuSections = computed(() => (props.sections.length ? props.sections : (DEMO_SECTIONS[locale.value] || DEMO_SECTIONS.en)));
+const menuSections = computed(() => (props.sections.length ? props.sections : (demoSectionsData[locale.value] || demoSectionsData.en)));
 const formatPrice = (price) => (price ? `${Number(price).toFixed(0)} MKD` : '');
 
-const W = computed(() => ({
-    title: ml({ en: 'Menu of the Day', mk: 'Мени на Денот', sr: 'Meni Dana', tr: 'Günün Menüsü', sq: 'Menyja e Ditës' }),
-    intro: ml({ en: 'Prepared fresh in our kitchen every day.', mk: 'Секој ден свежо подготвено во нашата кујна.', sr: 'Svakog dana sveže pripremljeno u našoj kuhinji.', tr: 'Her gün mutfağımızda taze hazırlanır.', sq: 'Përgatitet i freskët në kuzhinën tonë çdo ditë.' }),
-    pick: ml({ en: 'A dish of your choice from the list below', mk: 'Јадење по ваш избор од листата подолу', sr: 'Jelo po vašem izboru sa liste ispod', tr: 'Aşağıdaki listeden seçeceğiniz bir yemek', sq: 'Një pjatë sipas zgjedhjes suaj nga lista më poshtë' }),
-    reserve: ml({ en: 'Reserve a Table', mk: 'Резервирајте Маса', sr: 'Rezervišite Sto', tr: 'Masa Rezervasyonu', sq: 'Rezervoni një Tavolinë' }),
-    join: ml({ en: 'Join us for the menu of the day at Alexandar Palace. Our team will be glad to arrange your table.', mk: 'Придружете ни се за менито на денот во Александар Палас. Нашиот тим со задоволство ќе ви ја резервира масата.', sr: 'Pridružite nam se za meni dana u Aleksandar Palasu. Naš tim će rado rezervisati vaš sto.', tr: 'Alexandar Palace\'da günün menüsü için bize katılın. Ekibimiz masanızı ayarlamaktan mutluluk duyacaktır.', sq: 'Bashkohuni me ne për menynë e ditës në Alexandar Palace. Ekipi ynë do të jetë i lumtur t\'ju rezervojë tavolinën.' }),
-    callUs: ml({ en: 'Call Us', mk: 'Јавете ни се', sr: 'Pozovite Nas', tr: 'Bizi Arayın', sq: 'Na Telefononi' }),
-    dishes: ml({ en: 'dishes', mk: 'јадења', sr: 'jela', tr: 'yemek', sq: 'pjata' }),
-    sections: ml({ en: 'Menu sections', mk: 'Делови од менито', sr: 'Delovi menija', tr: 'Menü bölümleri', sq: 'Pjesët e menysë' }),
-}));
-
-const callNumber = computed(() => props.phone || site.value.contact?.phone || '');
 const callHref = computed(() => (props.phone ? `tel:${props.phone.replace(/[^\d+]/g, '')}` : site.value.contact?.phone_href || ''));
+const callNumber = computed(() => props.phone || site.value.contact?.phone || '');
 
-// Today's date in Skopje (after mount, so it is always the visitor's "today" there)
-const today = ref('');
-const dateLocales = { en: 'en-GB', mk: 'mk-MK', sr: 'sr-Latn-RS', tr: 'tr-TR', sq: 'sq-AL' };
-onMounted(() => {
-    try {
-        const tag = dateLocales[locale.value] || 'en-GB';
-        const long = new Intl.DateTimeFormat(tag, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Skopje' });
-        // Browsers without this language's names fall back to English: show a numeric date then
-        today.value = long.resolvedOptions().locale.startsWith(locale.value)
-            ? long.format(new Date())
-            : new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Skopje' }).format(new Date());
-    } catch {
-        today.value = '';
-    }
-});
+const copy = computed(() => ({
+    title: ml({ en: 'Menu of the Day', mk: 'Мени на денот', sr: 'Meni dana', tr: 'Günün Menüsü', sq: 'Menyja e ditës' }),
+    kicker: ml({ en: 'Restaurant · À la carte', mk: 'Ресторан · À la carte', sr: 'Restoran · À la carte', tr: 'Restoran · À la carte', sq: 'Restorant · À la carte' }),
+    lead: ml({
+        en: 'Prepared fresh by our kitchen, every day.',
+        mk: 'Секој ден свежо подготвено во нашата кујна.',
+        sr: 'Svakog dana sveže pripremljeno u našoj kuhinji.',
+        tr: 'Mutfağımızda her gün taze hazırlanır.',
+        sq: 'Përgatitur të freskëta nga kuzhina jonë, çdo ditë.',
+    }),
+    courses: ml({ en: 'Courses', mk: 'Јадења', sr: 'Jela', tr: 'Bölümler', sq: 'Pjatat' }),
+    choice: ml({ en: 'A dish of your choice from the list below', mk: 'Јадење по ваш избор од листата подолу', sr: 'Jelo po vašem izboru sa liste ispod', tr: 'Aşağıdaki listeden seçeceğiniz bir yemek', sq: 'Një pjatë sipas zgjedhjes suaj nga lista më poshtë' }),
+    reserveLabel: ml({ en: 'Reservations', mk: 'Резервации', sr: 'Rezervacije', tr: 'Rezervasyon', sq: 'Rezervime' }),
+    reserveTitle: ml({ en: 'Reserve a table', mk: 'Резервирајте маса', sr: 'Rezervišite sto', tr: 'Masa ayırtın', sq: 'Rezervoni një tryezë' }),
+    reserveText: ml({
+        en: 'Join us for the menu of the day at Alexandar Palace. Our team will be glad to arrange your table.',
+        mk: 'Придружете ни се за менито на денот во Александар Палас. Нашиот тим со задоволство ќе ви ја резервира масата.',
+        sr: 'Pridružite nam se za meni dana u Aleksandar Palasu. Naš tim će rado rezervisati vaš sto.',
+        tr: 'Alexandar Palace’ta günün menüsü için bize katılın. Ekibimiz masanızı ayarlamaktan mutluluk duyacaktır.',
+        sq: 'Bashkohuni me ne për menynë e ditës në Alexandar Palace. Ekipi ynë do të jetë i lumtur t’ju rezervojë tavolinën.',
+    }),
+    back: ml({ en: 'Back to the restaurant', mk: 'Назад кон ресторанот', sr: 'Nazad na restoran', tr: 'Restorana dön', sq: 'Kthehu te restoranti' }),
+    closingAlt: ml({ en: 'A cocktail on a marble table, set for dinner', mk: 'Коктел на мермерна маса, поставена за вечера', sr: 'Koktel na mermernom stolu, postavljenom za večeru', tr: 'Akşam yemeği için hazırlanmış mermer masada bir kokteyl', sq: 'Një koktej mbi tryezë mermeri, e shtruar për darkë' }),
+}));
 </script>
 
 <template>
     <Layout
-        :title="seo?.title || W.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :alternateUrls="seo?.alternateUrls"
-        :noIndex="true"
-        :hideBookingSection="true"
+        :title="seo?.title || copy.title" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :alternate-urls="seo?.alternateUrls" no-index hide-booking-section
     >
-        <!-- ============ HERO (typographic) ============ -->
-        <section class="b-thero b-tone-night b-mod-hero" aria-labelledby="b-mod-title">
-            <div class="b-wrap">
-                <div class="b-thero__text">
-                    <p class="b-kicker"><Link href="/restaurant" class="b-mod-back">À la carte</Link><template v-if="today"> · {{ today }}</template></p>
-                    <h1 id="b-mod-title" class="b-thero__title" :style="{ '--word': longestWord(W.title) }">{{ W.title }}</h1>
-                    <p class="b-thero__lead">{{ W.intro }}</p>
-                </div>
-                <nav class="b-mod-index" :aria-label="W.sections">
-                    <a v-for="(section, i) in menuSections" :key="section.title" :href="`#b-mod-${i + 1}`" class="b-mod-index__item">
-                        <span class="b-mod-index__name">{{ section.title }}</span>
-                        <Icon name="arrow-down" class="b-mod-index__go" />
-                    </a>
+        <!-- Opening: the menu card's cover -->
+        <section class="b-daymenu-open" aria-labelledby="b-daymenu-title">
+            <div class="b-daymenu-open__frame" aria-hidden="true"></div>
+            <div class="b-daymenu-open__inner">
+                <Wordmark size="lg" />
+                <span class="b-rule b-rule--center" aria-hidden="true"></span>
+                <p class="b-label">{{ copy.kicker }}</p>
+                <h1 id="b-daymenu-title" class="b-display b-daymenu-open__title">{{ copy.title }}</h1>
+                <p class="b-daymenu-open__lead">{{ copy.lead }}</p>
+                <nav class="b-daymenu-index" :aria-label="copy.courses">
+                    <a v-for="(section, i) in menuSections" :key="section.title" :href="`#b-menu-${i}`" class="b-underline">{{ section.title }}</a>
                 </nav>
             </div>
+            <ScrollHint />
         </section>
 
-        <!-- ============ THE BOARD ============ -->
-        <section class="b-tone-bone b-mod-board">
-            <div class="b-wrap">
-                <article v-for="(section, i) in menuSections" :id="`b-mod-${i + 1}`" :key="section.title" class="b-mod-sec b-grid" :aria-labelledby="`b-mod-h-${i + 1}`">
-                    <header class="b-mod-sec__head">
-                        <div class="b-stack-y" style="--gap: 12px">
-                            <h2 :id="`b-mod-h-${i + 1}`" class="b-h2">{{ section.title }}</h2>
-                            <p class="b-label b-muted">{{ section.subtitle || W.pick }}</p>
+        <!-- Courses -->
+        <section v-for="(section, i) in menuSections" :id="`b-menu-${i}`" :key="section.title"
+                 class="b-section b-anchor b-daymenu-sec" :class="{ 'b-section--coal': i % 2 === 0 }" :aria-labelledby="`b-menu-title-${i}`">
+            <div class="b-container b-daymenu-sec__grid">
+                <header v-reveal class="b-daymenu-sec__head b-stagger">
+                    <p class="b-label">{{ section.subtitle || copy.choice }}</p>
+                    <h2 :id="`b-menu-title-${i}`" class="b-h2">{{ section.title }}</h2>
+                    <span class="b-rule" aria-hidden="true"></span>
+                </header>
+                <ul v-reveal class="b-daymenu-items b-stagger">
+                    <li v-for="item in section.items" :key="item.name">
+                        <div :class="{ 'b-leader': item.price }">
+                            <h3 class="b-daymenu-items__name">{{ item.name }}</h3>
+                            <span v-if="item.price" class="b-daymenu-items__price">{{ formatPrice(item.price) }}</span>
                         </div>
-                    </header>
-                    <ol class="b-mod-list">
-                        <li v-for="(item, j) in section.items" :key="item.name" v-reveal class="b-mod-item" :style="{ '--d': j % 4 }">
-                            <div class="b-mod-item__row">
-                                <h3 class="b-mod-item__name">{{ item.name }}</h3>
-                                <span class="b-mod-item__dots" aria-hidden="true"></span>
-                                <span v-if="item.price" class="b-mod-item__price b-num">{{ formatPrice(item.price) }}</span>
-                            </div>
-                            <p v-if="item.description" class="b-mod-item__desc">{{ item.description }}</p>
-                        </li>
-                    </ol>
-                </article>
+                        <p v-if="item.description">{{ item.description }}</p>
+                    </li>
+                </ul>
             </div>
         </section>
 
-        <!-- ============ RESERVE ============ -->
-        <section class="b-tone-sun b-cta b-mod-reserve" aria-labelledby="b-mod-reserve">
-            <div class="b-wrap b-cta__inner">
-                <div class="b-cq">
-                    <h2 id="b-mod-reserve" v-reveal class="b-cta__title" :style="{ '--word': longestWord(W.reserve) }">{{ W.reserve }}</h2>
-                    <p class="b-cta__facts" style="margin-top: 18px; max-width: 46ch">{{ W.join }}</p>
-                </div>
-                <div class="b-cta__side">
-                    <div class="b-cta__actions">
-                        <Btn v-if="callNumber" :href="callHref" icon="phone" size="lg" :label="callNumber" :aria-label="`${W.callUs}: ${callNumber}`" />
-                        <Btn href="/restaurant" variant="ghost" size="lg" icon="arrow-left" label="À la carte" />
-                    </div>
-                    <p v-if="site.hours?.restaurant || site.hours?.breakfast" class="b-cta__facts">
-                        <template v-if="site.hours?.breakfast">{{ ml({ en: 'Breakfast', mk: 'Појадок', sr: 'Doručak', tr: 'Kahvaltı', sq: 'Mëngjesi' }) }} {{ site.hours.breakfast }}</template>
-                        <template v-if="site.hours?.breakfast && site.hours?.restaurant"> · </template>
-                        <template v-if="site.hours?.restaurant">{{ ml({ en: 'Restaurant', mk: 'Ресторан', sr: 'Restoran', tr: 'Restoran', sq: 'Restorant' }) }} {{ site.hours.restaurant }}</template>
-                    </p>
-                </div>
+        <ClosingCall image="img/library/terrace-cocktail.webp" :alt="copy.closingAlt" :label="copy.reserveLabel" :title="copy.reserveTitle"
+                     :text="copy.reserveText" :contacts="false" position="50% 60%">
+            <div class="b-actions b-actions--center">
+                <Button v-if="callNumber" :href="callHref" variant="sand">{{ callNumber }}</Button>
+                <Button href="/restaurant" variant="link">{{ copy.back }}</Button>
             </div>
-        </section>
+        </ClosingCall>
     </Layout>
 </template>
 
 <style>
-/* Menu of the Day — page layout */
-.b-mod-hero .b-thero__text { margin-bottom: clamp(40px, 6vw, 88px); }
-.b-mod-back { text-decoration: underline; text-decoration-color: rgba(238, 233, 223, 0.4); text-underline-offset: 0.25em; }
-.b-mod-back:hover { color: var(--b-sun); }
-.b-mod-index { display: grid; border-top: 1px solid var(--b-line); animation: b-rise-soft 1s var(--b-ease-out) 650ms backwards; }
-@media (min-width: 768px) { .b-mod-index { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
-.b-mod-index__item {
+/* Menu of the day (page-specific) */
+.b-site .b-daymenu-open {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100svh;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    place-items: center;
+    padding: calc(var(--b-header-h) + 48px) var(--b-gutter) calc(140px + var(--b-switcher-room));
+    text-align: center;
+    background:
+        radial-gradient(ellipse 60% 50% at 50% 45%, rgba(191, 174, 148, 0.08) 0%, rgba(191, 174, 148, 0) 100%),
+        var(--b-black);
+}
+.b-site .b-daymenu-open__frame {
+    position: absolute;
+    inset: calc(var(--b-header-h) + 12px) clamp(12px, 3vw, 40px) clamp(12px, 3vw, 40px);
+    border: 1px solid var(--b-line);
+    pointer-events: none;
+    animation: b-fade var(--b-t4) var(--b-ease) 200ms both;
+}
+.b-site .b-daymenu-open__frame::before {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border: 1px solid rgba(191, 174, 148, 0.22);
+}
+.b-site .b-daymenu-open__inner {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--b-line);
-    transition: color var(--b-dur-fast) var(--b-ease);
+    max-width: 900px;
 }
-@media (min-width: 768px) {
-    .b-mod-index__item { border-bottom: 0; padding: 18px 20px 18px 0; }
-    .b-mod-index__item + .b-mod-index__item { padding-left: 20px; border-left: 1px solid var(--b-line); }
+.b-site .b-daymenu-open__inner > * {
+    animation: b-rise var(--b-t4) var(--b-ease) both;
 }
-.b-mod-index__name { font-family: var(--b-font-display); font-size: clamp(1rem, 1.5vw, 1.35rem); font-weight: 500; letter-spacing: -0.02em; }
-.b-mod-index__go { width: 18px; height: 18px; color: var(--b-fg-muted); transition: transform var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease); }
-@media (hover: hover) {
-    .b-mod-index__item:hover { color: var(--b-sun); }
-    .b-mod-index__item:hover .b-mod-index__go { color: var(--b-sun); transform: translateY(3px); }
+.b-site .b-daymenu-open__inner > :nth-child(2) { animation-delay: 150ms; }
+.b-site .b-daymenu-open__inner > :nth-child(3) { animation-delay: 300ms; }
+.b-site .b-daymenu-open__inner > :nth-child(4) { animation-delay: 420ms; }
+.b-site .b-daymenu-open__inner > :nth-child(5) { animation-delay: 540ms; }
+.b-site .b-daymenu-open__inner > :nth-child(6) { animation-delay: 660ms; }
+.b-site .b-daymenu-open .b-rule {
+    margin: 34px auto 30px;
+}
+.b-site .b-daymenu-open__title {
+    margin-top: 22px;
+}
+.b-site .b-daymenu-open__lead {
+    margin-top: 26px;
+    font-size: var(--b-fs-lead);
+    font-weight: 300;
+    color: var(--b-ink-2);
+}
+.b-site .b-daymenu-index {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 34px;
+    margin-top: 44px;
+    font-size: 11.5px;
+    font-weight: 450;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
 }
 
-.b-mod-phone { display: inline-block; margin-top: 22px; font-family: var(--b-font-display); font-size: clamp(1.6rem, 3.4vw, 3rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.1; }
-.b-mod-hours dd { font-size: clamp(0.95rem, 1.25vw, 1.2rem); }
-@media (min-width: 640px) { .b-mod-hours dd { white-space: nowrap; } }
-@media (max-width: 639px) { .b-mod-hours { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.b-mod-board { padding-block: clamp(24px, 4vw, 56px) var(--b-section); }
-.b-mod-sec { row-gap: clamp(24px, 3vw, 40px); padding-block: clamp(48px, 7vw, 112px); border-bottom: 1px solid var(--b-line-strong); scroll-margin-top: 12px; }
-.b-mod-sec:last-child { border-bottom: 0; padding-bottom: 0; }
-.b-mod-sec__head { display: grid; gap: clamp(14px, 2vw, 28px); align-content: start; }
-.b-mod-sec__num {
-    font-family: var(--b-font-display);
-    font-size: clamp(4.5rem, 12vw, 11rem);
-    font-weight: 200;
-    line-height: 0.8;
-    letter-spacing: -0.07em;
+/* A course: sticky heading beside the dishes */
+.b-site .b-daymenu-sec__grid {
+    display: grid;
+    gap: 40px;
+}
+.b-site .b-daymenu-sec__head .b-label {
+    margin-bottom: 18px;
+}
+.b-site .b-daymenu-sec__head .b-rule {
+    margin: 26px 0 0;
 }
 @media (min-width: 1024px) {
-    .b-mod-sec__head { grid-column: 1 / span 4; position: sticky; top: calc(var(--b-header-h) + 32px); align-self: start; }
-    .b-mod-list { grid-column: 6 / -1; }
+    .b-site .b-daymenu-sec__grid {
+        grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+        gap: clamp(64px, 8vw, 140px);
+        align-items: start;
+    }
+    .b-site .b-daymenu-sec__head {
+        position: sticky;
+        top: calc(var(--b-header-h) + 48px);
+    }
 }
-.b-mod-list { border-top: 1px solid var(--b-line); }
-.b-mod-item { padding: clamp(18px, 2vw, 26px) 0; border-bottom: 1px solid var(--b-line); }
-.b-mod-item__row { display: flex; align-items: baseline; gap: 14px; }
-.b-mod-item__name { font-size: clamp(1.15rem, 1.9vw, 1.75rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.12; }
-.b-mod-item__dots { flex: 1 1 24px; min-width: 24px; border-bottom: 2px dotted var(--b-line-strong); translate: 0 -0.3em; }
-.b-mod-item__price {
-    flex: none;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-    transition: background-color var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease);
+.b-site .b-daymenu-items {
+    border-top: 1px solid var(--b-line);
 }
-.b-mod-item__desc { margin-top: 6px; max-width: 52ch; color: var(--b-fg-muted); font-size: 0.9375rem; }
-
+.b-site .b-daymenu-items li {
+    padding: 24px 0 22px;
+    border-bottom: 1px solid var(--b-line);
+}
+.b-site .b-daymenu-items__name {
+    font-size: clamp(14.5px, 1.2vw, 16px);
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+.b-site .b-daymenu-items__price {
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    color: var(--b-sand);
+}
+.b-site .b-daymenu-items p {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--b-ink-3);
+}
 </style>

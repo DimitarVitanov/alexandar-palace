@@ -1,85 +1,41 @@
 <script setup>
-// Congress Center: an architectural page — capacities set large, the five hall setups drawn as
-// hairline floor plans, the venue photographs, meeting rooms, equipment and the enquiry form
-// (POST /congress/contact with classic's fields + Honeypot). Texts are classic's congress.* keys.
-import { computed, ref } from 'vue';
+// Design A · Congress Center. Same props as classic Congress (CongressController@index) and
+// the same enquiry form: POST /congress/contact with website (honeypot), name, email, subject, message.
+import { ref, computed } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import KeyFacts from '@/Designs/A/Components/KeyFacts.vue';
+import SectionHeading from '@/Designs/A/Components/SectionHeading.vue';
+import VenueGallery from '@/Designs/A/Components/VenueGallery.vue';
+import EnquirySection from '@/Designs/A/Components/EnquirySection.vue';
+import Field from '@/Designs/A/Components/Field.vue';
+import Alert from '@/Designs/A/Components/Alert.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useLocale } from '@/composables/useLocale';
-import { useSite } from '@/composables/useSite';
-import Layout from '../Layout.vue';
-import PageHero from '../Components/PageHero.vue';
-import Field from '../Components/Field.vue';
-import Icon from '../Components/Icon.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
-import KeyFigure from '../Components/KeyFigure.vue';
-import Notice from '../Components/Notice.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import VenueGallery from '../Components/VenueGallery.vue';
-import VenueNext from '../Components/VenueNext.vue';
-import { vReveal } from '../lib/motion';
-import { S } from '../lib/strings';
-import { CONGRESS_EQUIPMENT } from '../lib/venues';
+import { PHOTOS } from '@/Designs/A/lib/photos';
+import { img, asset } from '@/Designs/A/lib/media';
+import { useCopy, formatNumber } from '@/Designs/A/lib/copy';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
 const { t } = useI18n();
-const { locale, ml } = useLocale();
-const site = useSite();
+const { ml, locale } = useLocale();
 const inertiaPage = usePage();
+const copy = useCopy();
+const num = (n) => formatNumber(n, locale.value);
 
-const hallLabel = () => ml({ en: 'Congress Hall', mk: 'Конгресна Сала', sr: 'Kongresna Sala', tr: 'Kongre Salonu', sq: 'Salla e Kongresit' });
-const roomLabel = () => ml({ en: 'Meeting Room', mk: 'Сала за Состаноци', sr: 'Sala za Sastanke', tr: 'Toplantı Salonu', sq: 'Sallë Mbledhjesh' });
+// config/designs.php → heroes.a.Congress
+const HERO = PHOTOS.congress.path;
+const ENQUIRY = 'a-congress-enquiry';
 
-const gallery = computed(() => [
-    'congress/Kongresnasala1-400x300.jpg',
-    'congress/Kongresnasala4-400x300.jpg',
-    'congress/Cinema-stylee-300-n-400x300.jpg',
-    'congress/PFZ_0395pp-400x300.jpg',
-    'congress/kongress.centar-gallery-5-400x300.jpg',
-    'congress/kongress.centar-gallery-6-400x300.jpg',
-    'congress/Kongresnisali123-pozadina-2-400x300.jpg',
-    'congress/4c393ec8-81ca-48ec-ae86-9d7952352265-400x300.jpg',
-].map((file, i) => ({ src: `img/${file}`, alt: `${hallLabel()} ${i + 1}` })));
-
-const meetingImages = ['congress-rooms/DSC_2972-400x400.jpg', 'congress-rooms/DSC_3352-400x400.jpg', 'congress-rooms/DSC_7644-400x400.jpg'];
-
-const setups = computed(() => [
-    { key: 'cinema', name: t('congress.cinema') },
-    { key: 'banquet', name: t('congress.banquette') },
-    { key: 'classroom', name: t('congress.classroom') },
-    { key: 'u', name: t('congress.u_style') },
-    { key: 'reception', name: t('congress.reception') },
-]);
-
-// Display copy is Design A's own; classic's congress.* texts stay as body copy
-const copy = {
-    label: { en: 'Meetings & conferences', mk: 'Состаноци и конференции', sr: 'Sastanci i konferencije', tr: 'Toplantılar ve konferanslar', sq: 'Takime dhe konferenca' },
-    lead: { en: 'Conferences for up to 1,500 people, in a hall that divides into four.', mk: 'Конференции до 1.500 луѓе, во сала што се дели на четири.', sr: 'Konferencije za do 1.500 ljudi, u sali koja se deli na četiri.', tr: 'Dörde bölünebilen bir salonda 1.500 kişiye kadar konferanslar.', sq: 'Konferenca deri në 1.500 veta, në një sallë që ndahet në katër.' },
-    alt: { en: 'The congress hall set theatre-style with rows of blue chairs', mk: 'Конгресната сала поставена како кино, со редови сини столици', sr: 'Kongresna sala postavljena bioskopski, s redovima plavih stolica', tr: 'Sıra sıra mavi sandalyelerle tiyatro düzeninde kongre salonu', sq: 'Salla e kongreseve e rregulluar si kinema, me rreshta karrigesh blu' },
-    intro: { en: 'Room for every format', mk: 'Простор за секој формат', sr: 'Prostor za svaki format', tr: 'Her format için alan', sq: 'Hapësirë për çdo format' },
-    introText: {
-        en: 'From a keynote for 1,500 to a board meeting for ten: one main hall that divides into four, and four smaller meeting rooms, under one roof with the hotel’s rooms and restaurant.',
-        mk: 'Од пленарна сесија за 1.500 луѓе до состанок на управен одбор за десетмина: една главна сала што се дели на четири и четири помали сали за состаноци, под ист покрив со собите и ресторанот на хотелот.',
-        sr: 'Od plenarne sesije za 1.500 ljudi do sastanka uprave za desetoro: jedna glavna sala koja se deli na četiri i četiri manje sale za sastanke, pod istim krovom sa sobama i restoranom hotela.',
-        tr: '1.500 kişilik bir açılış konuşmasından on kişilik bir yönetim toplantısına: dörde bölünebilen bir ana salon ve dört küçük toplantı odası; hepsi otelin odaları ve restoranıyla aynı çatı altında.',
-        sq: 'Nga një seancë plenare për 1.500 veta deri te një mbledhje bordi për dhjetë: një sallë kryesore që ndahet në katër dhe katër salla më të vogla takimesh, nën një çati me dhomat dhe restorantin e hotelit.',
-    },
-    setups: { en: 'Five ways to set the hall', mk: 'Пет начини за поставување на салата', sr: 'Pet načina postavke sale', tr: 'Salonu düzenlemenin beş yolu', sq: 'Pesë mënyra për të rregulluar sallën' },
-    halls: { en: 'The halls', mk: 'Салите', sr: 'Sale', tr: 'Salonlar', sq: 'Sallat' },
-};
-
-const meetingPoints = computed(() => [t('congress.capacity_10_60'), t('congress.modern_av'), t('congress.high_speed_wifi'), t('congress.catering_available')]);
-const equipment = computed(() => CONGRESS_EQUIPMENT[locale.value] || CONGRESS_EQUIPMENT.en);
-
-// Floor-plan geometry (viewBox 0 0 120 120)
-const range = (n) => Array.from({ length: n }, (_, i) => i);
-const ring = (n, r, cx = 60, cy = 62) => range(n).map((i) => ({ x: cx + r * Math.sin((i / n) * Math.PI * 2), y: cy - r * Math.cos((i / n) * Math.PI * 2) }));
-
-// Enquiry form: same route and fields as classic Congress.vue
+// Enquiry form (same route and fields as classic)
 const form = useForm({
     website: '', // honeypot (see Honeypot.vue)
     name: '',
@@ -100,16 +56,89 @@ const submit = () => {
                 mk: 'Ви благодариме за вашето прашање! Ќе ве контактираме во најкраток можен рок.',
                 sr: 'Hvala vam na upitu! Kontaktiraćemo vas u najkraćem mogućem roku.',
                 tr: 'Talebiniz için teşekkür ederiz! En kısa sürede size geri döneceğiz.',
-                sq: 'Faleminderit për pyetjen tuaj! Do t\'ju kontaktojmë sa më shpejt të jetë e mundur.',
+                sq: 'Faleminderit për pyetjen tuaj! Do t’ju kontaktojmë sa më shpejt të jetë e mundur.',
             });
-            setTimeout(() => {
-                showSuccess.value = false;
-            }, 10000);
+            setTimeout(() => { showSuccess.value = false; }, 10000);
         },
     });
 };
-const err = (field) => form.errors[field] || '';
-const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-describedby': err(field) ? `cg-${field}-error` : null });
+const hasErrors = computed(() => Object.keys(form.errors).length > 0);
+
+const facts = computed(() => [
+    { icon: 'congress', label: ml({ en: 'Conferences', mk: 'Конференции', sr: 'Konferencije', tr: 'Konferanslar', sq: 'Konferenca' }), value: ml({ en: `Up to ${num(1500)}`, mk: `До ${num(1500)}`, sr: `Do ${num(1500)}`, tr: `${num(1500)} kişiye kadar`, sq: `Deri në ${num(1500)}` }) },
+    { icon: 'dining', label: ml({ en: 'Banquets', mk: 'Банкети', sr: 'Banketi', tr: 'Ziyafetler', sq: 'Banketa' }), value: ml({ en: 'Up to 750', mk: 'До 750', sr: 'Do 750', tr: '750 kişiye kadar', sq: 'Deri në 750' }) },
+    { icon: 'area', label: ml({ en: 'Main hall', mk: 'Главна сала', sr: 'Glavna sala', tr: 'Ana salon', sq: 'Salla kryesore' }), value: ml({ en: 'Divides into 4', mk: 'Се дели на 4', sr: 'Deli se na 4', tr: '4’e bölünür', sq: 'Ndahet në 4' }) },
+    { icon: 'guests', label: ml({ en: 'Meeting rooms', mk: 'Сали за состаноци', sr: 'Sale za sastanke', tr: 'Toplantı odaları', sq: 'Salla mbledhjesh' }), value: ml({ en: '4 · 10–60 people', mk: '4 · 10–60 лица', sr: '4 · 10–60 osoba', tr: '4 · 10–60 kişi', sq: '4 · 10–60 veta' }) },
+]);
+
+// Hall setups (classic: cinema, banquette, classroom, U style, reception) as line diagrams
+const setups = computed(() => [
+    { key: 'cinema', name: ml({ en: 'Cinema', mk: 'Кино', sr: 'Bioskop', tr: 'Sinema', sq: 'Kinema' }), text: ml({ en: 'Rows of chairs facing the stage', mk: 'Редови столици свртени кон сцената', sr: 'Redovi stolica okrenuti ka bini', tr: 'Sahneye dönük sandalye sıraları', sq: 'Rreshta karrigesh përballë skenës' }) },
+    { key: 'banquet', name: ml({ en: 'Banquet', mk: 'Банкет', sr: 'Banket', tr: 'Ziyafet', sq: 'Banket' }), text: ml({ en: 'Round tables for dinners and galas', mk: 'Тркалезни маси за вечери и гала настани', sr: 'Okrugli stolovi za večere i gala događaje', tr: 'Akşam yemekleri ve galalar için yuvarlak masalar', sq: 'Tavolina të rrumbullakëta për darka dhe gala' }) },
+    { key: 'classroom', name: ml({ en: 'Classroom', mk: 'Училница', sr: 'Učionica', tr: 'Sınıf', sq: 'Klasë' }), text: ml({ en: 'Rows of tables for working sessions', mk: 'Редови маси за работни сесии', sr: 'Redovi stolova za radne sesije', tr: 'Çalışma oturumları için sıra masalar', sq: 'Rreshta tavolinash për seanca pune' }) },
+    { key: 'ushape', name: ml({ en: 'U-shape', mk: 'У-форма', sr: 'U-oblik', tr: 'U düzeni', sq: 'Formë U' }), text: ml({ en: 'Tables in a U for discussion', mk: 'Маси во форма на У за дискусија', sr: 'Stolovi u obliku slova U za diskusiju', tr: 'Tartışma için U düzeninde masalar', sq: 'Tavolina në formë U për diskutim' }) },
+    { key: 'reception', name: ml({ en: 'Reception', mk: 'Прием', sr: 'Prijem', tr: 'Resepsiyon', sq: 'Pritje' }), text: ml({ en: 'Standing format with high tables', mk: 'Стоечки формат со високи маси', sr: 'Format na stojećim mestima sa visokim stolovima', tr: 'Yüksek masalarla ayakta format', sq: 'Format në këmbë me tavolina të larta' }) },
+]);
+
+// Diagram geometry (viewBox 0 0 120 104)
+const cinemaSeats = [];
+for (const y of [30, 43, 56, 69, 82]) for (const x of [20, 32, 44, 76, 88, 100]) cinemaSeats.push([x, y]);
+const banquetTables = [[34, 32], [86, 32], [34, 78], [86, 78]];
+const ring = (cx, cy, r, n) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * 2 * Math.PI), cy + r * Math.sin((i / n) * 2 * Math.PI)]);
+const banquetChairs = banquetTables.flatMap(([x, y]) => ring(x, y, 17.5, 8));
+const classroomRows = [28, 54, 80];
+const receptionTables = [[24, 30], [60, 22], [96, 30], [40, 56], [80, 56], [24, 84], [96, 84]];
+
+const capacities = computed(() => [
+    {
+        space: ml({ en: 'Congress hall', mk: 'Конгресна сала', sr: 'Kongresna sala', tr: 'Kongre salonu', sq: 'Salla e kongreseve' }),
+        format: ml({ en: 'Conferences & congresses', mk: 'Конференции и конгреси', sr: 'Konferencije i kongresi', tr: 'Konferans ve kongreler', sq: 'Konferenca dhe kongrese' }),
+        capacity: ml({ en: `Up to ${num(1500)} guests`, mk: `До ${num(1500)} гости`, sr: `Do ${num(1500)} gostiju`, tr: `${num(1500)} kişiye kadar`, sq: `Deri në ${num(1500)} të ftuar` }),
+        note: ml({ en: 'The main hall divides into four halls', mk: 'Главната сала се дели на четири сали', sr: 'Glavna sala se deli na četiri sale', tr: 'Ana salon dört salona bölünür', sq: 'Salla kryesore ndahet në katër salla' }),
+    },
+    {
+        space: ml({ en: 'Congress hall', mk: 'Конгресна сала', sr: 'Kongresna sala', tr: 'Kongre salonu', sq: 'Salla e kongreseve' }),
+        format: ml({ en: 'Banquets & gala dinners', mk: 'Банкети и гала вечери', sr: 'Banketi i gala večere', tr: 'Ziyafet ve gala yemekleri', sq: 'Banketa dhe darka gala' }),
+        capacity: ml({ en: 'Up to 750 guests', mk: 'До 750 гости', sr: 'Do 750 gostiju', tr: '750 kişiye kadar', sq: 'Deri në 750 të ftuar' }),
+        note: ml({ en: 'Setup arranged to your request', mk: 'Распоред по ваше барање', sr: 'Raspored po vašem zahtevu', tr: 'Düzen isteğinize göre hazırlanır', sq: 'Rregullimi sipas kërkesës suaj' }),
+    },
+    {
+        space: ml({ en: 'Meeting rooms (4)', mk: 'Сали за состаноци (4)', sr: 'Sale za sastanke (4)', tr: 'Toplantı odaları (4)', sq: 'Salla mbledhjesh (4)' }),
+        format: ml({ en: 'Business meetings', mk: 'Деловни средби', sr: 'Poslovni sastanci', tr: 'İş toplantıları', sq: 'Takime pune' }),
+        capacity: ml({ en: '10 to 60 people', mk: 'Од 10 до 60 лица', sr: 'Od 10 do 60 osoba', tr: '10 ila 60 kişi', sq: 'Nga 10 deri në 60 veta' }),
+        note: ml({ en: 'Each equipped for business meetings', mk: 'Секоја опремена за деловни средби', sr: 'Svaka opremljena za poslovne sastanke', tr: 'Her biri iş toplantıları için donatılmış', sq: 'Secila e pajisur për takime pune' }),
+    },
+]);
+
+const GALLERY = [
+    'congress/Kongresnasala1-400x300.jpg',
+    'congress/Kongresnasala4-400x300.jpg',
+    'congress/Cinema-stylee-300-n-400x300.jpg',
+    'congress/PFZ_0395pp-400x300.jpg',
+    'congress/kongress.centar-gallery-5-400x300.jpg',
+    'congress/kongress.centar-gallery-6-400x300.jpg',
+    'congress/Kongresnisali123-pozadina-2-400x300.jpg',
+    'congress/4c393ec8-81ca-48ec-ae86-9d7952352265-400x300.jpg',
+];
+const gallery = computed(() => GALLERY.map((file, i) => ({
+    path: `img/${file}`,
+    width: 400,
+    height: 300,
+    alt: ml({ en: `Congress Center · ${i + 1}`, mk: `Конгресен центар · ${i + 1}`, sr: `Kongresni centar · ${i + 1}`, tr: `Kongre Merkezi · ${i + 1}`, sq: `Qendra e Kongreseve · ${i + 1}` }),
+})));
+
+const ROOMS = ['congress-rooms/DSC_7644-400x400.jpg', 'congress-rooms/DSC_2972-400x400.jpg', 'congress-rooms/DSC_3352-400x400.jpg'];
+const roomAlt = (i) => ml({ en: `Meeting room · ${i + 1}`, mk: `Сала за состаноци · ${i + 1}`, sr: `Sala za sastanke · ${i + 1}`, tr: `Toplantı odası · ${i + 1}`, sq: `Sallë mbledhjesh · ${i + 1}` });
+
+// Additional equipment (classic list)
+const EQUIPMENT = {
+    en: ['Infrared simultaneous interpretation system', 'Receivers', 'Conference-system microphones', 'Wireless microphones', 'Computers', 'Computers with internet connection', 'Analog telephone line / internet', 'Photocopiers', 'Wireless internet', 'LCD projectors', 'Telephone / fax', 'Screens', 'Audio recording', 'Flip charts', 'Audio equipment', 'Piano'],
+    mk: ['Систем за симултан превод со инфрацрвена технологија', 'Приемници', 'Микрофони во конференциски систем', 'Безжични микрофони', 'Компјутери', 'Компјутери со интернет конекција', 'Аналогна телефонска линија / интернет', 'Фотокопир апарати', 'Безжичен интернет', 'LCD проектори', 'Телефон / факс', 'Екрани', 'Аудио снимање', 'Флип чарт табли', 'Аудио опрема', 'Пијано'],
+    sr: ['Sistem za simultano prevođenje sa infracrvenom tehnologijom', 'Prijemnici', 'Mikrofoni u konferencijskom sistemu', 'Bežični mikrofoni', 'Računari', 'Računari sa internet konekcijom', 'Analogna telefonska linija / internet', 'Fotokopir aparati', 'Bežični internet', 'LCD projektori', 'Telefon / faks', 'Ekrani', 'Audio snimanje', 'Flip chart table', 'Audio oprema', 'Klavir'],
+    tr: ['Kızılötesi simultane çeviri sistemi', 'Alıcılar', 'Konferans sistemi mikrofonları', 'Kablosuz mikrofonlar', 'Bilgisayarlar', 'İnternet bağlantılı bilgisayarlar', 'Analog telefon hattı / internet', 'Fotokopi makineleri', 'Kablosuz internet', 'LCD projektörler', 'Telefon / faks', 'Ekranlar', 'Ses kaydı', 'Flip chart', 'Ses ekipmanı', 'Piyano'],
+    sq: ['Sistem përkthimi simultan me teknologji infra të kuqe', 'Marrës', 'Mikrofona në sistemin e konferencës', 'Mikrofona pa tel', 'Kompjuterë', 'Kompjuterë me lidhje interneti', 'Linjë telefonike analoge / internet', 'Makina fotokopjimi', 'Internet pa tel', 'Projektorë LCD', 'Telefon / faks', 'Ekrane', 'Regjistrim audio', 'Tabela flip chart', 'Pajisje audio', 'Piano'],
+};
+const equipment = computed(() => EQUIPMENT[locale.value] || EQUIPMENT.en);
 </script>
 
 <template>
@@ -121,243 +150,381 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         :canonical="seo?.canonical"
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
-        :hide-booking-section="true"
-        solid-header
+        hide-booking-section
     >
         <PageHero
-            layout="stacked"
-            src="img/congress/kongres-sala-banner.webp"
-            :alt="ml(copy.alt)"
-            :label="ml(copy.label)"
-            :title="t('congress.hero_title')"
-            :lead="ml(copy.lead)"
-            position="50% 62%"
-        >
-            <template #actions>
-                <a href="#enquiry" class="a-btn a-btn--solid">{{ t('congress.request_info') }} <Icon name="arrow" /></a>
-            </template>
-        </PageHero>
+            :image="HERO"
+            position="50% 60%"
+            :alt="ml(PHOTOS.congress.alt)"
+            :label="ml({ en: 'Meetings & events', mk: 'Состаноци и настани', sr: 'Sastanci i događaji', tr: 'Toplantılar ve etkinlikler', sq: 'Takime dhe evente' })"
+            :title="ml({ en: 'Congress Center', mk: 'Конгресен центар', sr: 'Kongresni centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' })"
+            :text="ml({ en: `A main hall for up to ${num(1500)} guests that divides into four, and four meeting rooms for 10 to 60 people.`, mk: `Главна сала за до ${num(1500)} гости што се дели на четири и четири сали за состаноци за 10 до 60 лица.`, sr: `Glavna sala za do ${num(1500)} gostiju koja se deli na četiri i četiri sale za sastanke za 10 do 60 osoba.`, tr: `Dörde bölünebilen ${num(1500)} kişilik ana salon ve 10 ila 60 kişilik dört toplantı odası.`, sq: `Një sallë kryesore për deri në ${num(1500)} të ftuar që ndahet në katër, dhe katër salla mbledhjesh për 10 deri në 60 veta.` })"
+            :crumbs="[{ label: ml({ en: 'Congress Center', mk: 'Конгресен центар', sr: 'Kongresni centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' }) }]"
+        />
 
-        <!-- Intro + capacities -->
-        <section class="a-section a-tone-paper cg-intro" aria-labelledby="cg-intro-title">
-            <div class="a-wrap a-grid cg-intro__grid">
-                <div class="a-col cg-intro__head">
-                    <SectionHead :title="ml(copy.intro)" size="h1" heading-id="cg-intro-title" />
-                </div>
-                <p v-reveal class="a-col a-lead cg-intro__lead">{{ ml(copy.introText) }}</p>
-                <ul v-reveal:stagger class="a-col cg-intro__figures">
-                    <li><KeyFigure value="1500" :label="t('congress.persons_conferences')" /></li>
-                    <li><KeyFigure value="750" :label="t('congress.persons_banquets')" /></li>
-                    <li><KeyFigure value="4" :label="t('congress.meeting_rooms')" /></li>
-                </ul>
-                <div v-reveal class="a-col cg-intro__note">
-                    <svg class="cg-split" viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
-                        <rect x=".5" y=".5" width="119" height="63" />
-                        <path d="M30.5 1v62M60.5 1v62M90.5 1v62" stroke-dasharray="3 3" />
-                    </svg>
-                    <p class="a-muted">{{ t('congress.hall_division_text') }}</p>
+        <KeyFacts :items="facts" :label="ml({ en: 'Capacities', mk: 'Капацитети', sr: 'Kapaciteti', tr: 'Kapasiteler', sq: 'Kapacitetet' })">
+            <Button :href="`#${ENQUIRY}`" variant="gold" size="sm" arrow>{{ copy.sendEnquiry }}</Button>
+        </KeyFacts>
+
+        <!-- Intro -->
+        <section class="a-section a-section--after-overlap a-bg-white" aria-labelledby="a-cg-intro-title">
+            <div class="a-container">
+                <div class="a-split a-cg-intro">
+                    <div v-reveal>
+                        <p class="a-label">{{ ml({ en: 'The congress center', mk: 'Конгресниот центар', sr: 'Kongresni centar', tr: 'Kongre merkezi', sq: 'Qendra e kongreseve' }) }}</p>
+                        <h2 id="a-cg-intro-title" class="a-h2">{{ ml({ en: 'Conferences, congresses and gala dinners', mk: 'Конференции, конгреси и свечени вечери', sr: 'Konferencije, kongresi i svečane večere', tr: 'Konferanslar, kongreler ve gala yemekleri', sq: 'Konferenca, kongrese dhe darka gala' }) }}</h2>
+                        <span class="a-rule a-rule--gold" style="margin: 30px 0" aria-hidden="true"></span>
+                        <p class="a-lead">{{ ml({
+                            en: `The congress center hosts business meetings, conferences, congresses and banquets, from a small seminar to an event for ${num(1500)} guests.`,
+                            mk: `Конгресниот центар е домаќин на деловни средби, конференции, конгреси и банкети, од мал семинар до настан за ${num(1500)} гости.`,
+                            sr: `Kongresni centar je domaćin poslovnih sastanaka, konferencija, kongresa i banketa, od malog seminara do događaja za ${num(1500)} gostiju.`,
+                            tr: `Kongre merkezi; iş toplantılarına, konferanslara, kongrelere ve ziyafetlere, küçük bir seminerden ${num(1500)} kişilik bir etkinliğe kadar ev sahipliği yapar.`,
+                            sq: `Qendra e kongreseve pret takime pune, konferenca, kongrese dhe banketa, nga një seminar i vogël deri te një event për ${num(1500)} të ftuar.`,
+                        }) }}</p>
+                        <p class="a-text" style="margin-top: 18px">{{ ml({
+                            en: 'Depending on the event, the main hall divides into four separate halls, and each setup is arranged to your request.',
+                            mk: 'Во зависност од настанот, главната сала се дели на четири посебни сали, а секој распоред се подготвува по ваше барање.',
+                            sr: 'U zavisnosti od događaja, glavna sala se deli na četiri zasebne sale, a svaki raspored se priprema po vašem zahtevu.',
+                            tr: 'Etkinliğe göre ana salon dört ayrı salona bölünür ve her düzen isteğinize göre hazırlanır.',
+                            sq: 'Në varësi të eventit, salla kryesore ndahet në katër salla të veçanta dhe çdo rregullim përgatitet sipas kërkesës suaj.',
+                        }) }}</p>
+                        <div class="a-actions" style="margin-top: 40px">
+                            <Button :href="`#${ENQUIRY}`" variant="outline" arrow>{{ copy.sendEnquiry }}</Button>
+                            <Button href="/celebrations" variant="link">{{ ml({ en: 'Weddings & celebrations', mk: 'Свадби и прослави', sr: 'Venčanja i proslave', tr: 'Düğünler ve kutlamalar', sq: 'Dasma dhe festime' }) }}</Button>
+                        </div>
+                    </div>
+                    <div class="a-duo" v-reveal="2">
+                        <div class="a-duo__large">
+                            <img v-defer v-bind="img('img/celebrations/celebrations-banner.webp', '(min-width: 1024px) 44vw, 82vw')" :alt="ml({ en: 'The congress hall set for a gala dinner', mk: 'Конгресната сала подготвена за свечена вечера', sr: 'Kongresna sala pripremljena za svečanu večeru', tr: 'Gala yemeği için hazırlanmış kongre salonu', sq: 'Salla e kongreseve e përgatitur për një darkë gala' })" width="1920" height="1080" loading="lazy" decoding="async" style="object-position: 38% 50%">
+                        </div>
+                        <div class="a-duo__small a-cg-intro__small">
+                            <img v-defer :src="asset('img/congress/PFZ_0395pp-400x300.jpg')" :alt="ml({ en: 'Round tables set in the hall', mk: 'Тркалезни маси поставени во салата', sr: 'Okrugli stolovi postavljeni u sali', tr: 'Salonda kurulmuş yuvarlak masalar', sq: 'Tavolina të rrumbullakëta të vendosura në sallë' })" width="400" height="300" loading="lazy" decoding="async">
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- Hall setups, drawn as floor plans -->
-        <section class="a-section a-tone-cypress cg-setups" aria-labelledby="cg-setups-title">
-            <div class="a-wrap">
-                <SectionHead :title="ml(copy.setups)" heading-id="cg-setups-title" />
-                <ul v-reveal:stagger class="cg-setups__list">
-                    <li v-for="setup in setups" :key="setup.key" class="cg-setup">
-                        <svg class="cg-setup__plan" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
-                            <template v-if="setup.key === 'cinema'">
-                                <path class="cg-accent" d="M22 14h76" stroke-width="2" />
-                                <template v-for="r in range(5)" :key="`r${r}`">
-                                    <circle v-for="c in range(7)" :key="`c${r}-${c}`" :cx="24 + c * 12" :cy="34 + r * 15" r="3.4" />
+        <!-- Setups & capacities -->
+        <section class="a-section a-bg-navy a-cg-setups" aria-labelledby="a-cg-setups-title">
+            <div class="a-container">
+                <SectionHeading
+                    align="split"
+                    tone="light"
+                    :label="ml({ en: 'Hall setups', mk: 'Распоред на салата', sr: 'Raspored sale', tr: 'Salon düzenleri', sq: 'Rregullimi i sallës' })"
+                    :text="ml({ en: 'Choose the setup that suits your program; our team prepares the hall to your request.', mk: 'Изберете го распоредот што одговара на вашата програма; нашиот тим ја подготвува салата по ваше барање.', sr: 'Izaberite raspored koji odgovara vašem programu; naš tim priprema salu po vašem zahtevu.', tr: 'Programınıza uygun düzeni seçin; ekibimiz salonu isteğinize göre hazırlar.', sq: 'Zgjidhni rregullimin që i përshtatet programit tuaj; ekipi ynë e përgatit sallën sipas kërkesës suaj.' })"
+                >
+                    <template #title><span id="a-cg-setups-title">{{ ml({ en: 'Arranged for your event', mk: 'Подготвено за вашиот настан', sr: 'Pripremljeno za vaš događaj', tr: 'Etkinliğinize göre düzenlenir', sq: 'E rregulluar për eventin tuaj' }) }}</span></template>
+                </SectionHeading>
+
+                <ul class="a-setups">
+                    <li v-for="(s, i) in setups" :key="s.key" class="a-setup" v-reveal="i">
+                        <svg class="a-setup__plan" viewBox="0 0 120 104" fill="none" aria-hidden="true">
+                            <template v-if="s.key === 'cinema'">
+                                <rect x="22" y="8" width="76" height="6" rx="1" class="a-setup__stage" />
+                                <circle v-for="([x, y], k) in cinemaSeats" :key="k" :cx="x" :cy="y" r="3.4" class="a-setup__seat" />
+                            </template>
+                            <template v-else-if="s.key === 'banquet'">
+                                <circle v-for="([x, y], k) in banquetTables" :key="`t${k}`" :cx="x" :cy="y" r="10.5" class="a-setup__table" />
+                                <circle v-for="([x, y], k) in banquetChairs" :key="`c${k}`" :cx="x" :cy="y" r="2.8" class="a-setup__seat" />
+                            </template>
+                            <template v-else-if="s.key === 'classroom'">
+                                <rect x="22" y="6" width="76" height="6" rx="1" class="a-setup__stage" />
+                                <template v-for="y in classroomRows" :key="y">
+                                    <rect x="14" :y="y" width="40" height="7" rx="1" class="a-setup__table" />
+                                    <rect x="66" :y="y" width="40" height="7" rx="1" class="a-setup__table" />
+                                    <circle v-for="x in [22, 34, 46, 74, 86, 98]" :key="x" :cx="x" :cy="y + 14" r="3" class="a-setup__seat" />
                                 </template>
                             </template>
-                            <template v-else-if="setup.key === 'banquet'">
-                                <circle class="cg-accent" cx="60" cy="62" r="24" />
-                                <circle v-for="(p, k) in ring(10, 36)" :key="k" :cx="p.x" :cy="p.y" r="4.2" />
-                            </template>
-                            <template v-else-if="setup.key === 'classroom'">
-                                <path class="cg-accent" d="M22 14h76" stroke-width="2" />
-                                <template v-for="r in range(3)" :key="`t${r}`">
-                                    <rect :x="18" :y="30 + r * 28" width="38" height="7" />
-                                    <rect :x="64" :y="30 + r * 28" width="38" height="7" />
-                                    <circle v-for="c in range(3)" :key="`l${r}-${c}`" :cx="25 + c * 12" :cy="44 + r * 28" r="3.4" />
-                                    <circle v-for="c in range(3)" :key="`r${r}-${c}`" :cx="71 + c * 12" :cy="44 + r * 28" r="3.4" />
-                                </template>
-                            </template>
-                            <template v-else-if="setup.key === 'u'">
-                                <path class="cg-accent" d="M30 14h60" stroke-width="2" />
-                                <path d="M30 34v60h60V34h-9v51H39V34z" />
-                                <circle v-for="k in range(5)" :key="`a${k}`" cx="22" :cy="40 + k * 12" r="3.4" />
-                                <circle v-for="k in range(5)" :key="`b${k}`" cx="98" :cy="40 + k * 12" r="3.4" />
-                                <circle v-for="k in range(4)" :key="`c${k}`" :cx="42 + k * 12" cy="102" r="3.4" />
+                            <template v-else-if="s.key === 'ushape'">
+                                <rect x="36" y="6" width="48" height="6" rx="1" class="a-setup__stage" />
+                                <path d="M28 24 H36 V76 H84 V24 H92 V84 H28 Z" class="a-setup__table" />
+                                <circle v-for="y in [32, 46, 60, 74]" :key="`l${y}`" cx="19" :cy="y" r="3" class="a-setup__seat" />
+                                <circle v-for="y in [32, 46, 60, 74]" :key="`r${y}`" cx="101" :cy="y" r="3" class="a-setup__seat" />
+                                <circle v-for="x in [40, 54, 66, 80]" :key="`b${x}`" :cx="x" cy="93" r="3" class="a-setup__seat" />
                             </template>
                             <template v-else>
-                                <circle v-for="(p, k) in [{ x: 32, y: 34 }, { x: 88, y: 34 }, { x: 60, y: 62 }, { x: 32, y: 90 }, { x: 88, y: 90 }]" :key="k" class="cg-accent" :cx="p.x" :cy="p.y" r="8" />
-                                <template v-for="(p, k) in [{ x: 32, y: 34 }, { x: 88, y: 34 }, { x: 60, y: 62 }, { x: 32, y: 90 }, { x: 88, y: 90 }]" :key="`g${k}`">
-                                    <circle v-for="(q, j) in ring(4, 15, p.x, p.y)" :key="j" :cx="q.x" :cy="q.y" r="2.4" />
-                                </template>
+                                <circle v-for="([x, y], k) in receptionTables" :key="k" :cx="x" :cy="y" r="6.5" class="a-setup__table" />
+                                <circle v-for="([x, y], k) in receptionTables" :key="`d${k}`" :cx="x" :cy="y" r="1.6" class="a-setup__seat" />
+                                <rect x="40" y="80" width="40" height="8" rx="1" class="a-setup__stage" />
                             </template>
                         </svg>
-                        <p class="cg-setup__name"><span>{{ setup.name }}</span></p>
+                        <h3 class="a-setup__name">{{ s.name }}</h3>
+                        <p class="a-setup__text">{{ s.text }}</p>
                     </li>
                 </ul>
+
+                <div class="a-capacity" v-reveal>
+                    <h3 class="a-capacity__title">{{ ml({ en: 'Capacities at a glance', mk: 'Капацитети накратко', sr: 'Kapaciteti ukratko', tr: 'Bir bakışta kapasiteler', sq: 'Kapacitetet me një vështrim' }) }}</h3>
+                    <table class="a-capacity__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ ml({ en: 'Space', mk: 'Простор', sr: 'Prostor', tr: 'Alan', sq: 'Hapësira' }) }}</th>
+                                <th scope="col">{{ ml({ en: 'Format', mk: 'Формат', sr: 'Format', tr: 'Format', sq: 'Formati' }) }}</th>
+                                <th scope="col">{{ ml({ en: 'Capacity', mk: 'Капацитет', sr: 'Kapacitet', tr: 'Kapasite', sq: 'Kapaciteti' }) }}</th>
+                                <th scope="col">{{ ml({ en: 'Details', mk: 'Детали', sr: 'Detalji', tr: 'Ayrıntılar', sq: 'Detaje' }) }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(row, i) in capacities" :key="i">
+                                <th scope="row">{{ row.space }}</th>
+                                <td>{{ row.format }}</td>
+                                <td class="a-capacity__num">{{ row.capacity }}</td>
+                                <td>{{ row.note }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
-        <!-- Venue photographs -->
-        <section class="a-section a-tone-paper cg-gallery" aria-labelledby="cg-gallery-title">
-            <div class="a-wrap">
-                <SectionHead :title="ml(copy.halls)" heading-id="cg-gallery-title" />
-                <VenueGallery class="cg-gallery__grid" :images="gallery" :label="t('congress.gallery_title')" ratio="4/3" :columns="4" />
+        <!-- Gallery -->
+        <section class="a-section a-bg-white" aria-labelledby="a-cg-gallery-title">
+            <div class="a-container">
+                <SectionHeading
+                    align="split"
+                    :label="t('nav.gallery')"
+                    :text="ml({ en: 'Congresses, gala dinners and receptions in the main hall.', mk: 'Конгреси, свечени вечери и приеми во главната сала.', sr: 'Kongresi, svečane večere i prijemi u glavnoj sali.', tr: 'Ana salonda kongreler, gala yemekleri ve resepsiyonlar.', sq: 'Kongrese, darka gala dhe pritje në sallën kryesore.' })"
+                >
+                    <template #title><span id="a-cg-gallery-title">{{ ml({ en: 'Events at the congress center', mk: 'Настани во конгресниот центар', sr: 'Događaji u kongresnom centru', tr: 'Kongre merkezinden etkinlikler', sq: 'Evente në qendrën e kongreseve' }) }}</span></template>
+                </SectionHeading>
+                <VenueGallery :photos="gallery" :columns="4" />
             </div>
         </section>
 
         <!-- Meeting rooms -->
-        <section class="a-section a-tone-stone cg-rooms" aria-labelledby="cg-rooms-title">
-            <div class="a-wrap a-grid cg-rooms__grid">
-                <div class="a-col cg-rooms__text">
-                    <SectionHead :title="t('congress.meeting_rooms')" heading-id="cg-rooms-title" />
-                    <p v-reveal class="a-muted cg-rooms__desc">{{ t('congress.meeting_rooms_text') }}</p>
-                    <ul v-reveal:stagger class="cg-rooms__points">
-                        <li v-for="point in meetingPoints" :key="point"><span>{{ point }}</span></li>
-                    </ul>
-                </div>
-                <div class="a-col cg-rooms__media">
-                    <ImageFrame v-for="(file, i) in meetingImages" :key="file" :class="`cg-rooms__img cg-rooms__img--${i + 1}`" :src="`img/${file}`" :alt="`${roomLabel()} ${i + 1}`" ratio="1/1" sizes="(min-width: 900px) 22vw, 46vw" />
+        <section class="a-section a-bg-ivory" aria-labelledby="a-cg-rooms-title">
+            <div class="a-container">
+                <div class="a-split a-split--even a-cg-rooms">
+                    <div v-reveal>
+                        <p class="a-label">{{ ml({ en: 'Business meetings', mk: 'Деловни средби', sr: 'Poslovni sastanci', tr: 'İş toplantıları', sq: 'Takime pune' }) }}</p>
+                        <h2 id="a-cg-rooms-title" class="a-h2">{{ ml({ en: 'Four meeting rooms', mk: 'Четири сали за состаноци', sr: 'Četiri sale za sastanke', tr: 'Dört toplantı odası', sq: 'Katër salla mbledhjesh' }) }}</h2>
+                        <p class="a-lead" style="margin-top: 26px">{{ ml({
+                            en: 'For smaller groups, four meeting rooms seat from 10 to 60 people. Each is equipped for business meetings and arranged to your requirements.',
+                            mk: 'За помали групи, четирите сали за состаноци примаат од 10 до 60 лица. Секоја е опремена за деловни средби и се уредува според вашите барања.',
+                            sr: 'Za manje grupe, četiri sale za sastanke primaju od 10 do 60 osoba. Svaka je opremljena za poslovne sastanke i uređuje se prema vašim zahtevima.',
+                            tr: 'Daha küçük gruplar için dört toplantı odası 10 ila 60 kişi alır. Her biri iş toplantıları için donatılmıştır ve isteklerinize göre düzenlenir.',
+                            sq: 'Për grupe më të vogla, katër sallat e mbledhjeve presin nga 10 deri në 60 veta. Secila është e pajisur për takime pune dhe rregullohet sipas kërkesave tuaja.',
+                        }) }}</p>
+                        <ul class="a-cg-checks">
+                            <li><Icon name="guests" :size="22" :stroke="1.2" />{{ t('congress.capacity_10_60') }}</li>
+                            <li><Icon name="tv" :size="22" :stroke="1.2" />{{ t('congress.modern_av') }}</li>
+                            <li><Icon name="wifi" :size="22" :stroke="1.2" />{{ t('congress.high_speed_wifi') }}</li>
+                            <li><Icon name="dining" :size="22" :stroke="1.2" />{{ t('congress.catering_available') }}</li>
+                        </ul>
+                    </div>
+                    <div class="a-cg-rooms__photos" v-reveal="2">
+                        <figure v-for="(file, i) in ROOMS" :key="file" class="a-cg-rooms__tile" :class="{ 'is-main': i === 0 }">
+                            <img v-defer :src="asset(`img/${file}`)" :alt="roomAlt(i)" width="400" height="400" loading="lazy" decoding="async">
+                        </figure>
+                    </div>
                 </div>
             </div>
         </section>
 
         <!-- Equipment -->
-        <section class="a-section a-tone-cypress cg-equip" aria-labelledby="cg-equip-title">
-            <div class="a-wrap">
-                <SectionHead :title="t('congress.additional_equipment')" heading-id="cg-equip-title" />
-                <ol v-reveal:stagger class="cg-equip__list">
-                    <li v-for="item in equipment" :key="item"><span>{{ item }}</span></li>
-                </ol>
+        <section class="a-section a-section--tight a-bg-white" aria-labelledby="a-cg-eq-title">
+            <div class="a-container">
+                <SectionHeading
+                    align="split"
+                    size="md"
+                    :label="ml({ en: 'Technical equipment', mk: 'Техничка опрема', sr: 'Tehnička oprema', tr: 'Teknik ekipman', sq: 'Pajisje teknike' })"
+                    :text="ml({ en: 'Available for your event, from simultaneous interpretation to a piano.', mk: 'На располагање за вашиот настан, од симултан превод до пијано.', sr: 'Na raspolaganju za vaš događaj, od simultanog prevođenja do klavira.', tr: 'Simultane çeviriden piyanoya kadar etkinliğiniz için hazır.', sq: 'Në dispozicion për eventin tuaj, nga përkthimi simultan deri te pianoja.' })"
+                >
+                    <template #title><span id="a-cg-eq-title">{{ ml({ en: 'Additional equipment', mk: 'Дополнителна опрема', sr: 'Dodatna oprema', tr: 'Ek ekipman', sq: 'Pajisje shtesë' }) }}</span></template>
+                </SectionHeading>
+                <ul class="a-amenities a-cg-equipment">
+                    <li v-for="(item, i) in equipment" :key="i" v-reveal="i % 4"><Icon name="check" :size="18" :stroke="1.5" />{{ item }}</li>
+                </ul>
             </div>
         </section>
 
         <!-- Enquiry -->
-        <section id="enquiry" class="a-section a-tone-paper cg-form" aria-labelledby="cg-form-title">
-            <div class="a-wrap a-grid cg-form__grid">
-                <div class="a-col cg-form__head">
-                    <SectionHead :title="t('congress.request_info')" heading-id="cg-form-title" />
-                    <p v-reveal class="a-muted cg-form__intro">{{ t('congress.form_intro') }}</p>
-                    <dl v-reveal="120" class="cg-form__direct">
-                        <div v-if="site.contact?.email_sales || site.contact?.email">
-                            <dt class="a-label">{{ ml(S.sales) }}</dt>
-                            <dd><a :href="`mailto:${site.contact.email_sales || site.contact.email}`" class="a-inline-link">{{ site.contact.email_sales || site.contact.email }}</a></dd>
-                        </div>
-                        <div v-if="site.contact?.phone">
-                            <dt class="a-label">{{ ml(S.call) }}</dt>
-                            <dd><a :href="site.contact.phone_href" class="a-inline-link">{{ site.contact.phone }}</a></dd>
-                        </div>
-                    </dl>
+        <EnquirySection
+            :id="ENQUIRY"
+            :label="ml({ en: 'Enquiries', mk: 'Барања', sr: 'Upiti', tr: 'Talepler', sq: 'Kërkesa' })"
+            :title="ml({ en: 'Plan your event with us', mk: 'Планирајте го настанот со нас', sr: 'Isplanirajte događaj sa nama', tr: 'Etkinliğinizi bizimle planlayın', sq: 'Planifikoni eventin me ne' })"
+            :text="ml({ en: 'Tell us about your event and our sales team will reply as soon as possible.', mk: 'Кажете ни повеќе за вашиот настан и нашиот продажен тим ќе ви одговори што е можно поскоро.', sr: 'Recite nam nešto o svom događaju i naš prodajni tim će vam odgovoriti u najkraćem roku.', tr: 'Bize etkinliğinizden bahsedin, satış ekibimiz en kısa sürede size dönüş yapsın.', sq: 'Na tregoni për eventin tuaj dhe ekipi ynë i shitjeve do t’ju përgjigjet sa më shpejt.' })"
+        >
+            <h3 class="a-h3">{{ ml({ en: 'Request information', mk: 'Побарајте информации', sr: 'Zatražite informacije', tr: 'Bilgi isteyin', sq: 'Kërkoni informacion' }) }}</h3>
+            <Alert v-if="showSuccess" tone="success">{{ successMessage }}</Alert>
+            <Alert v-if="hasErrors" tone="error">
+                <template v-for="(error, key) in form.errors" :key="key">{{ error }}<br></template>
+            </Alert>
+            <form @submit.prevent="submit">
+                <Honeypot v-model="form.website" />
+                <div class="a-form-grid">
+                    <Field id="a-cg-name" :label="t('congress.your_name')" :error="form.errors.name">
+                        <input id="a-cg-name" v-model="form.name" class="a-input" type="text" autocomplete="name" required>
+                    </Field>
+                    <Field id="a-cg-email" :label="t('congress.your_email')" :error="form.errors.email">
+                        <input id="a-cg-email" v-model="form.email" class="a-input" type="email" autocomplete="email" required>
+                    </Field>
+                    <Field id="a-cg-subject" :label="t('congress.subject')" :error="form.errors.subject" full>
+                        <input id="a-cg-subject" v-model="form.subject" class="a-input" type="text" required>
+                    </Field>
+                    <Field id="a-cg-message" :label="t('congress.your_message')" :error="form.errors.message" full>
+                        <textarea id="a-cg-message" v-model="form.message" class="a-textarea" rows="6" required></textarea>
+                    </Field>
                 </div>
-
-                <div class="a-col cg-form__body">
-                    <Notice v-if="showSuccess" tone="success" class="cg-form__ok">{{ successMessage }}</Notice>
-                    <form class="a-form a-form--2" novalidate @submit.prevent="submit">
-                        <Honeypot v-model="form.website" />
-                        <Field id="cg-name" :label="`${t('congress.your_name')} *`" :error="err('name')">
-                            <input id="cg-name" v-model="form.name" class="a-input" type="text" autocomplete="name" required v-bind="aria('name')">
-                        </Field>
-                        <Field id="cg-email" :label="`${t('congress.your_email')} *`" :error="err('email')">
-                            <input id="cg-email" v-model="form.email" class="a-input" type="email" autocomplete="email" required v-bind="aria('email')">
-                        </Field>
-                        <Field id="cg-subject" :label="`${t('congress.subject')} *`" :error="err('subject')" class="a-span-2">
-                            <input id="cg-subject" v-model="form.subject" class="a-input" type="text" required v-bind="aria('subject')">
-                        </Field>
-                        <Field id="cg-message" :label="`${t('congress.your_message')} *`" :error="err('message')" class="a-span-2">
-                            <textarea id="cg-message" v-model="form.message" class="a-input" rows="5" required v-bind="aria('message')"></textarea>
-                        </Field>
-                        <div class="a-span-2 cg-form__submit">
-                            <button type="submit" class="a-btn a-btn--solid" :disabled="form.processing">
-                                {{ form.processing ? t('congress.sending') : t('congress.send_inquiry') }} <Icon name="arrow" />
-                            </button>
-                        </div>
-                    </form>
+                <div class="a-form-foot">
+                    <Button type="submit" variant="gold" size="lg" arrow :disabled="form.processing">{{ form.processing ? t('congress.sending') : t('congress.send_inquiry') }}</Button>
                 </div>
-            </div>
-        </section>
-
-        <VenueNext
-            href="/celebrations"
-            :title="t('nav.celebrations')"
-            :text="ml({ en: 'Weddings, anniversaries and family celebrations for up to 750 guests.', mk: 'Свадби, годишнини и семејни прослави за до 750 гости.', sr: 'Venčanja, godišnjice i porodične proslave za do 750 gostiju.', tr: '750 kişiye kadar düğünler, yıl dönümleri ve aile kutlamaları.', sq: 'Dasma, përvjetorë dhe festa familjare deri në 750 të ftuar.' })"
-            image="img/celebrations/celebrations-banner.webp"
-            tone="stone"
-        />
+            </form>
+        </EnquirySection>
     </Layout>
 </template>
 
-<style scoped>
-/* Intro */
-.cg-intro__grid { row-gap: 32px; }
-.cg-intro__lead { max-width: 26em; }
-.cg-intro__figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px var(--a-gap); margin-top: clamp(24px, 4vw, 72px); }
-.cg-intro__note { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 24px; align-items: center; margin-top: 16px; }
-.cg-split { width: 96px; height: auto; color: var(--a-accent); }
-@media (min-width: 640px) { .cg-intro__figures { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 900px) {
-    .cg-intro__head { grid-column: 1 / span 8; }
-    .cg-intro__lead { grid-column: 7 / span 6; margin-top: clamp(8px, 2vw, 32px); }
-    .cg-intro__figures { grid-column: 1 / -1; }
-    .cg-intro__note { grid-column: 7 / span 6; grid-template-columns: 120px minmax(0, 1fr); }
-    .cg-split { width: 120px; }
+<style>
+/* Congress · intro: the small photo is a 400×300 original, never shown larger */
+.a-cg-intro__small { max-width: 300px; aspect-ratio: 4 / 3; }
+
+/* Congress · hall setups (gold line diagrams on navy) */
+.a-setups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+@media (min-width: 720px) { .a-setups { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .a-setups { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; } }
+.a-setup {
+    position: relative;
+    padding: clamp(24px, 2.6vw, 36px) clamp(16px, 2vw, 24px) clamp(26px, 2.6vw, 34px);
+    border: 1px solid rgba(179, 147, 97, 0.28);
+    background: rgba(255, 255, 255, 0.025);
+    text-align: center;
+    transition: border-color 0.5s var(--a-ease), background 0.5s var(--a-ease);
+}
+.a-setup:hover { border-color: rgba(179, 147, 97, 0.75); background: rgba(255, 255, 255, 0.05); }
+.a-setup__plan {
+    display: block;
+    width: min(100%, 132px);
+    height: auto;
+    margin: 0 auto 22px;
+    overflow: visible;
+    transition: transform 0.7s var(--a-ease);
+}
+.a-setup:hover .a-setup__plan { transform: translateY(-4px); }
+.a-setup__stage { fill: var(--a-gold); opacity: 0.85; }
+.a-setup__table { stroke: var(--a-gold-light); stroke-width: 1.1; fill: rgba(205, 178, 127, 0.08); }
+.a-setup__seat { fill: var(--a-gold-light); }
+.a-setup__name {
+    font-size: clamp(1.1875rem, 1.1rem + 0.35vw, 1.375rem);
+    line-height: 1.3;
+}
+.a-setup__text {
+    margin-top: 8px !important;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--a-on-dark-muted);
+}
+.a-setups > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 720px) { .a-setups > :last-child:nth-child(odd) { grid-column: auto; } }
+
+/* Congress · capacities table */
+.a-capacity { margin-top: clamp(56px, 6vw, 88px); }
+.a-capacity__title {
+    margin-bottom: 22px !important;
+    font-size: var(--a-fs-h4);
+}
+.a-capacity__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    color: var(--a-on-dark);
+}
+.a-capacity__table thead th {
+    padding: 0 16px 14px 0;
+    border-bottom: 1px solid rgba(179, 147, 97, 0.55);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--a-gold-light);
+}
+.a-capacity__table tbody :is(th, td) {
+    padding: 22px 16px 22px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: left;
+    vertical-align: baseline;
+}
+.a-capacity__table tbody th {
+    font-family: var(--a-serif);
+    font-size: 1.1875rem;
+    font-weight: 400;
+    color: #fff;
+}
+.a-capacity__num {
+    font-family: var(--a-serif);
+    font-size: 1.1875rem;
+    color: var(--a-gold-light);
+    white-space: nowrap;
+}
+.a-capacity__table tbody td:last-child { color: var(--a-on-dark-muted); }
+@media (max-width: 759px) {
+    .a-capacity__table thead { display: none; }
+    .a-capacity__table,
+    .a-capacity__table tbody,
+    .a-capacity__table tr,
+    .a-capacity__table :is(th, td) { display: block; }
+    .a-capacity__table tr { padding: 20px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+    .a-capacity__table tr:first-child { border-top: 1px solid rgba(179, 147, 97, 0.55); }
+    .a-capacity__table tbody :is(th, td) { padding: 2px 0; border: 0; }
+    .a-capacity__table tbody td:nth-child(2) { font-size: 0.8125rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--a-gold-light); }
+    .a-capacity__num { margin-top: 6px; }
 }
 
-/* Setups */
-.cg-setups__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: clamp(40px, 5vw, 80px); border-top: 1px solid var(--a-rule-strong); border-left: 1px solid var(--a-rule); }
-.cg-setup { display: grid; gap: 18px; padding: clamp(20px, 2.4vw, 36px); border-right: 1px solid var(--a-rule); border-bottom: 1px solid var(--a-rule); }
-.cg-setup:last-child { grid-column: 1 / -1; }
-.cg-setup__plan { width: min(100%, 150px); height: auto; justify-self: center; margin-block: 8px; color: rgba(245, 241, 234, .82); transition: color .5s var(--a-ease), transform .8s var(--a-ease); }
-.cg-setup__plan .cg-accent { color: var(--a-accent); stroke: var(--a-accent); }
-.cg-setup:hover .cg-setup__plan { color: var(--a-paper); transform: scale(1.04); }
-.cg-setup__name { display: flex; gap: 12px; align-items: baseline; font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 340; font-size: var(--a-fs-h4); line-height: 1.2; }
-.cg-setup__name .a-index { font-family: var(--a-sans); }
-@media (min-width: 900px) {
-    .cg-setups__list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .cg-setup:last-child { grid-column: auto; }
-    .cg-setup__plan { margin-block: 24px 12px; }
+/* Congress · meeting rooms: one 400px photo and two smaller ones (never upscaled) */
+.a-cg-checks {
+    display: grid;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--a-sand);
 }
-
-/* Gallery */
-.cg-gallery__grid { margin-top: clamp(40px, 5vw, 80px); }
-
-/* Meeting rooms */
-.cg-rooms__grid { row-gap: 56px; align-items: center; }
-.cg-rooms__text { display: grid; gap: 28px; align-content: start; }
-.cg-rooms__desc { max-width: 32em; }
-.cg-rooms__points { border-top: 1px solid var(--a-rule-strong); }
-.cg-rooms__points li { display: flex; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--a-rule); }
-.cg-rooms__media { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-gap); align-items: start; }
-.cg-rooms__img--2 { margin-top: 28%; }
-.cg-rooms__img--3 { margin-top: -22%; width: 82%; justify-self: end; }
-@media (min-width: 900px) {
-    .cg-rooms__text { grid-column: 1 / span 5; }
-    .cg-rooms__media { grid-column: 7 / span 6; }
+.a-cg-checks li {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--a-sand);
+    color: var(--a-text);
 }
-
-/* Equipment */
-.cg-equip__list { display: grid; gap: 0 var(--a-gap); margin-top: clamp(40px, 5vw, 72px); border-top: 1px solid var(--a-rule-strong); }
-.cg-equip__list li { display: flex; align-items: center; padding: 16px 0 15px; border-bottom: 1px solid var(--a-rule); }
-@media (min-width: 640px) { .cg-equip__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .cg-equip__list { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cg-equip__list li { min-height: 76px; } }
-
-/* Form */
-.cg-form__grid { row-gap: 56px; }
-.cg-form__head { display: grid; gap: 28px; align-content: start; }
-.cg-form__intro { max-width: 30em; }
-.cg-form__direct { display: grid; gap: 18px; padding-top: 24px; border-top: 1px solid var(--a-rule); }
-.cg-form__direct dd { margin-top: 4px; overflow-wrap: anywhere; }
-.cg-form__ok { margin-bottom: 32px; }
-.cg-form__submit { margin-top: 8px; }
-@media (min-width: 900px) {
-    .cg-form__head { grid-column: 1 / span 5; position: sticky; top: calc(var(--a-header-h) + 32px); align-self: start; }
-    .cg-form__body { grid-column: 7 / span 6; }
+.a-cg-checks .a-icon { color: var(--a-gold); flex: none; }
+.a-cg-rooms__photos {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 14px;
+    width: min(100%, 600px);
+    margin-inline: auto;
 }
+.a-cg-rooms__tile {
+    position: relative;
+    margin: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--a-ivory-deep);
+}
+.a-cg-rooms__tile.is-main {
+    grid-row: span 2;
+    aspect-ratio: 1;
+    box-shadow: var(--a-shadow-soft);
+}
+.a-cg-rooms__tile img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1.4s var(--a-ease);
+}
+.a-cg-rooms__tile:hover img { transform: scale(1.05); }
+
+/* Congress · equipment list: a tidier rhythm for long labels */
+.a-cg-equipment li { align-items: flex-start; line-height: 1.5; }
+.a-cg-equipment .a-icon { margin-top: 3px; }
 </style>

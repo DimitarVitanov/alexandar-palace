@@ -1,52 +1,39 @@
 <script setup>
-// Inner-page hero: full-bleed photo (the preloaded LCP image via useHero), a darkened bottom
-// and, sitting on it, a small kicker, the page <h1> (Unbounded, sized so its longest word always
-// fits) and an optional one-line lead + actions (default slot).
-//   <PageHero image="img/library/congress-hall.webp" :title="t('nav.congress')" :eyebrow="…" :lead="…">
-//       <Btn … />                    ← default slot: actions under the lead
-//   </PageHero>
-// `img` overrides the image attributes ({ src, srcset, sizes }) when the page doesn't use the
-// server's hero (e.g. Booking switches photos with the selected room).
-// `index`, `max`, `minChars`, `minCharsWide` and the `top`/`meta` slots are accepted for
-// backwards compatibility but no longer rendered (no numbering or meta chips in heroes).
-import { computed } from 'vue';
-import { useHero } from '@/composables/useResponsiveImage';
-import { asset, plain } from '../composables/useB';
+// Full-screen photo hero with the page title centred (the page's H1).
+// `image` is the <img> attribute object: pass useHero()(fallback) for the server-preloaded LCP image
+// (painted at once, never lazy), or responsiveImage(path, '100vw').
+import ScrollHint from './ScrollHint.vue';
 
-const props = defineProps({
-    image: { type: String, default: 'img/about-us-modified.webp' },
-    img: { type: Object, default: null },
+defineProps({
+    image: { type: Object, required: true }, // { src, srcset?, sizes?, fetchpriority? }
     alt: { type: String, default: '' },
-    pos: { type: String, default: '50% 50%' },
-    posMobile: { type: String, default: null },      // object-position below 768px
-    title: { type: String, default: '' },
-    eyebrow: { type: String, default: '' },
-    lead: { type: String, default: '' },
-    index: { type: String, default: '' },
-    size: { type: String, default: 'default' },      // default | tall | short
-    max: { type: String, default: '' },
-    minChars: { type: Number, default: 8 },
-    minCharsWide: { type: Number, default: 11 },
+    label: { type: String, default: '' },
+    title: { type: String, required: true },
+    text: { type: String, default: '' },
+    size: { type: String, default: 'full' }, // full (100svh) | tall (84svh)
+    position: { type: String, default: '' }, // object-position (desktop)
+    mobilePosition: { type: String, default: '' }, // object-position (phones)
+    caption: { type: String, default: '' }, // small credit line, bottom-left (desktop)
+    kenburns: { type: Boolean, default: true },
+    scrollHint: { type: Boolean, default: true },
 });
-
-const heroImg = useHero();
-const attrs = computed(() => (props.img ? { ...props.img, fetchpriority: 'high' } : heroImg(asset(props.image))));
-const heading = computed(() => plain(props.title).replace(/\n+/g, ' '));
-// Longest word (in characters) caps the font size so it never overflows on a phone
-const word = computed(() => Math.max(6, ...heading.value.split(/\s+/).map((w) => w.length)));
-const leadText = computed(() => plain(props.lead).replace(/\n+/g, ' '));
 </script>
 
 <template>
-    <section class="b-phero" :class="size !== 'default' && `b-phero--${size}`">
-        <div class="b-phero__media" :style="{ '--pos': pos, '--pos-m': posMobile || pos }">
-            <img v-bind="attrs" :alt="alt || heading">
+    <section class="b-hero" :class="{ 'b-hero--tall': size === 'tall' }"
+             :style="{ '--b-pos': position || undefined, '--b-pos-m': mobilePosition || undefined }">
+        <div class="b-hero__media">
+            <img v-bind="image" :alt="alt" class="b-hero__img" :class="{ 'b-kenburns': kenburns }" fetchpriority="high" decoding="async">
         </div>
-        <div class="b-wrap b-phero__inner">
-            <p v-if="eyebrow" class="b-phero__eyebrow b-kicker">{{ eyebrow }}</p>
-            <h1 class="b-phero__title" :style="{ '--word': word }">{{ heading }}</h1>
-            <p v-if="leadText" class="b-phero__lead">{{ leadText }}</p>
-            <div v-if="$slots.default" class="b-phero__extra"><slot /></div>
+        <div class="b-hero__shade" aria-hidden="true"></div>
+        <div class="b-hero__content">
+            <p v-if="label || $slots.label" class="b-label b-label--ink"><slot name="label">{{ label }}</slot></p>
+            <h1 class="b-h1">{{ title }}</h1>
+            <span class="b-rule" aria-hidden="true"></span>
+            <p v-if="text" class="b-hero__text">{{ text }}</p>
+            <div v-if="$slots.default" class="b-hero__actions"><slot /></div>
         </div>
+        <p v-if="caption" class="b-hero__caption" aria-hidden="true">{{ caption }}</p>
+        <ScrollHint v-if="scrollHint && size === 'full'" />
     </section>
 </template>

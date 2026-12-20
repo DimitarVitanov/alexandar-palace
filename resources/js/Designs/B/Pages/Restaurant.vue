@@ -1,313 +1,392 @@
 <script setup>
+// Restaurant (à la carte) · there are no photos of the main restaurant, so the page is led by type:
+// a split hero (title on black, the terrace photo on the right; full-bleed on phones), the kitchen
+// beside a menu-card of hours and reservations, three moments of the day, the tennis-court
+// restaurant, and a closing call. The à la carte menu stays hidden, as in classic.
 import { computed } from 'vue';
 import Layout from '../Layout.vue';
+import SectionTitle from '../Components/SectionTitle.vue';
+import Chapter from '../Components/Chapter.vue';
+import ClosingCall from '../Components/ClosingCall.vue';
+import Button from '../Components/Button.vue';
 import { useHero } from '@/composables/useResponsiveImage';
-import { useB, asset, longestWord } from '../composables/useB';
-import { vReveal } from '../directives';
-import { fmtMinutes, parseRange, parseTime, useSkopjeClock } from '../composables/hours';
-import SectionHead from '../Components/SectionHead.vue';
-import RevealText from '../Components/RevealText.vue';
-import BentoTile from '../Components/BentoTile.vue';
-import Btn from '../Components/Btn.vue';
-import Icon from '../Components/Icon.vue';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
 
-const props = defineProps({
+defineProps({
     page: Object,
-    sections: [Object, Array],
-    menuCategories: { type: Array, default: () => [] },
+    sections: { type: [Object, Array], default: () => ({}) },
+    menuCategories: { type: Array, default: () => [] }, // the à la carte menu is not shown yet (same as classic)
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, site, L } = useB();
-
-// The À La Carte menu stays hidden (like classic) until the real dishes, photos and prices are in.
-
-const title = computed(() => ml({ en: 'Restaurant À La Carte', mk: 'Ресторан À La Carte', sr: 'Restoran À La Carte', tr: 'À La Carte Restoran', sq: 'Restorant À La Carte' }));
-// Type-led hero; the (stock) photo stays small. It is the server's preloaded hero image.
 const heroImg = useHero();
-const heroAttrs = computed(() => heroImg(asset('img/restaurant/restaurant_hero.webp')));
-const lead = computed(() => ml({
-    en: 'Breakfast, lunch and dinner, from traditional Macedonian dishes to contemporary cuisine.',
-    mk: 'Појадок, ручек и вечера, од традиционални македонски јадења до современа кујна.',
-    sr: 'Doručak, ručak i večera, od tradicionalnih makedonskih jela do savremene kuhinje.',
-    tr: 'Geleneksel Makedon yemeklerinden çağdaş mutfağa; kahvaltı, öğle ve akşam yemeği.',
-    sq: 'Mëngjes, drekë dhe darkë, nga pjatat tradicionale maqedonase te kuzhina bashkëkohore.',
-}));
-const statement = computed(() => ml({
-    en: 'Local ingredients, traditional Macedonian recipes.',
-    mk: 'Локални состојки, традиционални македонски рецепти.',
-    sr: 'Lokalni sastojci, tradicionalni makedonski recepti.',
-    tr: 'Yerel malzemeler, geleneksel Makedon tarifleri.',
-    sq: 'Përbërës vendas, receta tradicionale maqedonase.',
-}));
-const body = computed(() => ml({
-    en: 'Come for breakfast, a business lunch or a long dinner.',
-    mk: 'Дојдете на појадок, деловен ручек или долга вечера.',
-    sr: 'Dođite na doručak, poslovni ručak ili dugu večeru.',
-    tr: 'Kahvaltıya, iş yemeğine ya da uzun bir akşam yemeğine gelin.',
-    sq: 'Ejani për mëngjes, drekë pune ose një darkë të gjatë.',
-}));
+const { t, ml, s, site } = useB();
 
-const W = computed(() => ({
+const hours = computed(() => site.value.hours || {});
+const phones = computed(() => site.value.contact?.restaurant_phones || []);
+const kitchenCloses = computed(() => hours.value.kitchen_closes || '23:00');
+
+const copy = computed(() => ({
+    kicker: ml({ en: 'Restaurant', mk: 'Ресторан', sr: 'Restoran', tr: 'Restoran', sq: 'Restorant' }),
+    title: 'À la carte',
+    heroText: ml({
+        en: 'Macedonian flavours and contemporary cooking, from breakfast to a late dinner.',
+        mk: 'Македонски вкусови и современа кујна, од појадок до доцна вечера.',
+        sr: 'Makedonski ukusi i savremena kuhinja, od doručka do kasne večere.',
+        tr: 'Makedon lezzetleri ve çağdaş mutfak; kahvaltıdan geç akşam yemeğine kadar.',
+        sq: 'Shije maqedonase dhe kuzhinë bashkëkohore, nga mëngjesi deri në darkën e vonë.',
+    }),
+    heroAlt: ml({ en: 'A cocktail on a marble table, set for dinner', mk: 'Коктел на мермерна маса, поставена за вечера', sr: 'Koktel na mermernom stolu, postavljenom za večeru', tr: 'Akşam yemeği için hazırlanmış mermer masada bir kokteyl', sq: 'Një koktej mbi tryezë mermeri, e shtruar për darkë' }),
+    reserve: ml({ en: 'Reserve a table', mk: 'Резервирајте маса', sr: 'Rezervišite sto', tr: 'Masa ayırtın', sq: 'Rezervoni një tryezë' }),
     breakfast: ml({ en: 'Breakfast', mk: 'Појадок', sr: 'Doručak', tr: 'Kahvaltı', sq: 'Mëngjesi' }),
-    lunch: ml({ en: 'Lunch', mk: 'Ручек', sr: 'Ručak', tr: 'Öğle yemeği', sq: 'Dreka' }),
-    dinner: ml({ en: 'Dinner', mk: 'Вечера', sr: 'Večera', tr: 'Akşam yemeği', sq: 'Darka' }),
-    restaurant: ml({ en: 'Restaurant', mk: 'Ресторан', sr: 'Restoran', tr: 'Restoran', sq: 'Restorant' }),
+    restaurant: ml({ en: 'Restaurant', mk: 'Ресторан', sr: 'Restoran', tr: 'Restoran', sq: 'Restoranti' }),
     kitchen: ml({ en: 'Kitchen', mk: 'Кујна', sr: 'Kuhinja', tr: 'Mutfak', sq: 'Kuzhina' }),
-    reservations: ml({ en: 'Reservations', mk: 'Резервации', sr: 'Rezervacije', tr: 'Rezervasyonlar', sq: 'Rezervime' }),
-    reserve: ml({ en: 'Reserve a Table', mk: 'Резервирајте Маса', sr: 'Rezervišite Sto', tr: 'Masa Rezervasyonu', sq: 'Rezervoni një Tavolinë' }),
-    hours: ml({ en: 'Hours & reservations', mk: 'Работно време и резервации', sr: 'Radno vreme i rezervacije', tr: 'Saatler ve rezervasyon', sq: 'Orari dhe rezervimet' }),
-    now: ml({ en: 'Now', mk: 'Сега', sr: 'Sada', tr: 'Şimdi', sq: 'Tani' }),
-    more: ml({ en: 'More to discover', mk: 'Откријте повеќе', sr: 'Otkrijte više', tr: 'Daha fazlasını keşfedin', sq: 'Zbuloni më shumë' }),
+    until: (time) => ml({ en: `until ${time}`, mk: `до ${time}`, sr: `do ${time}`, tr: `${time}'e kadar`, sq: `deri ${time}` }),
+    kitchenLabel: ml({ en: 'The kitchen', mk: 'Кујната', sr: 'Kuhinja', tr: 'Mutfak', sq: 'Kuzhina' }),
+    kitchenTitle: [
+        ml({ en: 'Macedonian flavours,', mk: 'Македонски вкусови,', sr: 'Makedonski ukusi,', tr: 'Makedon lezzetleri,', sq: 'Shije maqedonase,' }),
+        ml({ en: 'contemporary cooking', mk: 'современа кујна', sr: 'savremena kuhinja', tr: 'çağdaş mutfak', sq: 'kuzhinë bashkëkohore' }),
+    ],
+    kitchenText: ml({
+        en: 'Our chefs cook with local ingredients and recipes from the region, and bring them to the table in a lighter, modern way.',
+        mk: 'Нашите готвачи готват со локални состојки и рецепти од регионот и ги носат на масата на полесен, современ начин.',
+        sr: 'Naši kuvari kuvaju sa lokalnim namirnicama i receptima iz regiona i iznose ih na sto na lakši, savremen način.',
+        tr: 'Şeflerimiz yerel malzemeler ve bölgenin tarifleriyle pişirir, onları masaya daha hafif ve modern bir yorumla getirir.',
+        sq: 'Kuzhinierët tanë gatuajnë me përbërës vendas dhe receta të rajonit, dhe i sjellin në tryezë në një mënyrë më të lehtë e moderne.',
+    }),
+    hoursLabel: ml({ en: 'Opening hours', mk: 'Работно време', sr: 'Radno vreme', tr: 'Çalışma saatleri', sq: 'Orari' }),
+    reservations: ml({ en: 'Reservations', mk: 'Резервации', sr: 'Rezervacije', tr: 'Rezervasyon', sq: 'Rezervime' }),
+    momentsLabel: ml({ en: 'Through the day', mk: 'Во текот на денот', sr: 'Tokom dana', tr: 'Gün boyunca', sq: 'Gjatë ditës' }),
+    momentsTitle: ml({ en: 'From the first coffee to dessert', mk: 'Од првото кафе до десертот', sr: 'Od prve kafe do deserta', tr: 'İlk kahveden tatlıya', sq: 'Nga kafeja e parë te ëmbëlsira' }),
+    tennisAlt: ml({ en: 'Tennis court with the mountains behind', mk: 'Тениски терен со планините во позадина', sr: 'Teniski teren sa planinama u pozadini', tr: 'Arkasında dağlar olan tenis kortu', sq: 'Fushë tenisi me malet në sfond' }),
+    tennisLabel: ml({ en: 'Also at the hotel', mk: 'Исто така во хотелот', sr: 'Takođe u hotelu', tr: 'Otelde ayrıca', sq: 'Gjithashtu në hotel' }),
+    tennisText: ml({
+        en: 'Coffee, fresh drinks and light meals on a terrace beside the tennis courts.',
+        mk: 'Кафе, свежи пијалаци и лесни оброци на тераса покрај тениските терени.',
+        sr: 'Kafa, sveža pića i laki obroci na terasi pored teniskih terena.',
+        tr: 'Tenis kortlarının yanındaki terasta kahve, taze içecekler ve hafif yemekler.',
+        sq: 'Kafe, pije të freskëta dhe vakte të lehta në një tarracë pranë fushave të tenisit.',
+    }),
+    closingTitle: ml({ en: 'Book your table', mk: 'Резервирајте ја вашата маса', sr: 'Rezervišite svoj sto', tr: 'Masanızı ayırtın', sq: 'Rezervoni tryezën tuaj' }),
+    closingText: ml({
+        en: `Call the restaurant and we will set your table. The kitchen is open until ${kitchenCloses.value}.`,
+        mk: `Јавете се во ресторанот и ќе ви ја подготвиме масата. Кујната работи до ${kitchenCloses.value}.`,
+        sr: `Pozovite restoran i pripremićemo vaš sto. Kuhinja radi do ${kitchenCloses.value}.`,
+        tr: `Restoranı arayın, masanızı hazırlayalım. Mutfak ${kitchenCloses.value}'e kadar açıktır.`,
+        sq: `Telefononi restorantin dhe ne do t’jua përgatisim tryezën. Kuzhina punon deri në orën ${kitchenCloses.value}.`,
+    }),
+    closingAlt: ml({ en: 'Hotel Alexandar Palace lit at twilight', mk: 'Хотел Александар Палас осветлен во самрак', sr: 'Hotel Alexandar Palace osvetljen u sumrak', tr: 'Alacakaranlıkta ışıklandırılmış Alexandar Palace Otel', sq: 'Hotel Alexandar Palace i ndriçuar në muzg' }),
 }));
 
-// Hours from Admin → Settings (classic fallbacks)
-const breakfastHours = computed(() => site.value.hours?.breakfast || '06:30 – 10:00');
-const kitchenCloses = computed(() => site.value.hours?.kitchen_closes || '23:00');
-const restaurantHours = computed(() => site.value.hours?.restaurant || '');
-const kitchenText = computed(() => {
-    const k = kitchenCloses.value;
-    return ml({ en: `The kitchen is open until ${k}.`, mk: `Кујната работи до ${k}ч.`, sr: `Kuhinja radi do ${k}č.`, tr: `Mutfak ${k}'a kadar açıktır.`, sq: `Kuzhina punon deri në orën ${k}.` });
-});
-const phones = computed(() => {
-    const list = site.value.contact?.restaurant_phones || [];
-    if (list.length) return list;
-    return site.value.contact?.phone ? [{ number: site.value.contact.phone, href: site.value.contact.phone_href }] : [];
-});
+const hoursRows = computed(() => [
+    { label: copy.value.breakfast, value: hours.value.breakfast || '06:30 – 10:00' },
+    hours.value.restaurant ? { label: copy.value.restaurant, value: hours.value.restaurant } : null,
+    { label: copy.value.kitchen, value: copy.value.until(kitchenCloses.value) },
+].filter(Boolean));
 
-// Day timeline (06:00 → 24:00 unless the hours reach further)
-const now = useSkopjeClock();
-const timeline = computed(() => {
-    const tracks = [];
-    const b = parseRange(breakfastHours.value);
-    const r = parseRange(restaurantHours.value);
-    const k = parseTime(kitchenCloses.value);
-    if (r) tracks.push({ key: 'r', label: W.value.restaurant, range: r, text: restaurantHours.value });
-    if (b) tracks.push({ key: 'b', label: W.value.breakfast, range: b, text: breakfastHours.value, sun: true });
-    if (!tracks.length) return null;
-    const ends = tracks.map((tr) => (tr.range.to < tr.range.from ? 1440 : tr.range.to));
-    const start = Math.min(360, ...tracks.map((tr) => Math.floor(tr.range.from / 180) * 180));
-    const end = Math.max(1440, ...ends);
-    const span = end - start;
-    const pct = (m) => `${(((m - start) / span) * 100).toFixed(3)}%`;
-    const ticks = [];
-    for (let m = start; m <= end; m += 180) ticks.push({ m, left: pct(m), label: m === 1440 ? '24:00' : fmtMinutes(m), edge: m === start ? 'first' : m + 180 > end ? 'last' : '' });
-    return {
-        ticks,
-        tracks: tracks.map((tr, i) => ({ ...tr, left: pct(tr.range.from), width: `${(((Math.min(tr.range.to < tr.range.from ? 1440 : tr.range.to, end) - tr.range.from) / span) * 100).toFixed(3)}%`, i })),
-        kitchen: k !== null && k > start && k <= end ? { left: pct(k), text: fmtMinutes(k) } : null,
-        now: now.value !== null && now.value >= start && now.value <= end ? { left: pct(now.value), text: fmtMinutes(now.value) } : null,
-    };
-});
-
+const moments = computed(() => [
+    {
+        label: hours.value.breakfast || '06:30 – 10:00',
+        title: copy.value.breakfast,
+        text: ml({ en: 'Start the day here, before a meeting or a walk in the city park.', mk: 'Започнете го денот овде, пред состанок или прошетка низ Градскиот парк.', sr: 'Započnite dan ovde, pre sastanka ili šetnje Gradskim parkom.', tr: 'Güne burada başlayın; bir toplantıdan ya da Şehir Parkı’nda bir yürüyüşten önce.', sq: 'Filloni ditën këtu, para një takimi ose një shëtitjeje në Parkun e Qytetit.' }),
+    },
+    {
+        label: ml({ en: 'Midday', mk: 'Пладне', sr: 'Podne', tr: 'Öğle', sq: 'Mesdita' }),
+        title: ml({ en: 'Lunch', mk: 'Ручек', sr: 'Ručak', tr: 'Öğle yemeği', sq: 'Dreka' }),
+        text: ml({ en: 'A business lunch between meetings, or a long table with family.', mk: 'Деловен ручек меѓу два состанока или долга трпеза со семејството.', sr: 'Poslovni ručak između sastanaka ili duga trpeza sa porodicom.', tr: 'Toplantılar arasında bir iş yemeği ya da ailenizle uzun bir sofra.', sq: 'Një drekë pune mes takimeve, ose një tryezë e gjatë me familjen.' }),
+    },
+    {
+        label: copy.value.until(kitchenCloses.value),
+        title: ml({ en: 'Dinner', mk: 'Вечера', sr: 'Večera', tr: 'Akşam yemeği', sq: 'Darka' }),
+        text: ml({ en: 'Dinner for two or with friends, until late in the evening.', mk: 'Вечера во двајца или со пријатели, до доцна навечер.', sr: 'Večera udvoje ili sa prijateljima, do kasno uveče.', tr: 'İki kişilik ya da arkadaşlarla, akşamın geç saatlerine kadar.', sq: 'Darkë për dy ose me miqtë, deri vonë në mbrëmje.' }),
+    },
+]);
 </script>
 
 <template>
     <Layout
-        :title="seo?.title || title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
+        :title="seo?.title || `${copy.kicker} ${copy.title}`" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
     >
-        <!-- ============ HERO (type-led; the photo is secondary) ============ -->
-        <section class="b-thero b-tone-night" aria-labelledby="b-rx-title">
-            <div class="b-wrap b-thero__grid">
-                <div class="b-thero__text">
-                    <p class="b-kicker">{{ site.site_name || 'Alexandar Palace' }}</p>
-                    <h1 id="b-rx-title" class="b-thero__title" :style="{ '--word': longestWord(title) }">{{ title }}</h1>
-                    <p class="b-thero__lead">{{ lead }}</p>
-                    <div class="b-hero__actions">
-                        <Btn v-if="phones[0]" :href="phones[0].href" icon="phone" size="lg" :label="W.reserve" :aria-label="`${W.reserve}: ${phones[0].number}`" />
-                        <a href="#b-rx-hours" class="b-textlink"><span>{{ W.hours }}</span><Icon name="arrow-down" /></a>
-                    </div>
-                </div>
-                <figure class="b-thero__media">
-                    <img v-bind="heroAttrs" alt="" width="1600" height="1000">
-                </figure>
+        <!-- Split hero: title on black, the terrace photo (preloaded) on the right -->
+        <section class="b-resthero" aria-labelledby="b-rest-title">
+            <div class="b-resthero__media">
+                <img v-bind="heroImg(asset('img/library/terrace-cocktail.webp'))" :alt="copy.heroAlt" class="b-resthero__img b-kenburns" fetchpriority="high" decoding="async">
             </div>
-        </section>
-
-        <!-- ============ INTRO ============ -->
-        <section class="b-section b-tone-night b-rx-intro" style="padding-top: 0">
-            <div class="b-wrap b-grid">
-                <div class="b-rx-intro__statement">
-                    <RevealText tag="h2" class="b-rx-statement" :text="statement" />
-                </div>
-                <div class="b-rx-intro__body">
-                    <p v-reveal class="b-soft b-rx-intro__text">{{ body }} {{ kitchenText }}</p>
+            <div class="b-resthero__shade" aria-hidden="true"></div>
+            <div class="b-resthero__content">
+                <h1 id="b-rest-title" class="b-resthero__title">
+                    <span class="b-resthero__kicker">{{ copy.kicker }}</span>
+                    <span class="b-resthero__name">{{ copy.title }}</span>
+                </h1>
+                <span class="b-rule" aria-hidden="true"></span>
+                <p class="b-resthero__text">{{ copy.heroText }}</p>
+                <dl class="b-resthero__hours">
+                    <div><dt>{{ copy.breakfast }}</dt><dd>{{ hours.breakfast || '06:30 – 10:00' }}</dd></div>
+                    <div><dt>{{ copy.kitchen }}</dt><dd>{{ copy.until(kitchenCloses) }}</dd></div>
+                </dl>
+                <div class="b-actions">
+                    <Button v-if="phones[0]" :href="phones[0].href" variant="sand">{{ copy.reserve }}</Button>
+                    <Button href="/tennis-restaurant" variant="link">{{ t('nav.tennis_restaurant') }}</Button>
                 </div>
             </div>
         </section>
 
-        <!-- ============ 02 · HOURS + RESERVATIONS ============ -->
-        <section id="b-rx-hours" class="b-section b-tone-bone b-rx-hours">
-            <div class="b-wrap">
-                <SectionHead :title="W.hours" />
-
-                <figure v-if="timeline" v-reveal="'fade'" class="b-rx-tl" :aria-label="`${W.restaurant}: ${restaurantHours} · ${W.breakfast}: ${breakfastHours} · ${kitchenText}`">
-                    <div class="b-rx-tl__plot" aria-hidden="true">
-                        <span v-for="(tick, i) in timeline.ticks" :key="tick.m" class="b-rx-tl__tick" :class="[tick.edge && `is-${tick.edge}`, i % 2 && 'is-odd']" :style="{ left: tick.left }"><span class="b-num">{{ tick.label }}</span></span>
-                        <div v-for="track in timeline.tracks" :key="track.key" class="b-rx-tl__track">
-                            <span class="b-rx-tl__bar" :class="{ 'is-sun': track.sun }" :style="{ left: track.left, width: track.width, '--d': track.i + 1 }">
-                                <span class="b-rx-tl__name">{{ track.label }}</span>
-                                <span class="b-rx-tl__time b-num">{{ track.text }}</span>
-                            </span>
+        <!-- The kitchen + hours card -->
+        <section class="b-section" aria-labelledby="b-rest-kitchen">
+            <div class="b-container b-rest-kitchen">
+                <div v-reveal class="b-stagger">
+                    <p class="b-label">{{ copy.kitchenLabel }}</p>
+                    <h2 id="b-rest-kitchen" class="b-intro__statement" style="margin-top: 24px">
+                        <span v-for="line in copy.kitchenTitle" :key="line">{{ line }}</span>
+                    </h2>
+                    <span class="b-rule" aria-hidden="true"></span>
+                    <p class="b-lead" style="max-width: 520px">{{ copy.kitchenText }}</p>
+                </div>
+                <div v-reveal="{ delay: 150 }" class="b-card-frame b-rest-card b-reveal">
+                    <p class="b-label b-rest-card__label">{{ copy.hoursLabel }}</p>
+                    <dl class="b-rest-card__rows">
+                        <div v-for="row in hoursRows" :key="row.label" class="b-leader">
+                            <dt>{{ row.label }}</dt>
+                            <dd>{{ row.value }}</dd>
                         </div>
-                        <span v-if="timeline.kitchen" class="b-rx-tl__mark" :style="{ left: timeline.kitchen.left }"><span class="b-label">{{ W.kitchen }} · {{ timeline.kitchen.text }}</span></span>
-                    </div>
-                </figure>
-
-                <div class="b-grid b-rx-res">
-                    <dl class="b-specs b-rx-res__specs">
-                        <div><dt class="b-label">{{ W.breakfast }}</dt><dd class="b-num">{{ breakfastHours }}</dd></div>
-                        <div v-if="restaurantHours"><dt class="b-label">{{ W.restaurant }}</dt><dd class="b-num">{{ restaurantHours }}</dd></div>
-                        <div><dt class="b-label">{{ W.kitchen }}</dt><dd>{{ kitchenText }}</dd></div>
                     </dl>
-                    <div v-if="phones.length" class="b-rx-res__phones b-tone-night">
-                        <p class="b-label b-muted">{{ W.reservations }}</p>
-                        <a v-for="p in phones" :key="p.href" :href="p.href" class="b-rx-phone">
-                            <span class="b-rx-phone__num">{{ p.number }}</span>
-                            <span class="b-rx-phone__go"><Icon name="phone" /></span>
-                        </a>
-                    </div>
+                    <span class="b-rule b-rule--center" aria-hidden="true"></span>
+                    <p class="b-label b-rest-card__label">{{ copy.reservations }}</p>
+                    <p class="b-rest-card__phones">
+                        <a v-for="p in phones" :key="p.href" :href="p.href" class="b-underline">{{ p.number }}</a>
+                        <a v-if="!phones.length && site.contact?.phone" :href="site.contact.phone_href" class="b-underline">{{ site.contact.phone }}</a>
+                    </p>
                 </div>
             </div>
         </section>
 
-        <!-- ============ MORE ============ -->
-        <section class="b-section b-tone-night">
-            <div class="b-wrap">
-                <SectionHead :title="W.more" />
-                <div class="b-bento b-rx-bento">
-                    <BentoTile size="tall" :title="t('nav.tennis_restaurant')" href="/tennis-restaurant" image="img/library/terrace-cocktail.webp" pos="30% 60%" :meta="site.hours?.tennis_restaurant || ''" />
-                    <BentoTile size="wide" :title="t('nav.celebrations')" href="/celebrations" image="img/celebrations/celebrations-banner.webp" pos="50% 60%" :meta="ml({ en: 'Up to 750 guests', mk: 'До 750 гости', sr: 'Do 750 gostiju', tr: '750 misafire kadar', sq: 'Deri në 750 të ftuar' })" :delay="1" />
-                    <BentoTile size="wide" :title="t('nav.congress')" href="/congress-center" image="img/library/congress-hall.webp" :meta="ml({ en: 'Up to 1,500 people', mk: 'До 1.500 луѓе', sr: 'Do 1.500 ljudi', tr: '1.500 kişiye kadar', sq: 'Deri në 1 500 persona' })" :delay="2" />
+        <!-- Through the day -->
+        <section class="b-section b-section--coal" aria-labelledby="b-rest-moments">
+            <div class="b-container">
+                <SectionTitle id="b-rest-moments" :label="copy.momentsLabel" :title="copy.momentsTitle" />
+                <div v-reveal class="b-trio b-stagger" style="margin-top: clamp(40px, 5vw, 72px)">
+                    <article v-for="m in moments" :key="m.title">
+                        <p class="b-label">{{ m.label }}</p>
+                        <h3 class="b-h3">{{ m.title }}</h3>
+                        <p>{{ m.text }}</p>
+                    </article>
                 </div>
             </div>
         </section>
+
+        <Chapter image="img/activities/teniszaweb.webp" :alt="copy.tennisAlt" :label="copy.tennisLabel" :title="t('nav.tennis_restaurant')"
+                 :text="copy.tennisText" align="right" :links="[{ href: '/tennis-restaurant', label: s.discover }]"
+                 position="50% 62%" mobile-position="50% 60%" />
+
+        <ClosingCall image="img/library/hotel-twilight.webp" :alt="copy.closingAlt" :label="copy.reservations" :title="copy.closingTitle"
+                     :contacts="false" position="50% 50%" layout="frame">
+            <div class="b-rest-closing">
+                <p class="b-rest-closing__text">{{ copy.closingText }}</p>
+                <div class="b-actions">
+                    <Button v-for="(p, i) in phones" :key="p.href" :href="p.href" :variant="i === 0 ? 'sand' : 'outline'">{{ p.number }}</Button>
+                    <Button v-if="!phones.length && site.contact?.phone" :href="site.contact.phone_href" variant="sand">{{ site.contact.phone }}</Button>
+                </div>
+            </div>
+        </ClosingCall>
     </Layout>
 </template>
 
 <style>
-/* Restaurant — page layout */
-.b-rx-intro .b-grid { row-gap: clamp(28px, 4vw, 56px); }
-.b-rx-intro__label { color: var(--b-fg-muted); }
-.b-rx-statement {
-    max-width: 22ch;
-    font-size: clamp(1.7rem, 4.1vw, 4.3rem);
-    font-weight: 500;
-    line-height: 1.04;
-    letter-spacing: -0.04em;
-}
-.b-rx-intro__body { display: grid; gap: clamp(22px, 3vw, 36px); align-content: start; }
-.b-rx-intro__text { max-width: 54ch; font-size: var(--b-fs-lead); line-height: 1.55; }
-.b-rx-sign { display: flex; align-items: center; gap: 16px; font-family: var(--b-font-mono); font-size: 0.875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--b-sun); }
-.b-rx-sign__line { width: clamp(40px, 6vw, 96px); height: 1px; background: currentColor; }
-.b-rx-intro__badge { display: flex; justify-content: flex-end; }
-@media (min-width: 1024px) {
-    .b-rx-intro__statement { grid-column: 1 / span 8; }
-    .b-rx-intro__body { grid-column: 8 / -1; margin-top: clamp(16px, 3vw, 48px); }
-}
-.b-rx-bento .b-tile--tall .b-tile__media img { transform-origin: 30% 60%; scale: 1.2; }
+/* Restaurant (page-specific) */
 
-
-/* Day timeline */
-.b-rx-tl { margin: 0 0 clamp(48px, 6vw, 96px); }
-.b-rx-tl__plot {
+/* Split hero. Phones: the photo fills the top half, the type sits below it on black. Desktop: the
+   type on black at the left, the photo fills the right half. The photo never covers the whole
+   viewport, so Chrome counts it as the Largest Contentful Paint (see README). */
+.b-site .b-resthero {
     position: relative;
-    display: grid;
-    gap: clamp(10px, 1.2vw, 16px);
-    padding: 40px 0 46px;
-    border-block: 1px solid var(--b-line-strong);
-}
-.b-rx-tl__tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--b-line); }
-.b-rx-tl__tick .b-num { position: absolute; top: 10px; left: 0; translate: -50% 0; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--b-fg-muted); }
-.b-rx-tl__tick.is-first .b-num { translate: 0 0; }
-.b-rx-tl__tick.is-last .b-num { translate: -100% 0; }
-.b-rx-tl__track { position: relative; height: clamp(54px, 6vw, 84px); }
-.b-rx-tl__bar {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 1;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 100vh;
+    min-height: 100svh;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    min-width: 0;
-    padding: 10px clamp(10px, 1.2vw, 16px);
-    color: var(--b-bone);
+    background: var(--b-black);
 }
-.b-rx-tl__bar::before {
-    content: '';
+.b-site .b-resthero__media {
+    position: relative;
+    z-index: -2;
+    flex: none;
+    height: 50vh;
+    height: 50svh;
+    min-height: 300px;
+    overflow: hidden;
+}
+.b-site .b-resthero__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 58%;
+    transform-origin: 50% 60%;
+}
+.b-site .b-resthero__shade {
     position: absolute;
-    inset: 0;
+    inset: 0 0 auto;
     z-index: -1;
-    border-radius: var(--b-r-sm);
-    background: var(--b-night);
-    transform-origin: 0 50%;
-    transition: transform 1.1s var(--b-ease);
-    transition-delay: calc(var(--d, 0) * 140ms);
+    height: 50vh;
+    height: 50svh;
+    min-height: 300px;
+    background:
+        linear-gradient(0deg, rgba(12, 11, 10, 1) 0%, rgba(12, 11, 10, 0) 38%),
+        linear-gradient(180deg, rgba(12, 11, 10, 0.55) 0%, rgba(12, 11, 10, 0) 26%);
 }
-.b-rx-tl__bar > span { transition: opacity 600ms var(--b-ease-out); transition-delay: calc(500ms + var(--d, 0) * 140ms); }
-.b-rx-tl__bar.is-sun { color: var(--b-night); }
-.b-rx-tl__bar.is-sun::before { background: var(--b-sun); }
-.b-rx-tl__name { font-family: var(--b-font-display); font-size: clamp(0.85rem, 1.3vw, 1.2rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; white-space: nowrap; }
-.b-rx-tl__time { font-size: 0.6875rem; letter-spacing: 0.04em; white-space: nowrap; opacity: 0.8; }
-.b-rx-tl.b-rv:not(.is-in) .b-rx-tl__bar::before { transform: scaleX(0); }
-.b-rx-tl.b-rv:not(.is-in) .b-rx-tl__bar > span { opacity: 0; }
-.b-rx-tl__mark,
-.b-rx-tl__now { position: absolute; top: 34px; bottom: 0; width: 0; border-left: 1px dashed var(--b-night); }
-.b-rx-tl__mark .b-label,
-.b-rx-tl__now .b-label { position: absolute; bottom: 12px; right: 8px; white-space: nowrap; font-size: 0.6875rem; }
-.b-rx-tl__mark { bottom: -30px; }
-.b-rx-tl__mark .b-label { bottom: 0; }
-.b-rx-tl__now { z-index: 2; top: 30px; width: 4px; margin-left: -2px; border: 0; border-inline: 1px solid var(--b-night); background: var(--b-sun); }
-.b-rx-tl__now::before { content: ''; position: absolute; top: -6px; left: -5px; width: 12px; height: 12px; border-radius: 50%; background: var(--b-sun); outline: 2px solid var(--b-night); }
-.b-rx-tl__now .b-label { left: 8px; right: auto; padding: 3px 7px; border-radius: var(--b-r-xs); background: var(--b-night); color: var(--b-sun); }
-.b-rx-tl__cap { display: flex; align-items: center; gap: 10px; margin-top: 44px; color: var(--b-fg-muted); }
-.b-rx-tl__sun { width: 16px; height: 16px; color: var(--b-night); }
-@media (max-width: 639px) {
-    .b-rx-hero-actions .b-btn--ghost { display: none; }
-    .b-rx-tl__tick.is-odd .b-num { display: none; }
-    .b-rx-tl__time { display: none; }
+.b-site .b-resthero__content {
+    width: 100%;
+    margin-top: -36px;
+    padding: 0 var(--b-gutter) calc(64px + var(--b-switcher-room));
+}
+.b-site .b-resthero__content > * {
+    animation: b-rise var(--b-t4) var(--b-ease) both;
+}
+.b-site .b-resthero__content > :nth-child(2) { animation-delay: 150ms; }
+.b-site .b-resthero__content > :nth-child(3) { animation-delay: 300ms; }
+.b-site .b-resthero__content > :nth-child(4) { animation-delay: 420ms; }
+.b-site .b-resthero__content > :nth-child(5) { animation-delay: 540ms; }
+.b-site .b-resthero__title {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    font-weight: 300;
+    text-transform: uppercase;
+}
+.b-site .b-resthero__kicker {
+    font-size: 12px;
+    font-weight: 450;
+    letter-spacing: 0.42em;
+    color: var(--b-sand);
+}
+.b-site .b-resthero__name {
+    font-size: clamp(42px, 5.6vw, 92px);
+    line-height: 1;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+}
+.b-site .b-resthero .b-rule {
+    margin: 30px 0 26px;
+}
+.b-site .b-resthero__text {
+    max-width: 440px;
+    font-size: var(--b-fs-lead);
+    line-height: 1.65;
+    font-weight: 300;
+}
+.b-site .b-resthero__hours {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 36px;
+    margin: 26px 0 30px;
+}
+.b-site .b-resthero__hours dt {
+    font-size: var(--b-fs-label);
+    font-weight: 450;
+    letter-spacing: var(--b-track-label);
+    text-transform: uppercase;
+    color: var(--b-sand);
+}
+.b-site .b-resthero__hours dd {
+    margin-top: 4px;
+    font-size: 16px;
+    letter-spacing: 0.06em;
+}
+@media (min-width: 900px) {
+    .b-site .b-resthero {
+        height: 100vh;
+        height: 100svh;
+        min-height: 620px;
+        flex-direction: row;
+        align-items: center;
+    }
+    .b-site .b-resthero__media {
+        position: absolute;
+        inset: 0 0 0 50%;
+        height: auto;
+    }
+    .b-site .b-resthero__shade {
+        inset: 0 0 0 50%;
+        height: auto;
+        background: linear-gradient(90deg, rgba(12, 11, 10, 0.55) 0%, rgba(12, 11, 10, 0) 28%), linear-gradient(180deg, rgba(12, 11, 10, 0.45) 0%, rgba(12, 11, 10, 0) 22%);
+    }
+    .b-site .b-resthero__content {
+        width: 50%;
+        margin-top: 0;
+        padding: var(--b-header-h) clamp(32px, 5vw, 96px) 0 var(--b-gutter);
+    }
 }
 
-/* Reservations */
-.b-rx-res { row-gap: clamp(32px, 4vw, 48px); align-items: start; }
-.b-rx-res__specs { --cols: 1; grid-template-columns: 1fr; }
-.b-rx-res__specs dd { font-size: clamp(1.1rem, 1.7vw, 1.55rem); }
-.b-rx-res__phones { display: grid; gap: 6px; padding: clamp(20px, 3vw, 40px); border-radius: var(--b-r-lg); }
-.b-rx-res__phones > .b-label { margin-bottom: 10px; }
-.b-rx-phone {
+/* Closing: the text sits at the foot with the phone numbers, the lit building stays clear */
+.b-site .b-rest-closing {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: clamp(14px, 1.6vw, 22px) 0;
-    border-top: 1px solid var(--b-line);
+    gap: 26px;
 }
-.b-rx-phone__num { font-family: var(--b-font-display); font-size: clamp(1.35rem, 3.4vw, 3.2rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; }
-.b-rx-phone__go {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: clamp(44px, 4.4vw, 60px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--b-sun);
-    color: var(--b-night);
-    transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease);
-}
-.b-rx-phone__go svg { width: 42%; height: 42%; }
-@media (hover: hover) {
-    .b-rx-phone:hover .b-rx-phone__go { background: var(--b-bone); transform: rotate(-12deg) scale(1.06); }
-    .b-rx-phone:hover .b-rx-phone__num { color: var(--b-sun); }
+.b-site .b-rest-closing__text {
+    max-width: 460px;
+    color: var(--b-ink);
 }
 @media (min-width: 1024px) {
-    .b-rx-res__specs { grid-column: 1 / span 5; }
-    .b-rx-res__phones { grid-column: 7 / -1; }
+    .b-site .b-rest-closing {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 48px;
+        width: 100%;
+    }
+    .b-site .b-closing--frame .b-closing__actions:has(.b-rest-closing) {
+        width: 100%;
+    }
+}
+
+/* The kitchen + the hours card */
+.b-site .b-rest-kitchen {
+    display: grid;
+    gap: 64px;
+}
+@media (min-width: 1024px) {
+    .b-site .b-rest-kitchen {
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        gap: clamp(64px, 8vw, 140px);
+        align-items: center;
+    }
+}
+.b-site .b-rest-card {
+    text-align: center;
+}
+.b-site .b-rest-card__label {
+    margin-bottom: 22px;
+}
+.b-site .b-rest-card__rows {
+    display: grid;
+    gap: 16px;
+    text-align: left;
+}
+.b-site .b-rest-card__rows dt {
+    font-size: 12px;
+    font-weight: 450;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+}
+.b-site .b-rest-card__rows dd {
+    font-size: 16px;
+    letter-spacing: 0.06em;
+    color: var(--b-ink-2);
+}
+.b-site .b-rest-card .b-rule {
+    margin: 40px auto 34px;
+}
+.b-site .b-rest-card__phones {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(20px, 1.9vw, 26px);
+    font-weight: 300;
+    letter-spacing: 0.1em;
 }
 </style>

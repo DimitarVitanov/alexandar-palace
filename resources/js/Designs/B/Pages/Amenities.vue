@@ -1,15 +1,18 @@
 <script setup>
+// Amenities · the guest directory (classic's QR page): hero, the essentials band with an index,
+// then one half-bleed row per area (spa, sport, dining, rooms, events) with hours from Admin →
+// Settings, and a closing call to reception. Keeps all of classic's content; no star rating.
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 import Layout from '../Layout.vue';
-import { useB, asset, longestWord } from '../composables/useB';
-import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import Frame from '../Components/Frame.vue';
-import Timetable from '../Components/Timetable.vue';
-import Btn from '../Components/Btn.vue';
-import Icon from '../Components/Icon.vue';
+import MediaRow from '../Components/MediaRow.vue';
+import ClosingCall from '../Components/ClosingCall.vue';
+import Button from '../Components/Button.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
+import { LIBRARY } from '../media';
 
 const props = defineProps({
     amenities: { type: Object, default: () => ({}) },
@@ -17,574 +20,329 @@ const props = defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, site, page, L } = useB();
+const page = usePage();
+const heroImg = useHero();
+const { t, ml, s, site, siteName } = useB();
+const libAlt = (src) => ml(LIBRARY.find((p) => p.src === src)?.alt || {});
 
-// Texts (classic Pages/Amenities.vue) + the few labels design B adds
-const T = computed(() => ({
-    amenities: ml({ en: 'Amenities', mk: 'Содржини', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Komoditetet' }),
-    welcome: ml({ en: 'Welcome to Alexandar Palace', mk: 'Добредојдовте во Alexandar Palace', sr: 'Dobrodošli u Alexandar Palace', tr: 'Alexandar Palace\'e Hoş Geldiniz', sq: 'Mirë se vini në Alexandar Palace' }),
-    tagline: ml({ en: 'The spa, sport courts, restaurants and services at the hotel, with opening hours.', mk: 'Спа, спортски терени, ресторани и услуги во хотелот, со работно време.', sr: 'Spa, sportski tereni, restorani i usluge u hotelu, sa radnim vremenom.', tr: 'Oteldeki spa, spor sahaları, restoranlar ve hizmetler, çalışma saatleriyle.', sq: 'Spa, fushat sportive, restorantet dhe shërbimet e hotelit, me oraret e punës.' }),
-    guide: ml({ en: 'Guest guide', mk: 'Водич за гости', sr: 'Vodič za goste', tr: 'Misafir rehberi', sq: 'Udhëzues për mysafirët' }),
-    onThisPage: ml({ en: 'On this page', mk: 'На оваа страница', sr: 'Na ovoj stranici', tr: 'Bu sayfada', sq: 'Në këtë faqe' }),
-    // quick services
-    wifi: ml({ en: 'Free WiFi', mk: 'Бесплатен WiFi', sr: 'Besplatan WiFi', tr: 'Ücretsiz WiFi', sq: 'WiFi Falas' }),
-    parking: ml({ en: 'Free Parking', mk: 'Бесплатен Паркинг', sr: 'Besplatan Parking', tr: 'Ücretsiz Otopark', sq: 'Parking Falas' }),
-    service: ml({ en: '24/7 Service', mk: 'Услуга 24/7', sr: 'Usluga 24/7', tr: '7/24 Hizmet', sq: 'Shërbim 24/7' }),
-    secure: ml({ en: 'Secure', mk: 'Безбедност', sr: 'Bezbednost', tr: 'Güvenlik', sq: 'Siguri' }),
-    // spa
-    spaLabel: ml({ en: 'Relax & Rejuvenate', mk: 'Релаксирајте и Подмладете се', sr: 'Opustite se i Podmladite', tr: 'Rahatlayın ve Kendinizi Yenileyin', sq: 'Relaksohuni dhe Rinovohuni' }),
-    spaTitle: ml({ en: 'SPA & Wellness', mk: 'СПА и Велнес', sr: 'SPA i Wellness', tr: 'SPA ve Wellness', sq: 'SPA dhe Wellness' }),
-    spaFeatures: [
-        ml({ en: 'Indoor Pool', mk: 'Затворен Базен', sr: 'Zatvoreni Bazen', tr: 'Kapalı Havuz', sq: 'Pishinë e Mbyllur' }),
-        ml({ en: 'Sauna & Hammam', mk: 'Сауна и Хамам', sr: 'Sauna i Hamam', tr: 'Sauna ve Hamam', sq: 'Sauna dhe Hamam' }),
-        ml({ en: 'Massages', mk: 'Масажи', sr: 'Masaže', tr: 'Masajlar', sq: 'Masazhe' }),
-        ml({ en: 'Treatments', mk: 'Третмани', sr: 'Tretmani', tr: 'Bakımlar', sq: 'Trajtime' }),
-    ],
-    // sport
-    sportLabel: ml({ en: 'Stay Active', mk: 'Останете Активни', sr: 'Ostanite Aktivni', tr: 'Aktif Kalın', sq: 'Qëndroni Aktivë' }),
-    sportTitle: ml({ en: 'Sport & Recreation', mk: 'Спорт и Рекреација', sr: 'Sport i Rekreacija', tr: 'Spor ve Rekreasyon', sq: 'Sport dhe Argëtim' }),
-    tennis: ml({ en: 'Tennis Courts', mk: 'Тениски Терени', sr: 'Teniski Tereni', tr: 'Tenis Kortları', sq: 'Fusha Tenisi' }),
-    basketball: ml({ en: 'Basketball', mk: 'Кошарка', sr: 'Košarka', tr: 'Basketbol', sq: 'Basketboll' }),
-    fitness: ml({ en: 'Fitness Center', mk: 'Фитнес Центар', sr: 'Fitnes Centar', tr: 'Fitness Merkezi', sq: 'Qendër Fitnesi' }),
-    sportFeatures: [
-        ml({ en: '4 Professional Tennis Courts', mk: '4 Професионални Тениски Терени', sr: '4 Profesionalna Teniska Terena', tr: '4 Profesyonel Tenis Kortu', sq: '4 Fusha Profesionale Tenisi' }),
-        ml({ en: '2 Basketball Courts', mk: '2 Кошаркарски Терени', sr: '2 Košarkaška Terena', tr: '2 Basketbol Sahası', sq: '2 Fusha Basketbolli' }),
-        ml({ en: 'Football Pitch', mk: 'Фудбалско Игралиште', sr: 'Fudbalsko Igralište', tr: 'Futbol Sahası', sq: 'Fushë Futbolli' }),
-        ml({ en: 'Modern Fitness Center', mk: 'Модерен Фитнес Центар', sr: 'Moderan Fitnes Centar', tr: 'Modern Fitness Merkezi', sq: 'Qendër Moderne Fitnesi' }),
-        ml({ en: 'Personal Trainers Available', mk: 'Достапни Лични Тренери', sr: 'Dostupni Lični Treneri', tr: 'Kişisel Antrenörler Mevcuttur', sq: 'Trajnerë Personalë në Dispozicion' }),
-    ],
-    // dining
-    diningLabel: ml({ en: 'Culinary Excellence', mk: 'Кулинарска Извонредност', sr: 'Kulinarska Izvrsnost', tr: 'Mutfak Mükemmelliği', sq: 'Përsosmëri Kulinare' }),
-    diningTitle: ml({ en: 'Dining & Restaurants', mk: 'Ресторани и Храна', sr: 'Restorani i Hrana', tr: 'Yemek ve Restoranlar', sq: 'Restorante dhe Ushqim' }),
-    mainRestaurant: ml({ en: 'Main Restaurant', mk: 'Главен Ресторан', sr: 'Glavni Restoran', tr: 'Ana Restoran', sq: 'Restoranti Kryesor' }),
-    mainCuisine: ml({ en: 'International & Local Cuisine', mk: 'Интернационална и Локална Кујна', sr: 'Internacionalna i Lokalna Kuhinja', tr: 'Uluslararası ve Yerel Mutfak', sq: 'Kuzhinë Ndërkombëtare dhe Vendase' }),
-    tennisRestaurant: ml({ en: 'Tennis Restaurant', mk: 'Тениски Ресторан', sr: 'Teniski Restoran', tr: 'Tenis Restoranı', sq: 'Restoranti i Tenisit' }),
-    tennisCuisine: ml({ en: 'Casual Dining & Drinks', mk: 'Опуштена Кујна и Пијалаци', sr: 'Opušteno Fine Dining i Pića', tr: 'Rahat Yemek ve İçecekler', sq: 'Ushqim Casual dhe Pije' }),
-    breakfast: ml({ en: 'Breakfast Buffet', mk: 'Шведска Маса за Појадок', sr: 'Švedski Sto za Doručak', tr: 'Açık Büfe Kahvaltı', sq: 'Bufe Mëngjesi' }),
-    poolBar: ml({ en: 'Pool Bar', mk: 'Бар до Базен', sr: 'Bar kod Bazena', tr: 'Havuz Barı', sq: 'Bar pranë Pishinës' }),
-    roomService: ml({ en: 'Room Service 24h', mk: 'Рум Сервис 24ч', sr: 'Rum Servis 24h', tr: '24 Saat Oda Servisi', sq: 'Shërbim në Dhomë 24 orë' }),
-    lobby: ml({ en: 'Lobby Lounge', mk: 'Лоби Бар', sr: 'Lobi Bar', tr: 'Lobi Barı', sq: 'Sallon i Lobit' }),
-    food: ml({ en: 'Food', mk: 'Храна', sr: 'Hrana', tr: 'Yemek', sq: 'Ushqim' }),
-    // rooms
-    roomsLabel: ml({ en: 'Luxurious Comfort', mk: 'Луксузна Удобност', sr: 'Luksuzna Udobnost', tr: 'Lüks Konfor', sq: 'Rehati Luksoze' }),
-    roomsTitle: ml({ en: 'Rooms & Suites', mk: 'Соби и Апартмани', sr: 'Sobe i Apartmani', tr: 'Odalar ve Süitler', sq: 'Dhoma dhe Suita' }),
-    roomAmenities: [
-        ml({ en: 'Free WiFi', mk: 'Бесплатен WiFi', sr: 'Besplatan WiFi', tr: 'Ücretsiz WiFi', sq: 'WiFi Falas' }),
-        ml({ en: 'Smart TV', mk: 'Паметен Телевизор', sr: 'Smart TV', tr: 'Akıllı TV', sq: 'TV Smart' }),
-        ml({ en: 'Air Conditioning', mk: 'Клима Уред', sr: 'Klima Uređaj', tr: 'Klima', sq: 'Kondicioner' }),
-        ml({ en: 'Safe Box', mk: 'Сеф', sr: 'Sef', tr: 'Kasa', sq: 'Kasafortë' }),
-        ml({ en: 'Mini Bar', mk: 'Мини Бар', sr: 'Mini Bar', tr: 'Mini Bar', sq: 'Mini Bar' }),
-        ml({ en: 'Premium Bedding', mk: 'Премиум Постелнина', sr: 'Premium Posteljina', tr: 'Premium Yatak Takımı', sq: 'Çarçafë Premium' }),
-    ],
-    // events
-    eventsLabel: ml({ en: 'Celebrate With Us', mk: 'Прославете со Нас', sr: 'Proslavite sa Nama', tr: 'Bizimle Kutlayın', sq: 'Festojani me Ne' }),
-    eventsTitle: ml({ en: 'Events & Conferences', mk: 'Настани и Конференции', sr: 'Događaji i Konferencije', tr: 'Etkinlikler ve Konferanslar', sq: 'Evente dhe Konferenca' }),
-    congress: ml({ en: 'Congress Center', mk: 'Конгресен Центар', sr: 'Kongresni Centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' }),
-    congressText: ml({ en: 'State-of-the-art facilities for conferences, seminars, and business meetings', mk: 'Врвни капацитети за конференции, семинари и деловни состаноци', sr: 'Vrhunski kapaciteti za konferencije, seminare i poslovne sastanke', tr: 'Konferanslar, seminerler ve iş toplantıları için son teknoloji tesisler', sq: 'Ambiente moderne për konferenca, seminare dhe takime biznesi' }),
-    celebrations: ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' }),
-    celebrationsText: ml({ en: 'Perfect venue for weddings, anniversaries, and special occasions', mk: 'Совршено место за свадби, годишнини и специјални прилики', sr: 'Savršeno mesto za venčanja, godišnjice i posebne prilike', tr: 'Düğünler, yıldönümleri ve özel günler için mükemmel mekan', sq: 'Vendi perfekt për dasma, përvjetorë dhe raste të veçanta' }),
-    eventServices: [
-        ml({ en: 'AV Equipment', mk: 'АВ Опрема', sr: 'AV Oprema', tr: 'Görsel-İşitsel Ekipman', sq: 'Pajisje AV' }),
-        ml({ en: 'Catering', mk: 'Кетеринг', sr: 'Ketering', tr: 'Catering', sq: 'Katering' }),
-        ml({ en: 'Event Planning', mk: 'Организација на Настани', sr: 'Organizacija Događaja', tr: 'Etkinlik Planlama', sq: 'Planifikim Eventesh' }),
-        ml({ en: 'Accommodation', mk: 'Сместување', sr: 'Smeštaj', tr: 'Konaklama', sq: 'Akomodim' }),
-    ],
-    // help + goodbye
-    help: ml({ en: 'Need Assistance?', mk: 'Ви Треба Помош?', sr: 'Da li Vam je Potrebna Pomoć?', tr: 'Yardıma mı İhtiyacınız Var?', sq: 'Keni Nevojë për Ndihmë?' }),
-    helpText: ml({ en: 'Our team is available 24/7 for your needs', mk: 'Нашиот тим е достапен 24/7 за вашите потреби', sr: 'Naš tim je dostupan 24/7 za vaše potrebe', tr: 'Ekibimiz ihtiyaçlarınız için 7/24 hizmetinizdedir', sq: 'Ekipa jonë është në dispozicion 24/7 për nevojat tuaja' }),
-    callReception: ml({ en: 'Call Reception', mk: 'Јавете се на Рецепција', sr: 'Pozovite Recepciju', tr: 'Resepsiyonu Arayın', sq: 'Telefononi Recepsionin' }),
-    sendEmail: ml({ en: 'Send Email', mk: 'Испратете Е-пошта', sr: 'Pošaljite Email', tr: 'E-posta Gönderin', sq: 'Dërgoni Email' }),
-    website: ml({ en: 'Website', mk: 'Веб-страница', sr: 'Veb-sajt', tr: 'Web sitesi', sq: 'Faqja e internetit' }),
-    thanks: ml({ en: 'Thank you for choosing', mk: 'Ви благодариме што го избравте', sr: 'Hvala vam što ste izabrali', tr: 'Seçtiğiniz için teşekkür ederiz', sq: 'Faleminderit që zgjodhët' }),
-    pleasant: ml({ en: 'We wish you a pleasant stay', mk: 'Ви посакуваме пријатен престој', sr: 'Želimo vam prijatan boravak', tr: 'Keyifli bir konaklama dileriz', sq: 'Ju dëshirojmë një qëndrim të këndshëm' }),
-    stars: ml({ en: 'stars', mk: 'ѕвезди', sr: 'zvezdica', tr: 'yıldız', sq: 'yje' }),
-}));
-
-// ---- Contact: Admin → Settings first (kept up to date), the controller's fixed details as fallback
-const telHref = (phone) => `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;
+// Admin → Settings first (kept up to date), the controller's values as a fallback
 const phone = computed(() => site.value.contact?.phone || props.contact?.phone || '');
-const phoneHref = computed(() => (site.value.contact?.phone ? site.value.contact.phone_href : phone.value ? telHref(phone.value) : ''));
+const phoneHref = computed(() => site.value.contact?.phone_href || (phone.value ? `tel:${phone.value.replace(/[^\d+]/g, '')}` : ''));
 const email = computed(() => site.value.contact?.email || props.contact?.email || '');
-const address = computed(() => site.value.contact?.address || props.contact?.address || '');
-const website = computed(() => {
-    try {
-        const url = page.props.ziggy?.url;
-        if (url) return new URL(url).host.replace(/^www\./, 'www.');
-    } catch { /* ignore */ }
-    return props.contact?.website || '';
-});
-const siteName = computed(() => site.value.site_name || 'Alexandar Palace');
-const stars = computed(() => Math.min(5, Math.max(0, Number(site.value.hotel?.star_rating) || 0)));
+const h = computed(() => site.value.hours || {});
+const roomsList = computed(() => page.props.rooms || []);
 
-// ---- Hours (Admin → Settings, classic values as fallback)
-const EVERY = [0, 1, 2, 3, 4, 5, 6];
-const hours = computed(() => ({
-    spaWeek: site.value.hours?.spa_weekdays || '06:00 – 22:00',
-    spaWeekend: site.value.hours?.spa_weekends || '',
-    sport: site.value.hours?.sport_courts || '08:00 – 22:00',
-    restaurant: site.value.hours?.restaurant || '07:00 – 23:00',
-    tennis: site.value.hours?.tennis_restaurant || '10:00 – 22:00',
-    breakfast: site.value.hours?.breakfast || '',
+const L = (en, mk, sr, tr, sq) => ({ en, mk, sr, tr, sq });
+const list = (items) => items.map((item) => ml(item));
+
+const copy = computed(() => ({
+    heroAlt: libAlt('img/library/spa-relax.webp'),
+    title: ml(L('Amenities & services', 'Содржини и услуги', 'Sadržaji i usluge', 'Olanaklar ve hizmetler', 'Ambientet dhe shërbimet')),
+    text: ml(L('Welcome. Everything the hotel offers, from the spa to the courts, in one place.', 'Добредојдовте. Сè што нуди хотелот, од спа центарот до теренот, на едно место.', 'Dobrodošli. Sve što hotel nudi, od spa centra do terena, na jednom mestu.', 'Hoş geldiniz. Spa\'dan kortlara, otelin sunduğu her şey tek bir yerde.', 'Mirë se vini. Gjithçka që ofron hoteli, nga spa te fushat, në një vend.')),
+    free: ml(L('Free', 'Бесплатен', 'Besplatan', 'Ücretsiz', 'Falas')),
+    index: ml(L('In this guide', 'Во овој водич', 'U ovom vodiču', 'Bu rehberde', 'Në këtë udhëzues')),
+    contactTitle: ml(L('How can we help?', 'Како можеме да помогнеме?', 'Kako možemo da pomognemo?', 'Size nasıl yardımcı olabiliriz?', 'Si mund t\'ju ndihmojmë?')),
+    thanks: ml(L(
+        `Thank you for choosing ${siteName.value}. We wish you a pleasant stay.`,
+        'Ви благодариме што го избравте Александар Палас. Ви посакуваме пријатен престој.',
+        `Hvala što ste izabrali ${siteName.value}. Želimo vam prijatan boravak.`,
+        `${siteName.value}'ı seçtiğiniz için teşekkür ederiz. Keyifli bir konaklama dileriz.`,
+        `Faleminderit që zgjodhët ${siteName.value}. Ju dëshirojmë një qëndrim të këndshëm.`,
+    )),
+    callReception: ml(L('Call reception', 'Јавете се на рецепција', 'Pozovite recepciju', 'Resepsiyonu arayın', 'Telefononi recepsionin')),
+    sendEmail: ml(L('Send an e-mail', 'Испратете е-пошта', 'Pošaljite e-poštu', 'E-posta gönderin', 'Dërgoni email')),
+    closingAlt: libAlt('img/library/hotel-twilight.webp'),
+    inRoom: ml(L('In every room', 'Во секоја соба', 'U svakoj sobi', 'Her odada', 'Në çdo dhomë')),
+    services: ml(L('Services', 'Услуги', 'Usluge', 'Hizmetler', 'Shërbimet')),
 }));
-const spaHours = computed(() => [
-    { label: t('activities.monday_friday'), value: hours.value.spaWeek, days: [1, 2, 3, 4, 5] },
-    { label: t('activities.saturday_sunday'), value: hours.value.spaWeekend, days: [0, 6] },
-]);
-const sportHours = computed(() => [{ label: t('activities.everyday'), value: hours.value.sport, days: EVERY }]);
 
-// ---- Directory (anchors on this page)
-const directory = computed(() => [
-    { id: 'spa', title: T.value.spaTitle, meta: hours.value.spaWeek },
-    { id: 'sport', title: T.value.sportTitle, meta: hours.value.sport },
-    { id: 'dining', title: T.value.diningTitle, meta: hours.value.restaurant },
-    { id: 'rooms', title: T.value.roomsTitle, meta: site.value.hotel?.checkin_time ? `${L.value.checkIn} ${site.value.hotel.checkin_time}` : '' },
-    { id: 'events', title: T.value.eventsTitle, meta: '' },
-    { id: 'help', title: T.value.help, meta: '24/7' },
+const essentials = computed(() => [
+    { label: 'Wi-Fi', value: copy.value.free },
+    { label: s.value.parking, value: s.value.parkingValue },
+    { label: s.value.reception, value: '24/7' },
+    { label: `${s.value.checkIn} / ${s.value.checkOut}`, value: `${site.value.hotel?.checkin_time || '14:00'} / ${site.value.hotel?.checkout_time || '11:00'}` },
 ]);
 
-// ---- Rooms: classic cards, linked to the room page when it exists
-const roomsList = computed(() => (Array.isArray(page.props.rooms) ? page.props.rooms : []));
-const roomLink = (slug) => (roomsList.value.some((r) => r.slug === slug) ? `/rooms/${slug}` : '/rooms');
-const roomCards = computed(() => [
-    { name: ml({ en: 'Single Room', mk: 'Еднокреветна Соба', sr: 'Jednokrevetna Soba', tr: 'Tek Kişilik Oda', sq: 'Dhomë Teke' }), image: 'img/rooms/single-room.webp', href: roomLink('single-room'), pos: '50% 50%' },
-    { name: ml({ en: 'Executive Suite', mk: 'Извршен Апартман', sr: 'Izvršni Apartman', tr: 'Executive Süit', sq: 'Suitë Ekzekutive' }), image: 'img/rooms/executive.webp', href: roomLink('executive-suite'), pos: '50% 50%' },
-    { name: ml({ en: 'Presidential Suite', mk: 'Претседателски Апартман', sr: 'Predsednički Apartman', tr: 'Prezidential Süit', sq: 'Suitë Presidenciale' }), image: 'img/rooms/presidental.webp', href: roomLink('presidential-suite'), pos: '50% 50%' },
-]);
-const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x340.webp', 'slatko-4-400x340.webp'].map((f) => `img/tennis-restaurant/${f}`);
+const areas = computed(() => [
+    {
+        id: 'spa',
+        index: ml(L('Spa', 'Спа', 'Spa', 'Spa', 'Spa')),
+        src: 'img/library/spa-pool-cascade.webp',
+        position: '60% 50%',
+        label: ml(L('Relax', 'Релаксација', 'Opuštanje', 'Rahatlama', 'Relaks')),
+        title: ml(L('Spa & Wellness', 'Спа и велнес', 'Spa i velnes', 'Spa ve Wellness', 'Spa dhe mirëqenie')),
+        text: ml(L('An indoor pool with a water cascade, a sauna and a hammam, massages and treatments.', 'Затворен базен со водопад, сауна и хамам, масажи и третмани.', 'Zatvoreni bazen sa kaskadom, sauna i hamam, masaže i tretmani.', 'Şelaleli kapalı havuz, sauna ve hamam, masajlar ve bakımlar.', 'Pishinë e mbyllur me ujëvarë, saunë dhe hamam, masazhe dhe trajtime.')),
+        items: list([
+            L('Indoor pool', 'Затворен базен', 'Zatvoreni bazen', 'Kapalı havuz', 'Pishinë e mbyllur'),
+            L('Sauna & hammam', 'Сауна и хамам', 'Sauna i hamam', 'Sauna ve hamam', 'Saunë dhe hamam'),
+            L('Massages', 'Масажи', 'Masaže', 'Masajlar', 'Masazhe'),
+            L('Treatments', 'Третмани', 'Tretmani', 'Bakımlar', 'Trajtime'),
+        ]),
+        specs: [
+            { label: t('activities.monday_friday'), value: h.value.spa_weekdays || '06:00 – 22:00' },
+            { label: t('activities.saturday_sunday'), value: h.value.spa_weekends || '09:00 – 20:00' },
+        ],
+        links: [{ href: '/activities#spa', native: true, label: ml(L('Spa treatments', 'Спа третмани', 'Spa tretmani', 'Spa bakımları', 'Trajtimet e spa-së')) }],
+    },
+    {
+        id: 'sport',
+        index: ml(L('Sport', 'Спорт', 'Sport', 'Spor', 'Sport')),
+        src: 'img/library/sport-football.webp',
+        position: '50% 62%',
+        label: ml(L('Stay active', 'Останете активни', 'Ostanite aktivni', 'Aktif kalın', 'Qëndroni aktivë')),
+        title: ml(L('Sport & Recreation', 'Спорт и рекреација', 'Sport i rekreacija', 'Spor ve Rekreasyon', 'Sport dhe rekreacion')),
+        text: ml(L('Tennis, basketball and football in the hotel grounds, and a fitness centre with personal trainers.', 'Тенис, кошарка и фудбал во кругот на хотелот, и фитнес центар со лични тренери.', 'Tenis, košarka i fudbal u krugu hotela, i fitnes centar sa ličnim trenerima.', 'Otel arazisinde tenis, basketbol ve futbol; kişisel antrenörlü bir fitness merkezi.', 'Tenis, basketboll dhe futboll brenda hotelit, si dhe palestër me trajnerë personalë.')),
+        items: list([
+            L('4 professional tennis courts', '4 професионални тениски терени', '4 profesionalna teniska terena', '4 profesyonel tenis kortu', '4 fusha profesionale tenisi'),
+            L('2 basketball courts', '2 кошаркарски терени', '2 košarkaška terena', '2 basketbol sahası', '2 fusha basketbolli'),
+            L('Football pitch', 'Фудбалско игралиште', 'Fudbalsko igralište', 'Futbol sahası', 'Fushë futbolli'),
+            L('Modern fitness centre', 'Модерен фитнес центар', 'Moderan fitnes centar', 'Modern fitness merkezi', 'Qendër moderne fitnesi'),
+            L('Personal trainers', 'Лични тренери', 'Lični treneri', 'Kişisel antrenörler', 'Trajnerë personalë'),
+        ]),
+        specs: [
+            { label: ml(L('Courts · daily', 'Терени · секој ден', 'Tereni · svaki dan', 'Kortlar · her gün', 'Fushat · çdo ditë')), value: h.value.sport_courts || '08:00 – 22:00' },
+            { label: ml(L('Fitness · Mon – Fri', 'Фитнес · пон – пет', 'Fitnes · pon – pet', 'Fitness · Pzt – Cum', 'Palestra · Hën – Pre')), value: h.value.fitness_weekdays || '06:30 – 22:00' },
+            { label: ml(L('Fitness · Sat – Sun', 'Фитнес · саб – нед', 'Fitnes · sub – ned', 'Fitness · Cmt – Paz', 'Palestra · Sht – Die')), value: h.value.fitness_weekends || '09:00 – 20:00' },
+        ],
+        links: [
+            { href: '/activities#book-court', native: true, label: t('activities.book_court') },
+            { href: '/activities', label: t('nav.activities') },
+        ],
+    },
+    {
+        id: 'dining',
+        index: ml(L('Dining', 'Ресторани', 'Restorani', 'Yemek', 'Ushqim')),
+        src: 'img/library/terrace-cocktail.webp',
+        position: '50% 58%',
+        label: ml(L('Dine', 'Гастрономија', 'Gastronomija', 'Lezzet', 'Gastronomi')),
+        title: ml(L('Restaurants & bars', 'Ресторани и барови', 'Restorani i barovi', 'Restoranlar ve barlar', 'Restorante dhe bare')),
+        text: ml(L('The main restaurant for international and local cuisine, and the tennis-court restaurant for lighter meals and drinks.', 'Главниот ресторан со интернационална и локална кујна, и ресторанот на тениско за полесни јадења и пијалаци.', 'Glavni restoran sa internacionalnom i lokalnom kuhinjom, i restoran na teniskim terenima za lakša jela i pića.', 'Uluslararası ve yerel mutfağıyla ana restoran; hafif yemekler ve içecekler için tenis kortu restoranı.', 'Restoranti kryesor me kuzhinë ndërkombëtare dhe vendase, dhe restoranti i tenisit për vakte të lehta e pije.')),
+        items: list([
+            L('Breakfast buffet', 'Шведска маса за појадок', 'Švedski sto za doručak', 'Açık büfe kahvaltı', 'Bufe mëngjesi'),
+            L('Pool bar', 'Бар до базенот', 'Bar kod bazena', 'Havuz barı', 'Bar pranë pishinës'),
+            L('Room service 24h', 'Room service 24 часа', 'Posluga u sobi 24h', '24 saat oda servisi', 'Shërbim në dhomë 24 orë'),
+            L('Lobby lounge', 'Лоби бар', 'Lobi bar', 'Lobi barı', 'Sallon i lobit'),
+        ]),
+        specs: [
+            { label: ml(L('Main restaurant', 'Главен ресторан', 'Glavni restoran', 'Ana restoran', 'Restoranti kryesor')), value: h.value.restaurant || '07:00 – 23:00' },
+            h.value.breakfast ? { label: ml(L('Breakfast', 'Појадок', 'Doručak', 'Kahvaltı', 'Mëngjesi')), value: h.value.breakfast } : null,
+            { label: t('nav.tennis_restaurant'), value: h.value.tennis_restaurant || '10:00 – 22:00' },
+        ].filter(Boolean),
+        links: [
+            { href: '/restaurant', label: ml(L('Restaurant', 'Ресторан', 'Restoran', 'Restoran', 'Restoranti')) },
+            { href: '/tennis-restaurant', label: t('nav.tennis_restaurant') },
+        ],
+    },
+    {
+        id: 'rooms',
+        index: ml(L('Rooms', 'Соби', 'Sobe', 'Odalar', 'Dhoma')),
+        src: 'img/library/suite-presidential-living.webp',
+        position: '50% 55%',
+        label: ml(L('Stay', 'Престој', 'Boravak', 'Konaklama', 'Qëndrimi')),
+        title: t('nav.rooms'),
+        text: ml(L('From the Single Room to the Presidential Suite.', 'Од единечна соба до Претседателскиот апартман.', 'Od jednokrevetne sobe do Predsedničkog apartmana.', 'Tek kişilik odadan Başkanlık Süiti\'ne.', 'Nga dhoma teke te Suita Presidenciale.')),
+        rooms: true,
+        itemsLabel: copy.value.inRoom,
+        items: list([
+            L('Free Wi-Fi', 'Бесплатен Wi-Fi', 'Besplatan Wi-Fi', 'Ücretsiz Wi-Fi', 'Wi-Fi falas'),
+            L('Smart TV', 'Smart TV', 'Smart TV', 'Akıllı TV', 'TV smart'),
+            L('Air conditioning', 'Клима уред', 'Klima uređaj', 'Klima', 'Kondicioner'),
+            L('Safe', 'Сеф', 'Sef', 'Kasa', 'Kasafortë'),
+            L('Mini bar', 'Мини бар', 'Mini bar', 'Mini bar', 'Minibar'),
+            L('Premium bedding', 'Премиум постелнина', 'Premium posteljina', 'Premium yatak takımı', 'Çarçafë premium'),
+        ]),
+        specs: [],
+        links: [{ href: '/rooms', label: t('home.view_all_rooms') }],
+    },
+    {
+        id: 'events',
+        index: ml(L('Events', 'Настани', 'Događaji', 'Etkinlikler', 'Evente')),
+        src: 'img/celebrations/celebrations-banner.webp',
+        position: '50% 50%',
+        label: ml(L('Gather', 'Средби', 'Okupljanja', 'Buluşmalar', 'Takime')),
+        title: ml(L('Events & Conferences', 'Настани и конференции', 'Događaji i konferencije', 'Etkinlikler ve Konferanslar', 'Evente dhe konferenca')),
+        text: ml(L('A congress centre for up to 1,500 people, and banquets for up to 750 guests.', 'Конгресен центар за до 1.500 луѓе и банкети за до 750 гости.', 'Kongresni centar za do 1.500 ljudi i banketi za do 750 gostiju.', '1.500 kişiye kadar kongre merkezi ve 750 misafire kadar ziyafetler.', 'Qendër kongresesh për deri në 1.500 persona dhe bankete për deri në 750 të ftuar.')),
+        itemsLabel: copy.value.services,
+        items: list([
+            L('AV equipment', 'АВ опрема', 'AV oprema', 'Görsel-işitsel ekipman', 'Pajisje AV'),
+            L('Catering', 'Кетеринг', 'Ketering', 'Catering', 'Katering'),
+            L('Event planning', 'Организација на настани', 'Organizacija događaja', 'Etkinlik planlama', 'Planifikim eventesh'),
+            L('Accommodation', 'Сместување', 'Smeštaj', 'Konaklama', 'Akomodim'),
+        ]),
+        specs: [
+            { label: t('nav.congress'), value: ml(L('Conferences, seminars, meetings', 'Конференции, семинари, состаноци', 'Konferencije, seminari, sastanci', 'Konferans, seminer, toplantı', 'Konferenca, seminare, takime')) },
+            { label: t('nav.celebrations'), value: ml(L('Weddings, anniversaries, parties', 'Свадби, годишнини, прослави', 'Venčanja, godišnjice, proslave', 'Düğün, yıldönümü, kutlama', 'Dasma, përvjetorë, festa')) },
+        ],
+        links: [
+            { href: '/congress-center', label: t('nav.congress') },
+            { href: '/celebrations', label: t('nav.celebrations') },
+        ],
+    },
+].map((area) => ({ ...area, alt: libAlt(area.src) || area.title })));
+
+const index = computed(() => [...areas.value.map((a) => ({ id: a.id, label: a.index })), { id: 'contact', label: t('nav.contact') }]);
+const go = (e, id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    e.preventDefault();
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    history.replaceState(history.state, '', `#${id}`);
+};
 </script>
 
 <template>
     <Layout
-        :title="seo?.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
-        :noIndex="!!(seo?.noIndex || seo?.noindex)"
-        :hideBookingSection="true"
+        :title="seo?.title" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
     >
-        <PageHero image="img/library/spa-pool-wide.webp" :alt="T.spaTitle" :title="T.amenities" :eyebrow="siteName" :lead="T.tagline" pos="50% 60%" pos-mobile="40% 55%" />
+        <PageHero :image="heroImg(asset('img/library/spa-relax.webp'))" :alt="copy.heroAlt" :label="siteName" :title="copy.title"
+                  :text="copy.text" position="50% 62%" mobile-position="38% 50%" />
 
-        <!-- ============ QUICK SERVICES + DIRECTORY ============ -->
-        <section class="b-section b-section--after-hero b-tone-night">
-            <div class="b-wrap">
-                <ul class="b-am-quick">
-                    <li v-reveal>
-                        <Icon name="wifi" />
-                        <span>{{ T.wifi }}</span>
-                    </li>
-                    <li v-reveal style="--d: 1">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M9.5 17V7.5h3.2a2.9 2.9 0 0 1 0 5.8H9.5" /></svg>
-                        <span>{{ T.parking }}</span>
-                    </li>
-                    <li v-reveal style="--d: 2">
-                        <Icon name="clock" />
-                        <span>{{ T.service }}</span>
-                    </li>
-                    <li v-reveal style="--d: 3">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z" /><path d="M8.8 12.2l2.2 2.2 4.3-4.4" /></svg>
-                        <span>{{ T.secure }}</span>
-                    </li>
-                </ul>
-
-                <nav class="b-am-dir" :aria-label="T.onThisPage">
-                    <p class="b-head__top b-kicker">{{ T.guide }}</p>
-                    <ol>
-                        <li v-for="(item, i) in directory" :key="item.id" v-reveal :style="{ '--d': i % 3 }">
-                            <a :href="`#${item.id}`" class="b-am-dir__row">
-                                <span class="b-am-dir__title">{{ item.title }}</span>
-                                <span v-if="item.meta" class="b-am-dir__meta b-label">{{ item.meta }}</span>
-                                <Icon name="arrow-down" class="b-am-dir__go" />
-                            </a>
-                        </li>
-                    </ol>
+        <!-- Essentials + index -->
+        <section class="b-section b-section--tight" :aria-label="copy.index">
+            <div class="b-container">
+                <dl v-reveal class="b-facts b-facts--4 b-stagger">
+                    <div v-for="item in essentials" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+                </dl>
+                <nav v-reveal="{ delay: 200 }" class="b-guide b-reveal" :aria-label="copy.index">
+                    <span class="b-label">{{ copy.index }}</span>
+                    <ul>
+                        <li v-for="item in index" :key="item.id"><a :href="`#${item.id}`" class="b-underline" @click="go($event, item.id)">{{ item.label }}</a></li>
+                    </ul>
                 </nav>
             </div>
         </section>
 
-        <!-- ============ 01 SPA ============ -->
-        <section id="spa" class="b-section b-tone-bone b-am-sec">
-            <div class="b-wrap">
-                <SectionHead :title="T.spaTitle">
-                    <template #aside><Btn href="/activities#spa" variant="ghost" :label="t('activities.spa_services_title')" icon="arrow-up-right" /></template>
-                </SectionHead>
-                <div class="b-am-spa">
-                    <Frame class="b-am-spa__main" src="img/spa/9b59dce9-a19c-4190-a02d-cf60d3867e73-scaled.webp" :alt="T.spaTitle" ratio="16 / 10" sizes="(min-width: 1024px) 64vw, 100vw" reveal parallax round />
-                    <Frame class="b-am-spa__side" src="img/spa/26991eb2-5b77-4586-8283-1e6d42e61df8-scaled.webp" :alt="T.spaFeatures[0]" ratio="4 / 3" sizes="(min-width: 1024px) 32vw, 50vw" reveal round :delay="1" />
-                    <Frame class="b-am-spa__side" src="img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp" :alt="T.spaFeatures[1]" ratio="4 / 3" sizes="(min-width: 1024px) 32vw, 50vw" reveal round :delay="2" />
-                </div>
-                <div class="b-am-split">
-                    <ol class="b-am-cells">
-                        <li v-for="(f, i) in T.spaFeatures" :key="f" v-reveal :style="{ '--d': i }"><span>{{ f }}</span></li>
-                    </ol>
-                    <Timetable :rows="spaHours" size="lg" />
-                </div>
-            </div>
-        </section>
-
-        <!-- ============ 02 SPORT ============ -->
-        <section id="sport" class="b-section b-tone-night b-am-sec">
-            <div class="b-wrap">
-                <SectionHead :title="T.sportTitle">
-                    <template #aside><Btn href="/activities" :label="t('activities.book_court')" /></template>
-                </SectionHead>
-                <div class="b-am-sport">
-                    <figure v-reveal="'clip'" class="b-am-tile b-am-tile--lg">
-                        <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/teniski-teren-scaled.webp')" :alt="T.tennis" width="1067" height="1600" style="object-position: 50% 70%">
-                        <figcaption>{{ T.tennis }}</figcaption>
-                    </figure>
-                    <figure v-reveal="'clip'" class="b-am-tile" style="--d: 1">
-                        <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/kosarkarski-teren-scaled.webp')" :alt="T.basketball" width="1067" height="1600">
-                        <figcaption>{{ T.basketball }}</figcaption>
-                    </figure>
-                    <figure v-reveal="'clip'" class="b-am-tile" style="--d: 2">
-                        <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/Fitness3-440x550.webp')" :alt="T.fitness" width="440" height="550">
-                        <figcaption>{{ T.fitness }}</figcaption>
-                    </figure>
-                </div>
-                <div class="b-am-split">
-                    <ul class="b-am-checks">
-                        <li v-for="(f, i) in T.sportFeatures" :key="f" v-reveal :style="{ '--d': i }"><Icon name="check" /><span>{{ f }}</span></li>
+        <!-- Areas -->
+        <section class="b-section b-section--top-0 b-areas" :aria-label="copy.title">
+            <MediaRow v-for="(area, i) in areas" :id="area.id" :key="area.id" :src="area.src" :alt="area.alt" :position="area.position" :flip="i % 2 === 1">
+                <p class="b-label">{{ area.label }}</p>
+                <h2 class="b-h2">{{ area.title }}</h2>
+                <span class="b-rule" aria-hidden="true"></span>
+                <p class="b-text">{{ area.text }}</p>
+                <ul v-if="area.rooms && roomsList.length" class="b-area__rooms">
+                    <li v-for="room in roomsList" :key="room.id"><Button :href="`/rooms/${room.slug}`" variant="link">{{ room.name }}</Button></li>
+                </ul>
+                <div v-if="area.items?.length">
+                    <p v-if="area.itemsLabel" class="b-field__label b-area__sub">{{ area.itemsLabel }}</p>
+                    <ul class="b-amenities b-area__list">
+                        <li v-for="item in area.items" :key="item">{{ item }}</li>
                     </ul>
-                    <Timetable :rows="sportHours" size="lg" />
                 </div>
-            </div>
+                <dl v-if="area.specs.length" class="b-specs b-area__specs">
+                    <div v-for="spec in area.specs" :key="spec.label"><dt>{{ spec.label }}</dt><dd>{{ spec.value }}</dd></div>
+                </dl>
+                <div class="b-actions b-area__links">
+                    <Button v-for="(link, j) in area.links" :key="link.href" :href="link.href" :native="link.native" :variant="j === 0 ? 'outline' : 'link'">{{ link.label }}</Button>
+                </div>
+            </MediaRow>
         </section>
 
-        <!-- ============ 03 DINING ============ -->
-        <section id="dining" class="b-section b-tone-bone b-am-sec">
-            <div class="b-wrap">
-                <SectionHead :title="T.diningTitle" />
-                <div class="b-am-dining">
-                    <Link href="/restaurant" class="b-am-rest b-am-rest--text">
-                        <span class="b-am-rest__word" aria-hidden="true">À la carte</span>
-                        <span class="b-am-rest__body">
-                            <span class="b-am-rest__hours b-num">{{ hours.restaurant }}</span>
-                            <h3 class="b-am-rest__title">{{ T.mainRestaurant }}</h3>
-                            <span class="b-am-rest__meta">{{ T.mainCuisine }}</span>
-                        </span>
-                        <span class="b-am-rest__go"><Icon name="arrow-up-right" /></span>
-                    </Link>
-                    <Link href="/tennis-restaurant" class="b-am-rest">
-                        <span class="b-am-rest__media"><img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp')" :alt="T.tennisRestaurant" width="2048" height="2048"></span>
-                        <span class="b-am-rest__body">
-                            <span class="b-am-rest__hours b-num">{{ hours.tennis }}</span>
-                            <h3 class="b-am-rest__title">{{ T.tennisRestaurant }}</h3>
-                            <span class="b-am-rest__meta">{{ T.tennisCuisine }}</span>
-                        </span>
-                        <span class="b-am-rest__go"><Icon name="arrow-up-right" /></span>
-                    </Link>
+        <!-- Reception -->
+        <div id="contact" class="b-anchor">
+            <ClosingCall image="img/library/hotel-twilight.webp" :alt="copy.closingAlt" :label="s.reception247" :title="copy.contactTitle" layout="frame">
+                <div class="b-actions b-actions--center">
+                    <Button v-if="phone" :href="phoneHref" variant="sand">{{ copy.callReception }}</Button>
+                    <Button v-if="email" :href="`mailto:${email}`" variant="link">{{ copy.sendEmail }}</Button>
                 </div>
-                <ul class="b-am-food" :aria-label="T.food">
-                    <li v-for="(src, i) in foods" :key="src" v-reveal="'clip'" :style="{ '--d': i }">
-                        <img v-defer loading="lazy" decoding="async" :src="asset(src)" :alt="`${T.food} ${i + 1}`" width="400" height="340">
-                    </li>
-                </ul>
-                <ol class="b-am-cells b-am-cells--4">
-                    <li v-reveal><span>{{ T.breakfast }}</span><span v-if="hours.breakfast" class="b-label b-muted b-num">{{ hours.breakfast }}</span></li>
-                    <li v-reveal style="--d: 1"><span>{{ T.poolBar }}</span></li>
-                    <li v-reveal style="--d: 2"><span>{{ T.roomService }}</span></li>
-                    <li v-reveal style="--d: 3"><span>{{ T.lobby }}</span></li>
-                </ol>
-            </div>
-        </section>
-
-        <!-- ============ 04 ROOMS ============ -->
-        <section id="rooms" class="b-section b-tone-night b-am-sec">
-            <div class="b-wrap">
-                <SectionHead :title="T.roomsTitle">
-                    <template #aside><Btn href="/rooms" variant="ghost" :label="t('home.view_all_rooms')" /></template>
-                </SectionHead>
-                <ul class="b-am-rooms">
-                    <li v-for="(room, i) in roomCards" :key="room.image">
-                        <Link :href="room.href" class="b-am-room">
-                            <span class="b-am-room__media"><img v-defer loading="lazy" decoding="async" :src="asset(room.image)" :alt="room.name" width="750" height="1000" :style="{ objectPosition: room.pos }"></span>
-                            <h3 class="b-am-room__name">{{ room.name }}</h3>
-                            <span class="b-am-room__go"><Icon name="arrow-right" /></span>
-                        </Link>
-                    </li>
-                </ul>
-                <div class="b-am-split">
-                    <p class="b-am-roomlist">{{ T.roomAmenities.join(' · ') }}</p>
-                    <dl class="b-specs b-specs--3 b-am-times">
-                        <div v-if="site.hotel?.checkin_time"><dt class="b-label">{{ L.checkIn }}</dt><dd class="b-num">{{ site.hotel.checkin_time }}</dd></div>
-                        <div v-if="site.hotel?.checkout_time"><dt class="b-label">{{ L.checkOut }}</dt><dd class="b-num">{{ site.hotel.checkout_time }}</dd></div>
-                        <div><dt class="b-label">{{ L.reception }}</dt><dd>24/7</dd></div>
-                    </dl>
-                </div>
-            </div>
-        </section>
-
-        <!-- ============ 05 EVENTS ============ -->
-        <section id="events" class="b-section b-tone-bone b-am-sec">
-            <div class="b-wrap">
-                <SectionHead :title="T.eventsTitle" />
-                <div class="b-am-events">
-                    <Link href="/congress-center" class="b-am-event">
-                        <Frame src="img/library/congress-hall.webp" :alt="T.congress" ratio="16 / 10" sizes="(min-width: 1024px) 46vw, 100vw" reveal round />
-                        <span class="b-am-event__body">
-                            <h3 class="b-am-event__title">{{ T.congress }}</h3>
-                            <span class="b-soft">{{ T.congressText }}</span>
-                            <span class="b-more">{{ L.details }} <Icon name="arrow-right" class="b-more__icon" /></span>
-                        </span>
-                    </Link>
-                    <Link href="/celebrations" class="b-am-event">
-                        <Frame src="img/celebrations/celebrations-banner.webp" :alt="T.celebrations" ratio="16 / 10" sizes="(min-width: 1024px) 46vw, 100vw" reveal round :delay="1" />
-                        <span class="b-am-event__body">
-                            <h3 class="b-am-event__title">{{ T.celebrations }}</h3>
-                            <span class="b-soft">{{ T.celebrationsText }}</span>
-                            <span class="b-more">{{ L.details }} <Icon name="arrow-right" class="b-more__icon" /></span>
-                        </span>
-                    </Link>
-                </div>
-                <ul class="b-am-checks b-am-checks--row">
-                    <li v-for="(s, i) in T.eventServices" :key="s" v-reveal :style="{ '--d': i }"><Icon name="check" /><span>{{ s }}</span></li>
-                </ul>
-            </div>
-        </section>
-
-        <!-- ============ 06 HELP + THANK YOU ============ -->
-        <section id="help" class="b-section b-tone-sun b-am-help" aria-labelledby="b-am-help">
-            <div class="b-wrap">
-                <div class="b-cta__grid">
-                    <div class="b-cq">
-                        <p class="b-kicker" style="color: var(--b-fg-muted)">{{ L.reception }} · 24/7</p>
-                        <h2 id="b-am-help" class="b-cta__title" style="margin-top: 16px" :style="{ '--word': longestWord(T.help) }">{{ T.help }}</h2>
-                    </div>
-                    <div>
-                        <p class="b-lead" style="color: var(--b-fg-soft)">{{ T.helpText }}</p>
-                        <div class="b-cta__actions" style="margin-top: 28px">
-                            <Btn v-if="phone" :href="phoneHref" size="lg" icon="phone" :label="T.callReception" :aria-label="`${T.callReception}: ${phone}`" />
-                            <Btn v-if="email" :href="`mailto:${email}`" variant="ghost" size="lg" icon="mail" :label="T.sendEmail" />
-                        </div>
-                        <dl class="b-specs b-am-help__specs" style="margin-top: 36px; --cols: 2">
-                            <div v-if="phone"><dt class="b-label">{{ t('contact.phone') }}</dt><dd class="b-num"><a :href="phoneHref">{{ phone }}</a></dd></div>
-                            <div v-if="email"><dt class="b-label">{{ t('contact.email_label') }}</dt><dd><a :href="`mailto:${email}`">{{ email }}</a></dd></div>
-                            <div v-if="address"><dt class="b-label">{{ t('contact.address') }}</dt><dd>{{ address }}</dd></div>
-                            <div v-if="website"><dt class="b-label">{{ T.website }}</dt><dd>{{ website }}</dd></div>
-                        </dl>
-                    </div>
-                </div>
-                <div class="b-am-bye">
-                    <p class="b-label">{{ T.thanks }}</p>
-                    <p class="b-am-bye__name">{{ siteName }}</p>
-                    <p class="b-label">{{ T.pleasant }}</p>
-                </div>
-            </div>
-        </section>
+                <p class="b-amen-thanks">{{ copy.thanks }}</p>
+            </ClosingCall>
+        </div>
     </Layout>
 </template>
 
 <style>
-
-/* Quick services */
-.b-am-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--b-line); }
-@media (min-width: 1024px) { .b-am-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.b-am-quick li {
-    display: grid;
-    gap: 18px;
-    align-content: space-between;
-    min-height: clamp(130px, 12vw, 180px);
-    padding: 20px 16px 22px 0;
-    border-bottom: 1px solid var(--b-line);
-    font-family: var(--b-font-display);
-    font-size: clamp(1.05rem, 1.7vw, 1.6rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
-}
-.b-am-quick li + li { padding-left: clamp(12px, 1.6vw, 24px); border-left: 1px solid var(--b-line); }
-@media (max-width: 1023px) { .b-am-quick li:nth-child(odd) { padding-left: 0; border-left: 0; } }
-.b-am-quick svg { width: clamp(28px, 2.6vw, 38px); height: clamp(28px, 2.6vw, 38px); color: var(--b-sun); }
-
-/* Directory */
-.b-am-dir { margin-top: clamp(64px, 9vw, 140px); }
-.b-am-dir .b-head__top { margin-bottom: clamp(18px, 2.4vw, 32px); }
-.b-am-dir ol { border-top: 1px solid var(--b-line); }
-.b-am-dir li { border-bottom: 1px solid var(--b-line); }
-.b-am-dir__row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'title go' 'meta meta';
-    align-items: center;
-    gap: 6px 12px;
-    padding: clamp(16px, 2vw, 26px) 0;
-}
-@media (min-width: 768px) {
-    .b-am-dir__row { grid-template-columns: minmax(0, 1fr) auto 48px; grid-template-areas: 'title meta go'; column-gap: 24px; }
-}
-.b-am-dir__row .b-index { grid-area: num; }
-.b-am-dir__title {
-    grid-area: title;
-    font-family: var(--b-font-display);
-    font-size: clamp(1.3rem, 2.6vw, 2.6rem);
-    font-weight: 500;
-    line-height: 1.02;
-    letter-spacing: -0.04em;
-    transition: transform var(--b-dur) var(--b-ease), color var(--b-dur-fast) var(--b-ease);
-}
-.b-am-dir__meta { grid-area: meta; color: var(--b-fg-muted); white-space: nowrap; }
-.b-am-dir__go { grid-area: go; justify-self: end; width: 22px; height: 22px; color: var(--b-fg-muted); transition: transform var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease); }
-@media (hover: hover) {
-    .b-am-dir__row:hover .b-am-dir__title { transform: translateX(0.3em); color: var(--b-sun); }
-    .b-am-dir__row:hover .b-am-dir__go { color: var(--b-sun); transform: translateY(4px); }
-}
-.b-am-sec { scroll-margin-top: 0; }
-
-/* Shared bits */
-.b-am-split { display: grid; gap: clamp(28px, 4vw, 56px); margin-top: clamp(40px, 5vw, 72px); align-items: start; }
-@media (min-width: 1024px) { .b-am-split { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(40px, 5vw, 96px); } }
-.b-am-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--b-line); }
-.b-am-cells--4 { margin-top: clamp(40px, 5vw, 72px); }
-@media (min-width: 1024px) { .b-am-cells--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.b-am-cells li {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-    min-height: clamp(104px, 9vw, 140px);
-    padding: 18px 16px 20px 0;
-    border-bottom: 1px solid var(--b-line);
-    font-family: var(--b-font-display);
-    font-size: clamp(1rem, 1.5vw, 1.4rem);
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-}
-.b-am-cells li > .b-index { margin-bottom: auto; padding-bottom: 14px; }
-.b-am-checks { display: grid; border-top: 1px solid var(--b-line); }
-.b-am-checks li {
+/* ───────────── Amenities (design B) ───────────── */
+.b-site .b-guide {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--b-line);
-    font-family: var(--b-font-display);
-    font-size: clamp(1rem, 1.5vw, 1.35rem);
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: clamp(48px, 6vw, 80px);
 }
-.b-am-checks svg { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 50%; border: 1px solid var(--b-line-strong); color: var(--b-fg); }
-.b-am-checks--row { margin-top: clamp(40px, 5vw, 64px); }
-@media (min-width: 768px) { .b-am-checks--row { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--b-gap); } }
-@media (min-width: 1024px) { .b-am-checks--row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-/* Spa */
-.b-am-spa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b-gap); }
-.b-am-spa .b-am-spa__main { grid-column: 1 / -1; }
-@media (min-width: 1024px) {
-    .b-am-spa { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; }
-    .b-am-spa .b-am-spa__main { grid-column: 1; grid-row: 1 / span 2; }
-    .b-am-spa .b-am-spa__side { aspect-ratio: auto; height: 100%; }
+.b-site .b-guide ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 32px;
 }
-
-/* Sport */
-.b-am-sport { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b-gap); }
-.b-am-tile { position: relative; overflow: hidden; margin: 0; border-radius: var(--b-r); background: var(--b-concrete); aspect-ratio: 4 / 5; }
-.b-am-tile--lg { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
-@media (min-width: 1024px) {
-    .b-am-sport { grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); }
-    .b-am-tile--lg { grid-column: auto; aspect-ratio: auto; }
-    .b-am-sport .b-am-tile:not(.b-am-tile--lg) { aspect-ratio: 3 / 4.6; }
-}
-.b-am-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out); }
-.b-am-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(15, 15, 14, 0.75), rgba(15, 15, 14, 0) 45%); }
-.b-am-tile figcaption {
-    position: absolute;
-    z-index: 1;
-    left: clamp(14px, 1.6vw, 22px);
-    right: clamp(14px, 1.6vw, 22px);
-    bottom: clamp(14px, 1.6vw, 22px);
-    display: grid;
-    gap: 6px;
-    font-family: var(--b-font-display);
-    font-size: clamp(1.05rem, 2vw, 1.9rem);
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: -0.035em;
+.b-site .b-guide a {
+    font-size: 13px;
+    font-weight: 450;
+    letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: var(--b-bone);
+    color: var(--b-ink);
 }
-@media (hover: hover) { .b-am-tile:hover img { transform: scale(1.05); } }
-
-/* Dining */
-.b-am-dining { display: grid; gap: var(--b-gap); }
-@media (min-width: 768px) { .b-am-dining { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.b-am-rest {
-    position: relative;
-    isolation: isolate;
+@media (min-width: 1024px) {
+    .b-site .b-guide {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+    }
+}
+@media (min-width: 1024px) {
+    .b-site .b-areas .b-roomrow {
+        grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
+    }
+    .b-site .b-areas .b-roomrow--flip {
+        grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    }
+    .b-site .b-areas .b-roomrow__media .b-frame {
+        height: min(92svh, 900px);
+    }
+    .b-site .b-areas .b-roomrow__body {
+        max-width: 680px;
+        padding: 0 var(--b-gutter) 0 clamp(48px, 5.5vw, 104px);
+    }
+    .b-site .b-areas .b-roomrow--flip .b-roomrow__body {
+        padding: 0 clamp(48px, 5.5vw, 104px) 0 var(--b-gutter);
+    }
+}
+.b-site .b-amen-thanks {
+    margin-top: 22px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--b-ink-2);
+}
+.b-site .b-areas .b-roomrow {
+    scroll-margin-top: var(--b-header-h);
+}
+.b-site .b-area__sub {
+    display: block;
+    margin: 30px 0 -6px;
+}
+.b-site .b-areas .b-area__list {
+    margin-top: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+}
+.b-site .b-areas .b-area__list li {
+    padding: 12px 0;
+    font-size: 15px;
+}
+.b-site .b-area__specs {
+    margin-top: 22px;
+}
+.b-site .b-area__rooms {
     display: grid;
-    align-content: end;
-    min-height: clamp(340px, 38vw, 560px);
-    overflow: hidden;
-    padding: clamp(18px, 2.4vw, 32px);
-    border-radius: var(--b-r-sm);
-    background: var(--b-night);
-    color: var(--b-bone);
+    gap: 0 24px;
+    margin-top: 18px;
 }
-.b-am-rest__media { position: absolute; inset: 0; z-index: -1; }
-.b-am-rest__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out); }
-.b-am-rest__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(15, 15, 14, 0.88), rgba(15, 15, 14, 0.1) 62%); }
-.b-am-rest__body { display: grid; gap: 12px; justify-items: start; }
-.b-am-rest__title { font-size: clamp(1.6rem, 2.8vw, 2.8rem); font-weight: 500; line-height: 1; letter-spacing: -0.04em; }
-.b-am-rest__meta { color: rgba(238, 233, 223, 0.8); font-size: 0.9375rem; }
-.b-am-rest__hours { font-size: 0.9375rem; color: rgba(238, 233, 223, 0.8); }
-.b-am-rest--text { background: var(--b-night); align-content: space-between; }
-.b-am-rest__word { font-family: var(--b-font-display); font-size: clamp(2.6rem, 6vw, 6rem); font-weight: 300; line-height: 0.9; letter-spacing: -0.05em; color: var(--b-sun); }
-.b-am-roomlist { max-width: 60ch; color: var(--b-fg-soft); line-height: 1.7; }
-.b-am-rest__go { position: absolute; top: clamp(18px, 2.4vw, 32px); right: clamp(18px, 2.4vw, 32px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(238, 233, 223, 0.4); color: var(--b-bone); transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease); }
-.b-am-rest__go svg { width: 20px; height: 20px; }
-@media (hover: hover) {
-    .b-am-rest:hover .b-am-rest__media img { transform: scale(1.05); }
-    .b-am-rest:hover .b-am-rest__go { background: var(--b-sun); transform: rotate(45deg); }
+@media (min-width: 640px) {
+    .b-site .b-area__rooms {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
-.b-am-food { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b-gap); margin-top: var(--b-gap); }
-@media (min-width: 1024px) { .b-am-food { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.b-am-food li { overflow: hidden; border-radius: var(--b-r); aspect-ratio: 400 / 340; background: var(--b-surface); }
-.b-am-food img { width: 100%; height: 100%; object-fit: cover; }
-
-/* Rooms */
-.b-am-rooms { display: grid; grid-auto-flow: column; grid-auto-columns: min(78%, 340px); gap: var(--b-gap); overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--b-gutter) * -1); padding-inline: var(--b-gutter); scrollbar-width: none; }
-.b-am-rooms::-webkit-scrollbar { display: none; }
-.b-am-rooms > li { scroll-snap-align: start; }
-@media (min-width: 768px) {
-    .b-am-rooms { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin-inline: 0; padding-inline: 0; }
+.b-site .b-area__rooms .b-link {
+    min-height: 40px;
+    font-size: 11px;
+    letter-spacing: 0.2em;
 }
-.b-am-room { position: relative; isolation: isolate; display: grid; align-content: end; aspect-ratio: 3 / 4; overflow: hidden; padding: 18px; border-radius: var(--b-r); background: var(--b-concrete); color: var(--b-bone); }
-.b-am-room__media { position: absolute; inset: 0; z-index: -1; }
-.b-am-room__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out); }
-.b-am-room__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(15, 15, 14, 0.82), rgba(15, 15, 14, 0) 50%); }
-.b-am-room .b-chip { position: absolute; left: 14px; top: 14px; }
-.b-am-room__name { max-width: 12ch; font-size: clamp(1.25rem, 2vw, 1.9rem); font-weight: 600; line-height: 1; letter-spacing: -0.035em; text-transform: uppercase; }
-.b-am-room__go { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--b-bone); color: var(--b-night); transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease); }
-.b-am-room__go svg { width: 18px; height: 18px; }
-@media (hover: hover) {
-    .b-am-room:hover .b-am-room__media img { transform: scale(1.05); }
-    .b-am-room:hover .b-am-room__go { background: var(--b-sun); transform: rotate(-45deg); }
+.b-site .b-area__rooms .b-link::after {
+    width: 16px;
 }
-.b-am-roomchips { align-content: start; }
-.b-am-times { border-top-color: var(--b-line); }
-
-/* Events */
-.b-am-events { display: grid; gap: clamp(48px, 6vw, 72px) var(--b-gap); }
-@media (min-width: 1024px) { .b-am-events { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(24px, 3vw, 48px); } .b-am-events > :nth-child(2) { margin-top: clamp(48px, 7vw, 120px); } }
-.b-am-event { display: grid; gap: clamp(18px, 2vw, 26px); align-content: start; }
-.b-am-event__body { display: grid; gap: 12px; justify-items: start; }
-.b-am-event__title { font-size: var(--b-fs-h2); font-weight: 500; line-height: 1; letter-spacing: -0.04em; }
-.b-am-event .b-soft { max-width: 44ch; }
-.b-am-event .b-frame img { transition: transform 1.1s var(--b-ease-out); }
-@media (hover: hover) {
-    .b-am-event:hover .b-frame img { transform: scale(1.04); }
-    .b-am-event:hover .b-more__icon { background: var(--b-night); color: var(--b-bone); border-color: var(--b-night); transform: rotate(-45deg); }
+.b-site .b-area__links {
+    margin-top: 28px;
 }
-
-/* Help + goodbye */
-.b-am-help { overflow: hidden; }
-.b-am-help__specs dd { font-family: var(--b-font-body); font-size: clamp(1rem, 1.25vw, 1.2rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.35; overflow-wrap: anywhere; }
-@media (max-width: 767px) { .b-am-help__specs { grid-template-columns: minmax(0, 1fr); } }
-.b-am-help__specs a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-.b-am-bye { display: grid; justify-items: center; gap: 12px; margin-top: clamp(72px, 10vw, 150px); padding-top: clamp(32px, 4vw, 56px); border-top: 1px solid var(--b-line-strong); text-align: center; }
-.b-am-bye__name { font-family: var(--b-font-display); font-size: clamp(2rem, 7vw, 6.5rem); font-weight: 800; line-height: 0.95; letter-spacing: -0.05em; text-transform: uppercase; }
+.b-site .b-areas .b-roomrow__body .b-rule {
+    margin: 22px 0;
+}
 </style>

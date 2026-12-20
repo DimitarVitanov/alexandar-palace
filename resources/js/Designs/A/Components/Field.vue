@@ -1,31 +1,24 @@
 <script setup>
-// Label + control + error. The control goes in the slot (so v-model stays on the real element):
-//
-// <Field id="email" :label="t('contact.email')" :error="form.errors.email">
-//     <input id="email" v-model="form.email" class="a-input" type="email" autocomplete="email"
-//            required :aria-invalid="!!form.errors.email" :aria-describedby="form.errors.email ? 'email-error' : null">
-// </Field>
-//
-// Props: id (of the control), label, error, hint, optional (adds "(optional)").
-import { useLocale } from '@/composables/useLocale';
-
+// Form field wrapper: label, the control (slot), hint and validation error.
+//   <Field id="email" :label="t.email" :error="form.errors.email">
+//       <input id="email" v-model="form.email" type="email" class="a-input" autocomplete="email" required>
+//   </Field>
+// Controls use the classes a-input, a-select (wrap a <select> in <div class="a-select">) and a-textarea.
 defineProps({
     id: { type: String, required: true },
-    label: { type: String, default: '' },
+    label: { type: String, required: true },
     error: { type: String, default: '' },
     hint: { type: String, default: '' },
-    optional: { type: Boolean, default: false },
+    optional: { type: String, default: '' }, // e.g. "optional", shown after the label
+    full: { type: Boolean, default: false }, // span both columns in an a-form-grid
 });
-
-const { ml } = useLocale();
-const optionalText = () => ml({ en: 'optional', mk: 'опционално', sr: 'opciono', tr: 'isteğe bağlı', sq: 'opsionale' });
 </script>
 
 <template>
-    <div class="a-field">
-        <label :for="id" class="a-field__label">{{ label }}<em v-if="optional"> ({{ optionalText() }})</em></label>
+    <div class="a-field" :class="{ 'has-error': error, 'a-field--full': full }">
+        <label :for="id" class="a-field__label">{{ label }}<span v-if="optional" class="a-field__optional"> ({{ optional }})</span></label>
         <slot />
-        <p v-if="hint && !error" :id="`${id}-hint`" class="a-field__hint">{{ hint }}</p>
+        <p v-if="hint && !error" class="a-field__hint">{{ hint }}</p>
         <p v-if="error" :id="`${id}-error`" class="a-field__error" role="alert">{{ error }}</p>
     </div>
 </template>

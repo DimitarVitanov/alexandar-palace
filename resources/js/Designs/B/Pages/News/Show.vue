@@ -1,14 +1,16 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { useHero } from '@/composables/useResponsiveImage';
+// News article · full-screen hero with the post's own photo (preloaded; a library photo when the record
+// still points to a theme demo file), a narrow reading column, and related news.
+import { computed } from 'vue';
 import Layout from '../../Layout.vue';
-import { useB, asset, plain } from '../../composables/useB';
-import { formatDate, isoDate } from '../../composables/dates';
-import SectionHead from '../../Components/SectionHead.vue';
+import PageHero from '../../Components/PageHero.vue';
+import SectionTitle from '../../Components/SectionTitle.vue';
 import NewsCard from '../../Components/NewsCard.vue';
-import Btn from '../../Components/Btn.vue';
-import Icon from '../../Components/Icon.vue';
+import Button from '../../Components/Button.vue';
+import { useHero, responsiveImage } from '@/composables/useResponsiveImage';
+import { vReveal } from '../../reveal';
+import { useB, asset } from '../../lib';
+import { isPlaceholder, fallbackPhoto, formatDate, isoDate, localized } from '../../media';
 
 const props = defineProps({
     news: { type: Object, required: true },
@@ -16,109 +18,70 @@ const props = defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, locale, L } = useB();
-
-// Hero image = the post's photo, preloaded by the server (App\Support\HeroImage)
 const heroImg = useHero();
-const heroSrc = computed(() => {
-    const p = String(props.news.featured_image || '');
-    if (!p) return asset('img/contact_hero.webp');
-    return /^(https?:)?\/\//.test(p) ? p : asset(p);
-});
+const { t, ml, locale, siteName } = useB();
 
-const text = (value) => (value && typeof value === 'object' ? value[locale.value] || value.en || '' : value || '');
-const title = computed(() => text(props.news.title));
-const excerpt = computed(() => text(props.news.excerpt));
-const content = computed(() => text(props.news.content));
+const title = computed(() => localized(props.news.title, locale.value));
+const excerpt = computed(() => localized(props.news.excerpt, locale.value));
+// Drop <img> tags that point to theme demo files
+const content = computed(() => String(localized(props.news.content, locale.value) || '')
+    .replace(/<img\b[^>]*\bsrc=["']([^"']*)["'][^>]*>/gi, (tag, src) => (isPlaceholder(src) ? '' : tag)));
+
+// The record's photo is the server-preloaded hero; a demo file is replaced by a library photo
+const hasPhoto = computed(() => !isPlaceholder(props.news.featured_image));
+const hero = computed(() => (hasPhoto.value
+    ? heroImg(asset(props.news.featured_image))
+    : { ...responsiveImage(fallbackPhoto(props.news.id), '100vw'), fetchpriority: 'high' }));
+
 const date = computed(() => formatDate(props.news.published_at, locale.value));
-const minutes = computed(() => Math.max(1, Math.round(plain(content.value).split(/\s+/).filter(Boolean).length / 200)));
-// Long headlines step down so they stay within ~4 lines on phones
-const titleSize = computed(() => (title.value.length > 70 ? 'is-long' : title.value.length > 40 ? 'is-mid' : ''));
+const label = computed(() => [date.value, props.news.category].filter(Boolean).join(' · '));
 
-const T = computed(() => ({
-    published: ml({ en: 'Published', mk: 'Објавено', sr: 'Objavljeno', tr: 'Yayınlandı', sq: 'Publikuar' }),
+const copy = computed(() => ({
+    related: ml({ en: 'Related News', mk: 'Слични новости', sr: 'Сличне вести', tr: 'İlgili Haberler', sq: 'Lajme të Ngjashme' }),
+    allNews: ml({ en: 'All news', mk: 'Сите новости', sr: 'Sve vesti', tr: 'Tüm haberler', sq: 'Të gjitha lajmet' }),
+    published: ml({ en: 'Published', mk: 'Објавено', sr: 'Objavljeno', tr: 'Yayın tarihi', sq: 'Publikuar' }),
     category: ml({ en: 'Category', mk: 'Категорија', sr: 'Kategorija', tr: 'Kategori', sq: 'Kategoria' }),
-    reading: ml({ en: 'Reading time', mk: 'Време за читање', sr: 'Vreme čitanja', tr: 'Okuma süresi', sq: 'Koha e leximit' }),
-    min: ml({ en: 'min', mk: 'мин.', sr: 'min', tr: 'dk', sq: 'min' }),
-    related: ml({ en: 'Related News', mk: 'Слични новости', sr: 'Slične vesti', tr: 'İlgili Haberler', sq: 'Lajme të Ngjashme' }),
-    share: ml({ en: 'Share', mk: 'Сподели', sr: 'Podeli', tr: 'Paylaş', sq: 'Ndaj' }),
-    copied: ml({ en: 'Link copied', mk: 'Линкот е копиран', sr: 'Link je kopiran', tr: 'Bağlantı kopyalandı', sq: 'Lidhja u kopjua' }),
 }));
-
-// Share: native share sheet on phones, copy the link elsewhere
-const copied = ref(false);
-const share = async () => {
-    const url = window.location.href.split('#')[0];
-    if (navigator.share) {
-        try { await navigator.share({ title: title.value, url }); } catch { /* dismissed */ }
-        return;
-    }
-    try {
-        await navigator.clipboard.writeText(url);
-        copied.value = true;
-        setTimeout(() => { copied.value = false; }, 2600);
-    } catch { /* clipboard unavailable */ }
-};
 </script>
 
 <template>
     <Layout
-        :title="seo?.title"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
-        :ogType="seo?.ogType || 'article'"
-        :publishedTime="seo?.publishedTime"
-        :modifiedTime="seo?.modifiedTime"
-        :section="seo?.section"
-        :tags="seo?.tags"
+        :title="seo?.title" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
+        :og-type="seo?.ogType" :published-time="seo?.publishedTime" :modified-time="seo?.modifiedTime"
+        :section="seo?.section" :tags="seo?.tags"
     >
-        <!-- Hero: the post photo, category and headline -->
-        <section class="b-phero b-nshero" aria-labelledby="b-ns-title">
-            <div class="b-phero__media" style="--pos: 50% 50%">
-                <img v-bind="heroImg(heroSrc)" :alt="title">
-            </div>
-            <div class="b-wrap b-phero__inner b-nshero__body">
-                <p class="b-phero__eyebrow b-kicker"><Link href="/news" class="b-nshero__back">{{ t('home.news_title') }}</Link><template v-if="date"> · <time :datetime="isoDate(news.published_at)">{{ date }}</time></template><template v-if="news.category"> · {{ news.category }}</template></p>
-                <h1 id="b-ns-title" class="b-nshero__title" :class="titleSize">{{ title }}</h1>
-            </div>
-        </section>
+        <PageHero class="b-articlehero" :image="hero" :alt="title" :label="label" :title="title" size="tall" />
 
-        <!-- Article -->
-        <article class="b-section b-tone-night b-ns">
-            <div class="b-wrap b-grid">
-                <aside class="b-ns__aside">
-                    <dl class="b-ns__facts">
-                        <div v-if="date"><dt class="b-label">{{ T.published }}</dt><dd><time :datetime="isoDate(news.published_at)">{{ date }}</time></dd></div>
-                        <div v-if="news.category"><dt class="b-label">{{ T.category }}</dt><dd>{{ news.category }}</dd></div>
-                        <div><dt class="b-label">{{ T.reading }}</dt><dd class="b-num">{{ minutes }} {{ T.min }}</dd></div>
+        <article class="b-section" aria-labelledby="b-article-body">
+            <div class="b-container b-container--narrow">
+                <header v-reveal class="b-article__head b-stagger">
+                    <dl class="b-article__meta">
+                        <div v-if="date"><dt>{{ copy.published }}</dt><dd><time :datetime="isoDate(news.published_at)">{{ date }}</time></dd></div>
+                        <div v-if="news.category"><dt>{{ copy.category }}</dt><dd>{{ news.category }}</dd></div>
+                        <div><dt class="b-sr">{{ siteName }}</dt><dd><Button href="/news" variant="link">{{ copy.allNews }}</Button></dd></div>
                     </dl>
-                    <div class="b-ns__actions">
-                        <button type="button" class="b-more" @click="share">{{ copied ? T.copied : T.share }} <Icon :name="copied ? 'check' : 'arrow-up-right'" class="b-more__icon" /></button>
-                        <span class="b-sr" aria-live="polite">{{ copied ? T.copied : '' }}</span>
-                    </div>
-                </aside>
-                <div class="b-ns__main">
-                    <p v-if="excerpt" class="b-ns__lead">{{ excerpt }}</p>
-                    <div class="b-prose b-ns__prose" v-html="content"></div>
-                    <div class="b-ns__end">
-                        <Btn href="/news" variant="ghost" :label="t('home.view_all_news')" />
-                    </div>
+                    <p v-if="excerpt" id="b-article-body" class="b-article__lead">{{ excerpt }}</p>
+                    <h2 v-else id="b-article-body" class="b-sr">{{ title }}</h2>
+                    <span class="b-rule" aria-hidden="true"></span>
+                </header>
+                <div v-reveal class="b-prose b-article__body b-reveal" v-html="content"></div>
+                <div class="b-actions" style="margin-top: 56px">
+                    <Button href="/news">{{ copy.allNews }}</Button>
                 </div>
             </div>
         </article>
 
-        <!-- Related -->
-        <section v-if="related?.length" class="b-section b-tone-bone">
-            <div class="b-wrap">
-                <SectionHead :title="T.related">
-                    <template #aside><Btn href="/news" variant="ghost" :label="t('home.view_all_news')" /></template>
-                </SectionHead>
-                <div class="b-news-grid">
-                    <NewsCard v-for="(post, i) in related" :key="post.id" :post="post" :delay="i % 3" />
+        <section v-if="related.length" class="b-section b-section--coal" aria-labelledby="b-news-related">
+            <div class="b-container">
+                <div class="b-actions" style="justify-content: space-between; align-items: flex-end">
+                    <SectionTitle id="b-news-related" :label="t('home.news_title')" :title="copy.related" :rule="false" />
+                    <Button href="/news" variant="link">{{ copy.allNews }}</Button>
+                </div>
+                <div class="b-cards b-newsgrid" :class="{ 'b-newsgrid--2': related.length === 2 }">
+                    <div v-for="(post, i) in related.slice(0, 3)" :key="post.id" v-reveal="{ delay: i * 120 }" class="b-reveal">
+                        <NewsCard :post="post" />
+                    </div>
                 </div>
             </div>
         </section>
@@ -126,51 +89,54 @@ const share = async () => {
 </template>
 
 <style>
-.b-nshero { min-height: max(540px, 84svh); }
-.b-nshero__back { text-decoration: underline; text-decoration-color: rgba(238, 233, 223, 0.4); text-underline-offset: 0.25em; }
-.b-nshero__back:hover { color: var(--b-sun); }
-.b-nshero__title {
-    max-width: 20ch;
-    font-family: var(--b-font-display);
-    font-size: clamp(2rem, 5.4vw, 5.6rem);
-    font-weight: 600;
-    line-height: 0.95;
-    letter-spacing: -0.045em;
+/* ───────────── News article (design B) ───────────── */
+.b-site .b-articlehero .b-h1 {
+    max-width: 1000px;
+    font-size: clamp(26px, 3.3vw, 46px);
+    letter-spacing: 0.12em;
+    line-height: 1.24;
+}
+.b-site .b-article__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 40px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--b-line);
+}
+.b-site .b-article__meta dt:not(.b-sr) {
+    font-size: var(--b-fs-label);
+    font-weight: 450;
+    letter-spacing: 0.26em;
     text-transform: uppercase;
-    text-wrap: balance;
-    text-shadow: 0 1px 30px rgba(0, 0, 0, 0.3);
-    animation: b-rise-soft 1s var(--b-ease-out) 300ms both;
+    color: var(--b-ink-3);
 }
-.b-nshero__title.is-mid { font-size: clamp(1.8rem, 5vw, 5rem); max-width: 22ch; }
-.b-nshero__title.is-long { font-size: clamp(1.6rem, 4vw, 4rem); max-width: 26ch; }
-:lang(mk) .b-nshero__title { line-height: 1; }
-
-.b-ns { padding-top: clamp(56px, 8vw, 120px); }
-.b-ns .b-grid { row-gap: clamp(32px, 5vw, 56px); }
-.b-ns__aside { display: grid; gap: 24px; align-content: start; }
-.b-ns__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--b-line); }
-.b-ns__facts > div { display: grid; gap: 6px; padding: 14px 12px 14px 0; border-bottom: 1px solid var(--b-line); }
-.b-ns__facts dt { color: var(--b-fg-muted); }
-.b-ns__facts dd { font-size: 0.9375rem; font-weight: 500; }
-.b-ns__actions .b-more { color: var(--b-fg); }
-@media (min-width: 1024px) {
-    .b-ns__aside { grid-column: 1 / span 3; position: sticky; top: calc(var(--b-header-h) + 32px); align-self: start; }
-    .b-ns__facts { grid-template-columns: 1fr; }
-    .b-ns__main { grid-column: 5 / span 7; }
+.b-site .b-article__meta dd {
+    margin-top: 4px;
+    font-size: 15px;
+    letter-spacing: 0.04em;
 }
-.b-ns__lead {
-    max-width: 30ch;
-    margin-bottom: clamp(28px, 3.6vw, 48px);
-    font-family: var(--b-font-display);
-    font-size: clamp(1.35rem, 2.4vw, 2.2rem);
-    font-weight: 400;
-    line-height: 1.22;
-    letter-spacing: -0.03em;
-    color: var(--b-fg);
+.b-site .b-article__meta > div:last-child {
+    margin-left: auto;
 }
-.b-ns__prose { font-size: clamp(1.0625rem, 1.15vw, 1.1875rem); line-height: 1.7; }
-.b-ns__prose img { width: 100%; height: auto; margin-block: 1.5em; border-radius: var(--b-r); }
-.b-ns__prose blockquote { margin: 1.6em 0; padding-left: 1.2em; border-left: 3px solid var(--b-sun); font-family: var(--b-font-display); font-size: 1.3em; line-height: 1.3; color: var(--b-fg); }
-.b-ns__end { margin-top: clamp(40px, 5vw, 72px); padding-top: 24px; border-top: 1px solid var(--b-line); }
-
+.b-site .b-article__lead {
+    margin-top: clamp(40px, 5vw, 64px);
+    font-size: clamp(20px, 1.9vw, 26px);
+    font-weight: 300;
+    line-height: 1.55;
+    color: var(--b-ink);
+    text-wrap: pretty;
+}
+.b-site .b-article__body {
+    font-size: 17px;
+    line-height: 1.85;
+}
+.b-site .b-article__body :where(img) {
+    width: 100%;
+    height: auto;
+    margin-block: 1.6em;
+}
+.b-site .b-article__body :where(h2, h3) {
+    margin-top: 2em;
+}
 </style>

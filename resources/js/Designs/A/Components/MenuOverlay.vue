@@ -1,156 +1,122 @@
 <script setup>
-// Full-screen menu: a modal <dialog> (Esc closes, focus is trapped and restored natively) that
-// drops in like a curtain via @starting-style. Large serif links with a photo preview on hover
-// (desktop), secondary links, contact details and the language switcher.
-//
-// Layout.vue owns it: <MenuOverlay ref="menu" @toggle="menuOpen = $event" />, menu.value.open()
-import { computed, onBeforeUnmount, ref } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
-import { useI18n } from 'vue-i18n';
-import { useLocale } from '@/composables/useLocale';
-import { useOnlineBooking } from '@/composables/useOnlineBooking';
+// Full-screen navy menu: a photo on the left (changes with the hovered link, desktop),
+// large serif links on the right, contact details, languages and social links.
+// Esc closes, focus stays inside while open, the page behind does not scroll.
+import { ref, watch, onUnmounted, nextTick } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { useSite } from '@/composables/useSite';
-import ALink from './ALink.vue';
+import { useNav } from '../lib/nav';
+import { useCopy } from '../lib/copy';
+import { usePhotos } from '../lib/photos';
 import Icon from './Icon.vue';
-import LanguageLinks from './LanguageLinks.vue';
-import { mediaUrl } from '../lib/media';
-import { S } from '../lib/strings';
+import LanguageSwitcher from './LanguageSwitcher.vue';
 
-const emit = defineEmits(['toggle']);
+const props = defineProps({ open: { type: Boolean, default: false } });
+const emit = defineEmits(['close']);
 
-const { t } = useI18n();
-const { ml } = useLocale();
-const { onlineBooking } = useOnlineBooking();
 const site = useSite();
-const page = usePage();
+const copy = useCopy();
+const { primary, secondary } = useNav();
+const photo = usePhotos();
 
-const dialog = ref(null);
+const panel = ref(null);
+const closeBtn = ref(null);
 const active = ref(0);
-const imagesOn = ref(false);
+// Photos are only requested once the menu has been opened
+const photosReady = ref(false);
+const logo = () => site.value.logo || '/assets/paradise/img/logo.png';
 
-const primary = computed(() => [
-    { label: t('nav.rooms'), href: '/rooms', image: 'img/library/bedroom-headboard-detail.webp' },
-    { label: t('restaurant.title'), href: '/restaurant', image: 'img/restaurant/restaurant_hero.webp' },
-    { label: t('nav.tennis_restaurant'), href: '/tennis-restaurant', image: 'img/library/terrace-cocktail.webp' },
-    { label: ml({ en: 'Spa & Wellness', mk: 'Спа и Велнес', sr: 'Spa i Wellness', tr: 'Spa ve Wellness', sq: 'Spa dhe Wellness' }), href: '/amenities', image: 'img/library/spa-relax.webp' },
-    { label: t('nav.activities'), href: '/activities', image: 'img/library/sport-tennis-racket.webp' },
-    { label: t('nav.congress'), href: '/congress-center', image: 'img/library/congress-hall.webp' },
-    { label: t('nav.celebrations'), href: '/celebrations', image: 'img/celebrations/celebrations-banner.webp' },
-]);
+const onKey = (e) => {
+    if (!props.open) return;
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        emit('close');
+        return;
+    }
+    if (e.key !== 'Tab' || !panel.value) return;
+    const focusables = [...panel.value.querySelectorAll('a[href], button:not([disabled])')].filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+    }
+};
 
-const secondary = computed(() => [
-    { label: t('nav.home'), href: '/' },
-    { label: t('nav.about'), href: '/about' },
-    { label: t('nav.gallery'), href: '/gallery' },
-    { label: t('nav.contact'), href: '/contacts' },
-]);
-
-const currentPath = computed(() => (page.url || '/').split('?')[0].replace(/\/$/, '') || '/');
-const isCurrent = (href) => (href === '/' ? currentPath.value === '/' : currentPath.value === href || currentPath.value.startsWith(`${href}/`));
-
-const name = computed(() => site.value.site_name || 'Alexandar Palace');
-
-function open() {
-    imagesOn.value = true;
-    const current = primary.value.findIndex((item) => isCurrent(item.href));
-    active.value = current >= 0 ? current : 0;
-    dialog.value?.showModal();
-    emit('toggle', true);
-}
-function close() {
-    dialog.value?.close();
-}
-const onClose = () => emit('toggle', false);
-
-// Close as soon as an Inertia visit starts (the dialog would otherwise survive the page swap)
-const stop = router.on('start', () => {
-    if (dialog.value?.open) close();
+watch(() => props.open, async (open) => {
+    document.documentElement.classList.toggle('a-no-scroll', open);
+    if (open) {
+        photosReady.value = true;
+        document.addEventListener('keydown', onKey);
+        await nextTick();
+        closeBtn.value?.focus();
+    } else {
+        document.removeEventListener('keydown', onKey);
+    }
 });
-onBeforeUnmount(stop);
 
-defineExpose({ open, close });
+onUnmounted(() => {
+    document.documentElement.classList.remove('a-no-scroll');
+    document.removeEventListener('keydown', onKey);
+});
 </script>
 
 <template>
-    <dialog id="a-menu" ref="dialog" class="a-menu a-modal a-tone-cypress" :aria-label="ml(S.menu)" @close="onClose">
-        <div class="a-menu__inner">
-            <div class="a-wrap a-menu__bar">
-                <button type="button" class="a-header__menu a-menu__close" @click="close">
-                    <span class="a-burger" aria-hidden="true"><i></i><i></i></span>
-                    <span class="a-header__menu-text">{{ ml(S.close) }}</span>
+    <div id="a-menu" ref="panel" class="a-menu" :class="{ 'is-open': open }" role="dialog" aria-modal="true" :aria-label="copy.menu" :inert="!open || undefined">
+        <div class="a-menu__media" aria-hidden="true">
+            <template v-if="photosReady">
+                <img v-for="(item, i) in primary" :key="item.href" class="a-menu__photo" :class="{ 'is-active': i === active }" v-bind="photo(item.photo, '45vw')" alt="" loading="lazy" decoding="async">
+            </template>
+            <div class="a-menu__media-shade"></div>
+        </div>
+
+        <div class="a-menu__panel">
+            <div class="a-menu__top">
+                <button ref="closeBtn" type="button" class="a-menu__close" @click="emit('close')">
+                    <Icon name="close" :size="22" :stroke="1.3" />
+                    <span>{{ copy.close }}</span>
                 </button>
-                <ALink href="/" class="a-wordmark" @click="close"><span>{{ name }}</span></ALink>
-                <ALink v-if="onlineBooking" href="/booking" class="a-header__book" @click="close"><span>{{ ml(S.book) }}</span></ALink>
-                <ALink v-else href="/contacts" class="a-header__book" @click="close"><span>{{ ml(S.enquire) }}</span></ALink>
+                <Link href="/" class="a-menu__logo" @click="emit('close')">
+                    <img :src="logo()" width="200" height="75" :alt="site.site_name || 'Alexandar Palace'">
+                </Link>
             </div>
 
-            <div class="a-wrap a-menu__body">
-                <nav class="a-menu__nav" :aria-label="ml(S.mainNav)">
-                    <ol class="a-menu__list">
-                        <li v-for="(item, i) in primary" :key="item.href" class="a-menu__item">
-                            <ALink
-                                :href="item.href"
-                                class="a-menu__link"
-                                :style="{ '--i': i }"
-                                :aria-current="isCurrent(item.href) ? 'page' : null"
-                                @mouseenter="active = i"
-                                @focus="active = i"
-                            >
-                                <span class="a-menu__text">{{ item.label }}</span>
-                            </ALink>
-                        </li>
-                    </ol>
-                    <ul class="a-menu__secondary">
-                        <li v-for="item in secondary" :key="item.href">
-                            <ALink :href="item.href" class="a-link a-link--plain" :aria-current="isCurrent(item.href) ? 'page' : null">{{ item.label }}</ALink>
-                        </li>
-                    </ul>
-                </nav>
+            <nav class="a-menu__nav" :aria-label="copy.menu">
+                <ol class="a-menu__primary">
+                    <li v-for="(item, i) in primary" :key="item.href" :style="{ '--i': i }">
+                        <Link :href="item.href" class="a-menu__link" @mouseenter="active = i" @focus="active = i" @click="emit('close')">
+                            <span class="a-menu__num">{{ String(i + 1).padStart(2, '0') }}</span>
+                            <span>{{ item.label }}</span>
+                        </Link>
+                    </li>
+                </ol>
+                <ul class="a-menu__secondary">
+                    <li v-for="item in secondary" :key="item.href"><Link :href="item.href" @click="emit('close')">{{ item.label }}</Link></li>
+                </ul>
+            </nav>
 
-                <div class="a-menu__preview" aria-hidden="true">
-                    <template v-if="imagesOn">
-                        <img
-                            v-for="(item, i) in primary"
-                            :key="item.href"
-                            :src="mediaUrl(item.image, 768)"
-                            :class="{ 'is-active': active === i }"
-                            alt=""
-                            width="600"
-                            height="750"
-                            decoding="async"
-                            loading="lazy"
-                        >
-                    </template>
+            <div class="a-menu__details">
+                <div>
+                    <p class="a-menu__heading">{{ copy.reservations }}</p>
+                    <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="a-menu__phone">{{ site.contact.phone }}</a>
+                    <a v-if="site.contact?.email" :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a>
                 </div>
-
-                <div class="a-menu__info">
-                    <div v-if="site.contact?.address_lines?.length">
-                        <p class="a-label">{{ t('contact.address') }}</p>
-                        <address class="a-menu__address">
-                            <template v-for="(line, i) in site.contact.address_lines" :key="i"><br v-if="i">{{ line }}</template>
-                        </address>
-                    </div>
-                    <div class="a-menu__contact">
-                        <p class="a-label">{{ t('footer.contacts') }}</p>
-                        <a v-if="site.contact?.phone" :href="site.contact.phone_href">{{ site.contact.phone }}</a>
-                        <a v-if="site.contact?.email" :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a>
-                    </div>
-                    <div>
-                        <p class="a-label">{{ ml(S.language) }}</p>
-                        <LanguageLinks />
-                    </div>
-                    <div v-if="site.social?.instagram || site.social?.facebook" class="a-menu__social">
-                        <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" aria-label="Instagram"><Icon name="instagram" /></a>
-                        <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" aria-label="Facebook"><Icon name="facebook" /></a>
+                <div>
+                    <p class="a-menu__heading">{{ copy.address }}</p>
+                    <p><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></p>
+                </div>
+                <div class="a-menu__meta">
+                    <LanguageSwitcher variant="inline" />
+                    <div class="a-social">
+                        <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" aria-label="Instagram"><Icon name="instagram" :size="18" :stroke="1.3" /></a>
+                        <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" aria-label="Facebook"><Icon name="facebook" :size="18" :stroke="1.3" /></a>
                     </div>
                 </div>
             </div>
         </div>
-    </dialog>
+    </div>
 </template>
-
-<style scoped>
-.a-menu__social { display: flex; gap: 14px; }
-.a-menu__social a { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid rgba(245, 241, 234, .3); border-radius: 50%; color: var(--a-paper); transition: background-color .4s, color .4s; }
-.a-menu__social a:hover { background: var(--a-paper); color: var(--a-cypress); }
-</style>

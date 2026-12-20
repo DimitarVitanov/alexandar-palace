@@ -1,18 +1,21 @@
 <script setup>
-// Gallery: every active photo (GalleryController groups them by category) in one art-directed
-// grid with a category filter, opening in the design's Lightbox (<dialog>, swipe, arrow keys, Esc,
-// lazy images). Fixed aspect-ratio boxes per grid position, so nothing shifts while photos load.
-import { computed, ref } from 'vue';
+// Design A · Gallery. Same props as classic Gallery (GalleryController@index: `items` grouped by
+// category). The hotel's photo library is the curated base; CMS gallery items are added to their
+// category, except placeholder/rejected files (lib/placeholders.js). Justified rows keep every
+// photo's own shape; category filters; full-screen Lightbox.
+import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Lightbox from '@/Designs/A/Components/Lightbox.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useLocale } from '@/composables/useLocale';
-import { useSite } from '@/composables/useSite';
-import Layout from '../Layout.vue';
-import PageHero from '../Components/PageHero.vue';
-import ALink from '../Components/ALink.vue';
-import Icon from '../Components/Icon.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
-import Lightbox from '../Components/Lightbox.vue';
-import { vReveal } from '../lib/motion';
+import { PHOTOS } from '@/Designs/A/lib/photos';
+import { img, ratio as ratioOf } from '@/Designs/A/lib/media';
+import { isUsablePhoto } from '@/Designs/A/lib/placeholders';
+import { useCopy } from '@/Designs/A/lib/copy';
 
 const props = defineProps({
     items: { type: [Object, Array], default: () => ({}) },
@@ -20,73 +23,92 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-const { locale, ml } = useLocale();
-const site = useSite();
+const { ml } = useLocale();
+const copy = useCopy();
 
-// Gallery categories are stored as plain (English) strings: the classic page's translations
-const categoryLabels = {
-    Hotel: { en: 'Hotel', mk: 'Хотел', sr: 'Hotel', tr: 'Otel', sq: 'Hotel' },
-    Restaurant: { en: 'Restaurant', mk: 'Ресторан', sr: 'Restoran', tr: 'Restoran', sq: 'Restorant' },
-    Rooms: { en: 'Rooms', mk: 'Соби', sr: 'Sobe', tr: 'Odalar', sq: 'Dhoma' },
-    Spa: { en: 'Spa', mk: 'Спа', sr: 'Spa', tr: 'Spa', sq: 'Spa' },
-    Pool: { en: 'Pool', mk: 'Базен', sr: 'Bazen', tr: 'Havuz', sq: 'Pishinë' },
-    Events: { en: 'Events', mk: 'Настани', sr: 'Dešavanja', tr: 'Etkinlikler', sq: 'Ngjarje' },
-    Congress: { en: 'Congress', mk: 'Конгресен Центар', sr: 'Kongresni Centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' },
-    Exterior: { en: 'Exterior', mk: 'Надворешност', sr: 'Eksterijer', tr: 'Dış Mekan', sq: 'Jashtë' },
-    Interior: { en: 'Interior', mk: 'Ентериер', sr: 'Enterijer', tr: 'İç Mekan', sq: 'Brenda' },
+// config/designs.php → heroes.a.Gallery
+const HERO = 'img/library/suite-presidential-salon.webp';
+
+const CATEGORIES = {
+    hotel: { en: 'The hotel', mk: 'Хотелот', sr: 'Hotel', tr: 'Otel', sq: 'Hoteli' },
+    rooms: { en: 'Rooms & suites', mk: 'Соби и апартмани', sr: 'Sobe i apartmani', tr: 'Odalar ve süitler', sq: 'Dhoma dhe suita' },
+    spa: { en: 'Spa & pool', mk: 'Спа и базен', sr: 'Spa i bazen', tr: 'Spa ve havuz', sq: 'Spa dhe pishinë' },
+    sport: { en: 'Sport', mk: 'Спорт', sr: 'Sport', tr: 'Spor', sq: 'Sport' },
+    events: { en: 'Events', mk: 'Настани', sr: 'Događaji', tr: 'Etkinlikler', sq: 'Evente' },
+    dining: { en: 'Dining', mk: 'Ресторани', sr: 'Restorani', tr: 'Yeme-içme', sq: 'Gastronomi' },
 };
-const categoryLabel = (category) => categoryLabels[category]?.[locale.value] || category;
-
-// title/description arrive as a string or a { en, mk, … } object
-const localizedText = (value) => {
-    if (value && typeof value === 'object') return value[locale.value] || value.en || Object.values(value)[0] || '';
-    return value || '';
+// CMS category names (stored in English) → filter key
+const CMS_MAP = {
+    hotel: 'hotel', exterior: 'hotel', interior: 'hotel', lobby: 'hotel',
+    rooms: 'rooms', room: 'rooms', suites: 'rooms',
+    spa: 'spa', pool: 'spa', wellness: 'spa',
+    sport: 'sport', sports: 'sport', tennis: 'sport', activities: 'sport', fitness: 'sport',
+    events: 'events', congress: 'events', celebrations: 'events', weddings: 'events',
+    restaurant: 'dining', dining: 'dining', 'tennis restaurant': 'dining',
 };
 
-const photos = computed(() => Object.entries(props.items || {})
-    .filter(([, list]) => Array.isArray(list))
-    .flatMap(([category, list]) => list
-        .filter((item) => item?.image)
-        .map((item) => ({ id: item.id ?? item.image, category, src: item.image, title: localizedText(item.title) }))));
+// Curated order for "All" (varied subjects, portraits spread out)
+const LIBRARY = [
+    ['twilight', 'hotel'], ['presidentialLiving', 'rooms'], ['spaCascade', 'spa'], ['tennisCourts', 'sport'],
+    ['executiveLounge', 'rooms'], ['banquet', 'events'], ['spaRelax', 'spa'], ['bedroomWindow', 'rooms'],
+    ['headboard', 'rooms'], ['congress', 'events'], ['presidentialLounge', 'rooms'], ['spaLights', 'spa'],
+    ['terrace', 'dining'], ['twinRoom', 'rooms'], ['exteriorDay', 'hotel'], ['presidentialSalon', 'rooms'],
+    ['basketball', 'sport'], ['spaLoungers', 'spa'], ['bedroomLight', 'rooms'], ['presidentialStudy', 'rooms'],
+    ['football', 'sport'], ['spaWide', 'spa'], ['bedroomLamp', 'rooms'], ['presidentialOffice', 'rooms'],
+    ['tennisRacket', 'sport'], ['presidentialVanity', 'rooms'],
+];
 
-const categories = computed(() => {
-    const counts = new Map();
-    photos.value.forEach((photo) => counts.set(photo.category, (counts.get(photo.category) || 0) + 1));
-    return [...counts].map(([key, count]) => ({ key, label: categoryLabel(key), count }));
+const categoryLabel = (cat, fallback = '') => (CATEGORIES[cat] ? ml(CATEGORIES[cat]) : fallback || cat.replace(/^cms:/, ''));
+
+// GalleryItem title/description: plain string or a { en, mk, … } map
+const localized = (value) => (value && typeof value === 'object' ? ml(value) : value || '');
+const GENERIC_TITLE = /^(gallery image|галерија слика|image|photo|слика)$/i;
+
+const photos = computed(() => {
+    const list = LIBRARY.map(([key, cat]) => {
+        const p = PHOTOS[key];
+        return { key: p.path, path: p.path, cat, ratio: p.width / p.height, alt: ml(p.alt) };
+    });
+    const seen = new Set(list.map((p) => p.path));
+    Object.entries(props.items || {}).forEach(([category, entries]) => {
+        const name = String(category || '').trim();
+        const cat = CMS_MAP[name.toLowerCase()] || `cms:${name}`;
+        (Array.isArray(entries) ? entries : []).forEach((item) => {
+            const path = String(item?.image || '').replace(/^\/?assets\/paradise\//, '');
+            if (!isUsablePhoto(path) || seen.has(path)) return;
+            seen.add(path);
+            const title = localized(item.title).trim();
+            list.push({
+                key: `cms-${item.id}-${path}`,
+                path,
+                cat,
+                cmsLabel: name,
+                ratio: ratioOf(path),
+                alt: title && !GENERIC_TITLE.test(title) ? title : `${categoryLabel(cat, name)} · Aleksandar Palace`,
+            });
+        });
+    });
+    return list;
 });
 
-const filter = ref('all');
-const shown = computed(() => (filter.value === 'all' ? photos.value : photos.value.filter((photo) => photo.category === filter.value)));
-const altFor = (photo) => photo.title || `${categoryLabel(photo.category)} — ${t('nav.gallery')}`;
-const lightboxImages = computed(() => shown.value.map((photo) => ({ src: photo.src, alt: altFor(photo) })));
-const lightboxLabel = computed(() => (filter.value === 'all' ? t('nav.gallery') : categoryLabel(filter.value)));
 
-const lightbox = ref(null);
-const gridKey = ref(0);
-const choose = (key) => {
-    if (filter.value === key) return;
-    filter.value = key;
-    gridKey.value += 1; // re-hang the grid so the frames reveal again
-};
+const filters = computed(() => {
+    const counts = {};
+    photos.value.forEach((p) => { counts[p.cat] = (counts[p.cat] || 0) + 1; });
+    const known = Object.keys(CATEGORIES).filter((c) => counts[c]);
+    const extra = Object.keys(counts).filter((c) => !CATEGORIES[c]);
+    return [
+        { key: 'all', label: ml({ en: 'All', mk: 'Сите', sr: 'Sve', tr: 'Tümü', sq: 'Të gjitha' }), count: photos.value.length },
+        ...[...known, ...extra].map((c) => ({ key: c, label: categoryLabel(c, photos.value.find((p) => p.cat === c)?.cmsLabel), count: counts[c] })),
+    ];
+});
 
-// Never upscale: a photo smaller than its tile is shown at its own size on the placeholder tone
-const fitSmall = (event) => {
-    const img = event.target;
-    if (img?.tagName === 'IMG' && img.naturalWidth && img.naturalWidth < img.clientWidth * 0.9) img.classList.add('is-small');
-};
+const active = ref('all');
+const visible = computed(() => (active.value === 'all' ? photos.value : photos.value.filter((p) => p.cat === active.value)));
 
-// A missing file leaves the quiet placeholder tone instead of a broken-image icon
-const hideBroken = (event) => {
-    if (event.target?.tagName === 'IMG') event.target.style.visibility = 'hidden';
-};
-
-const L = computed(() => ({
-    all: ml({ en: 'All', mk: 'Сите', sr: 'Sve', tr: 'Tümü', sq: 'Të gjitha' }),
-    photos: ml({ en: 'photographs', mk: 'фотографии', sr: 'fotografija', tr: 'fotoğraf', sq: 'fotografi' }),
-    filter: ml({ en: 'Show photographs of', mk: 'Прикажи фотографии од', sr: 'Prikaži fotografije', tr: 'Fotoğrafları göster', sq: 'Shfaq fotografitë e' }),
-    open: ml({ en: 'Open photo', mk: 'Отвори фотографија', sr: 'Otvori fotografiju', tr: 'Fotoğrafı aç', sq: 'Hap foton' }),
-    empty: ml({ en: 'New photographs are on their way. Until then, come and see the hotel in person.', mk: 'Новите фотографии наскоро пристигнуваат. Дотогаш, дојдете и видете го хотелот во живо.', sr: 'Nove fotografije uskoro stižu. Do tada, dođite i pogledajte hotel uživo.', tr: 'Yeni fotoğraflar yolda. O zamana kadar oteli yerinde görmeye gelin.', sq: 'Fotografitë e reja janë në rrugë. Deri atëherë, ejani ta shihni hotelin nga afër.' }),
-}));
+const tile = (p) => ({ ...img(p.path, p.ratio < 1 ? '(min-width: 1024px) 20vw, 45vw' : '(min-width: 1024px) 42vw, 92vw'), alt: p.alt });
+const open = ref(null);
+const lightboxImages = computed(() => visible.value.map((p) => ({ ...img(p.path, '100vw'), alt: p.alt })));
 </script>
 
 <template>
@@ -100,107 +122,218 @@ const L = computed(() => ({
         :alternate-urls="seo?.alternateUrls"
     >
         <PageHero
-            src="img/library/spa-pool-cascade.webp"
-            :alt="ml({ en: 'The indoor pool with its water cascade', mk: 'Затворениот базен со водопадот', sr: 'Zatvoreni bazen s vodopadom', tr: 'Şelaleli kapalı havuz', sq: 'Pishina e brendshme me ujëvarën' })"
-            :label="ml({ en: 'The hotel in pictures', mk: 'Хотелот во слики', sr: 'Hotel u slikama', tr: 'Fotoğraflarla otel', sq: 'Hoteli në fotografi' })"
-            :title="t('nav.gallery')"
-            size="medium"
-            position="50% 58%"
+            :image="HERO"
+            position="50% 55%"
+            :alt="ml(PHOTOS.presidentialSalon.alt)"
+            :label="t('nav.gallery')"
+            :title="ml({ en: 'The hotel in pictures', mk: 'Хотелот во слики', sr: 'Hotel u slikama', tr: 'Fotoğraflarla otel', sq: 'Hoteli në fotografi' })"
+            :text="ml({ en: 'Rooms and suites, the spa, the courts and our halls, photographed at the hotel.', mk: 'Соби и апартмани, спа центарот, терените и нашите сали, фотографирани во хотелот.', sr: 'Sobe i apartmani, spa centar, tereni i naše sale, fotografisani u hotelu.', tr: 'Odalar ve süitler, spa, kortlar ve salonlarımız; hepsi otelde çekildi.', sq: 'Dhoma dhe suita, spa, fushat dhe sallat tona, të fotografuara në hotel.' })"
+            :crumbs="[{ label: t('nav.gallery') }]"
+            :overlap="false"
         />
 
-        <section class="a-section a-tone-paper gal" :aria-label="t('nav.gallery')">
-            <div class="a-wrap">
-                <template v-if="photos.length">
-                    <!-- Category filter -->
-                    <div v-if="categories.length > 1" class="gal-filter" role="group" :aria-label="L.filter">
-                        <button type="button" class="gal-filter__btn" :aria-pressed="filter === 'all' ? 'true' : 'false'" @click="choose('all')">
-                            <span>{{ L.all }}</span><sup class="a-num">{{ photos.length }}</sup>
-                        </button>
+        <section class="a-section a-bg-ivory a-gal" aria-labelledby="a-gal-title">
+            <h2 id="a-gal-title" class="a-sr-only">{{ t('nav.gallery') }}</h2>
+            <div class="a-gal__bar">
+                <div class="a-container">
+                    <div class="a-gal__filters" role="group" :aria-label="ml({ en: 'Filter by category', mk: 'Филтрирај по категорија', sr: 'Filtriraj po kategoriji', tr: 'Kategoriye göre filtrele', sq: 'Filtro sipas kategorisë' })">
                         <button
-                            v-for="category in categories"
-                            :key="category.key"
-                            type="button"
-                            class="gal-filter__btn"
-                            :aria-pressed="filter === category.key ? 'true' : 'false'"
-                            @click="choose(category.key)"
-                        >
-                            <span>{{ category.label }}</span><sup class="a-num">{{ category.count }}</sup>
-                        </button>
+                            v-for="f in filters" :key="f.key" type="button" class="a-gal__filter"
+                            :class="{ 'is-active': active === f.key }" :aria-pressed="active === f.key" @click="active = f.key"
+                        >{{ f.label }}<sup>{{ f.count }}</sup></button>
                     </div>
-
-                    <p class="a-sr" aria-live="polite">{{ shown.length }} {{ L.photos }} — {{ lightboxLabel }}</p>
-
-                    <!-- Grid -->
-                    <ul :key="gridKey" class="gal-grid" :class="{ 'is-few': shown.length < 3 }" @error.capture="hideBroken" @load.capture="fitSmall">
-                        <li v-for="(photo, i) in shown" :key="photo.id" class="gal-grid__item">
-                            <button type="button" class="gal-item" :aria-label="`${L.open}: ${altFor(photo)} (${i + 1} / ${shown.length})`" @click="lightbox?.open(i)">
-                                <ImageFrame :src="photo.src" alt="" ratio="4/5" sizes="(min-width: 900px) 45vw, (min-width: 640px) 50vw, 100vw" />
-                                <span class="gal-item__cap">
-                                    <span class="a-label">{{ categoryLabel(photo.category) }}</span>
-                                    <span class="gal-item__zoom" aria-hidden="true"><Icon name="plus" /></span>
-                                </span>
-                            </button>
-                        </li>
-                    </ul>
-                </template>
-
-                <div v-else class="gal-empty">
-                    <p class="a-lead">{{ L.empty }}</p>
-                    <ALink href="/contacts" class="a-link">{{ t('nav.contact') }} <Icon name="arrow" /></ALink>
                 </div>
             </div>
 
-            <Lightbox v-if="photos.length" ref="lightbox" :images="lightboxImages" :label="lightboxLabel" />
+            <div class="a-container">
+                <div :key="active" class="a-gal__grid">
+                    <figure v-for="(p, i) in visible" :key="p.key" class="a-gal__item" :style="{ '--r': p.ratio, '--i': Math.min(i, 12) }">
+                        <button type="button" class="a-gal__btn" :aria-label="`${p.alt} · ${i + 1} / ${visible.length}`" @click="open = i">
+                            <img v-defer v-bind="tile(p)" alt="" loading="lazy" decoding="async">
+                            <span class="a-gal__shade" aria-hidden="true"></span>
+                            <figcaption class="a-gal__caption" aria-hidden="true">
+                                <small>{{ categoryLabel(p.cat, p.cmsLabel) }}</small>
+                                <span>{{ p.alt }}</span>
+                            </figcaption>
+                            <span class="a-gal__expand" aria-hidden="true"><Icon name="expand" :size="18" :stroke="1.3" /></span>
+                        </button>
+                    </figure>
+                </div>
+            </div>
+            <Lightbox v-model="open" :images="lightboxImages" />
         </section>
+
+        <CtaBand
+            :label="copy.reservations"
+            :title="ml({ en: 'Come and see for yourself', mk: 'Дојдете и уверете се сами', sr: 'Dođite i uverite se sami', tr: 'Gelin ve kendiniz görün', sq: 'Ejani dhe shihni vetë' })"
+            :text="ml({ en: 'Plan a stay, a celebration or a meeting with our team. Our reception is open 24/7.', mk: 'Испланирајте престој, прослава или средба со нашиот тим. Нашата рецепција е отворена 24/7.', sr: 'Isplanirajte boravak, proslavu ili sastanak sa našim timom. Naša recepcija radi 24/7.', tr: 'Konaklamanızı, kutlamanızı ya da toplantınızı ekibimizle planlayın. Resepsiyonumuz 7/24 açıktır.', sq: 'Planifikoni një qëndrim, festë ose takim me ekipin tonë. Recepsioni ynë është i hapur 24/7.' })"
+        >
+            <Button href="/rooms" variant="gold" arrow>{{ t('home.view_all_rooms') }}</Button>
+            <Button href="/contacts" variant="light">{{ copy.contactUs }}</Button>
+        </CtaBand>
     </Layout>
 </template>
 
-<style scoped>
-.gal-grid :deep(img.is-small) { object-fit: scale-down; }
-
-/* Filter: an editorial index of categories */
-.gal-filter { display: flex; flex-wrap: wrap; gap: 6px clamp(20px, 3vw, 48px); padding-bottom: clamp(28px, 3vw, 44px); margin-bottom: clamp(40px, 5vw, 80px); border-bottom: 1px solid var(--a-rule); }
-.gal-filter__btn {
-    position: relative; display: inline-flex; align-items: flex-start; gap: 6px; padding: 4px 0 8px;
-    font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(1.75rem, 1.3rem + 2vw, 3.5rem); line-height: 1.05;
-    color: var(--a-fg-muted); cursor: pointer; transition: color .5s var(--a-ease);
+<style>
+/* Gallery (Design A) */
+.a-section.a-gal { padding-top: 0; }
+.a-gal__bar {
+    position: sticky;
+    top: var(--a-header-h);
+    z-index: 20;
+    margin-bottom: clamp(32px, 4vw, 56px);
+    background: rgba(248, 245, 240, 0.94);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--a-sand);
 }
-.gal-filter__btn sup { font-size: .875rem; line-height: 1; margin-top: .45em; color: var(--a-accent); top: 0; }
-.gal-filter__btn::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s var(--a-ease); }
-.gal-filter__btn:hover, .gal-filter__btn[aria-pressed='true'] { color: var(--a-fg); }
-.gal-filter__btn[aria-pressed='true']::after { transform: scaleX(1); }
-
-/* Grid: phones — one wide, two side by side (the second a little lower); repeat */
-.gal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px var(--a-gap); align-items: start; }
-.gal-grid__item:nth-child(3n + 1) { grid-column: 1 / -1; }
-.gal-grid__item:nth-child(3n + 1) :deep(.a-frame__box) { aspect-ratio: 3 / 2; }
-.gal-grid__item:nth-child(3n) { margin-top: 40px; }
-
-/* From 900px: [7 | 5] then [4 | 4 | 4], every row with its own rhythm */
+.a-gal__filters {
+    display: flex;
+    gap: 4px 28px;
+    margin-inline: calc(-1 * var(--a-gutter));
+    padding: 0 var(--a-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.a-gal__filters::-webkit-scrollbar { display: none; }
 @media (min-width: 900px) {
-    .gal-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: clamp(56px, 6vw, 112px); }
-    .gal-grid__item:nth-child(n) { grid-column: span 4; margin-top: 0; }
-    .gal-grid__item:nth-child(n) :deep(.a-frame__box) { aspect-ratio: 4 / 5; }
-    .gal-grid__item:nth-child(5n + 1) { grid-column: 1 / span 7; }
-    .gal-grid__item:nth-child(5n + 1) :deep(.a-frame__box) { aspect-ratio: 3 / 2; }
-    .gal-grid__item:nth-child(5n + 2) { grid-column: 9 / span 4; align-self: end; }
-    .gal-grid__item:nth-child(5n + 2) :deep(.a-frame__box) { aspect-ratio: 4 / 5; }
-    .gal-grid__item:nth-child(5n + 3) :deep(.a-frame__box) { aspect-ratio: 1 / 1; }
-    .gal-grid__item:nth-child(5n + 4) { margin-top: clamp(64px, 8vw, 144px); }
-    .gal-grid__item:nth-child(5n) :deep(.a-frame__box) { aspect-ratio: 3 / 4; }
-    .gal-grid__item:nth-child(5n) { margin-top: clamp(24px, 3vw, 56px); }
-    .gal-grid.is-few .gal-grid__item:nth-child(2) { align-self: start; margin-top: clamp(64px, 8vw, 144px); }
+    .a-gal__filters { justify-content: center; flex-wrap: wrap; gap: 4px 40px; margin-inline: 0; padding: 0; }
 }
+.a-gal__filter {
+    position: relative;
+    flex: none;
+    padding: 24px 0 22px;
+    border: 0;
+    background: none;
+    color: var(--a-muted);
+    font: 700 0.75rem/1 var(--a-sans);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.35s var(--a-ease);
+}
+.a-gal__filter sup {
+    margin-left: 6px;
+    font-size: 0.625rem;
+    letter-spacing: 0.06em;
+    color: var(--a-gold-ink);
+    vertical-align: super;
+}
+.a-gal__filter::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--a-gold);
+    transform: scaleX(0);
+    transition: transform 0.6s var(--a-ease);
+}
+.a-gal__filter:hover { color: var(--a-navy); }
+.a-gal__filter.is-active { color: var(--a-navy); }
+.a-gal__filter.is-active::after { transform: scaleX(1); }
 
-.gal-item { display: grid; gap: 14px; width: 100%; padding: 0; text-align: left; cursor: zoom-in; color: var(--a-fg); }
-.gal-item :deep(.a-frame__layer) { transition: transform 1.4s var(--a-ease); }
-.gal-item:hover :deep(.a-frame__layer) { transform: scale(1.035); }
-.gal-item:focus-visible { outline-offset: 6px; }
-.gal-item__cap { display: flex; align-items: baseline; gap: 12px; }
-.gal-item__zoom { margin-left: auto; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--a-rule-strong); border-radius: 50%; opacity: 0; transform: scale(.8); transition: opacity .5s var(--a-ease), transform .5s var(--a-ease); align-self: center; }
-.gal-item__zoom svg { width: 10px; height: 10px; }
-.gal-item:hover .gal-item__zoom, .gal-item:focus-visible .gal-item__zoom { opacity: 1; transform: none; }
-@media (hover: none) { .gal-item__zoom { opacity: 1; transform: none; } }
-
-.gal-empty { display: grid; gap: 28px; justify-items: start; max-width: 38em; }
+/* justified rows: every photo keeps its shape, rows fill the width */
+/* rows grow to the full width; an item never grows past 1.6× the row height, so a short last
+   row (or a filter with few photos) stays a sensible size and is centred */
+.a-gal__grid {
+    --h: 150px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+@media (min-width: 640px) { .a-gal__grid { --h: 220px; gap: 12px; } }
+@media (min-width: 1024px) { .a-gal__grid { --h: 300px; gap: 14px; } }
+.a-gal__item {
+    position: relative;
+    flex: var(--r) 1 calc(var(--r) * var(--h));
+    max-width: calc(var(--r) * var(--h) * 1.6);
+    aspect-ratio: var(--r);
+    margin: 0;
+    overflow: hidden;
+    background: var(--a-ivory-deep);
+    animation: a-gal-in 0.8s var(--a-ease) both;
+    animation-delay: calc(var(--i) * 45ms);
+}
+@keyframes a-gal-in {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+}
+.a-gal__btn {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+}
+.a-gal__btn img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1.4s var(--a-ease);
+}
+.a-gal__shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(8, 15, 26, 0.72) 0%, rgba(8, 15, 26, 0) 48%);
+    opacity: 0;
+    transition: opacity 0.6s var(--a-ease);
+}
+.a-gal__caption {
+    position: absolute;
+    left: 20px;
+    right: 64px;
+    bottom: 18px;
+    display: grid;
+    gap: 4px;
+    text-align: left;
+    color: #fff;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.6s var(--a-ease), transform 0.6s var(--a-ease);
+}
+.a-gal__caption small {
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--a-gold-light);
+}
+.a-gal__caption span {
+    font-family: var(--a-serif);
+    font-size: 1.0625rem;
+    line-height: 1.3;
+}
+.a-gal__expand {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--a-navy);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.5s var(--a-ease), transform 0.5s var(--a-ease);
+}
+@media (hover: hover) {
+    .a-gal__btn:hover img { transform: scale(1.05); }
+    .a-gal__btn:hover :is(.a-gal__shade, .a-gal__caption, .a-gal__expand) { opacity: 1; transform: none; }
+}
+.a-gal__btn:focus-visible :is(.a-gal__shade, .a-gal__caption, .a-gal__expand) { opacity: 1; transform: none; }
+.a-gal__btn:focus-visible { outline-offset: -3px; }
+@media (max-width: 639px) {
+    .a-gal__caption { display: none; }
+}
 </style>

@@ -1,26 +1,25 @@
 <script setup>
-// Tennis Court Restaurant: a daylight page. The preloaded banner is a wide panorama (1920×500),
-// so instead of cropping it into a tall dark hero, the H1 sits on paper and the panorama runs
-// full width beneath it at (almost) its own proportions. Then coffee & drinks, birthdays & events,
-// the guest quote, the dessert gallery and a visit CTA — all classic's texts (tennisRestaurant.*).
+// Design A · Tennis Court Restaurant. Same props as classic TennisRestaurant
+// (TennisRestaurantController@index: galleryImages = the 400×340 dessert photos, dishes unused
+// like classic). Classic's invented stats and testimonial are left out.
 import { computed } from 'vue';
-import { usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
-import { useHero } from '@/composables/useResponsiveImage';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import KeyFacts from '@/Designs/A/Components/KeyFacts.vue';
+import SectionHeading from '@/Designs/A/Components/SectionHeading.vue';
+import IconFeature from '@/Designs/A/Components/IconFeature.vue';
+import ParallaxBanner from '@/Designs/A/Components/ParallaxBanner.vue';
+import VenueGallery from '@/Designs/A/Components/VenueGallery.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useSite } from '@/composables/useSite';
-import Layout from '../Layout.vue';
-import ALink from '../Components/ALink.vue';
-import Heading from '../Components/Heading.vue';
-import Icon from '../Components/Icon.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import VenueGallery from '../Components/VenueGallery.vue';
-import VenueNext from '../Components/VenueNext.vue';
-import { media } from '../lib/media';
-import { vReveal } from '../lib/motion';
-import { S } from '../lib/strings';
-import { V } from '../lib/venues';
+import { usePhotos, PHOTOS } from '@/Designs/A/lib/photos';
+import { img } from '@/Designs/A/lib/media';
+import { useCopy } from '@/Designs/A/lib/copy';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 const props = defineProps({
     galleryImages: { type: Array, default: () => [] },
@@ -31,212 +30,290 @@ const props = defineProps({
 const { t } = useI18n();
 const { ml } = useLocale();
 const site = useSite();
-const page = usePage();
-const hero = useHero();
+const photo = usePhotos();
+const copy = useCopy();
 
-// Same image the server preloads (App\Support\HeroImage, sizes 100vw)
-const BANNER = 'img/tennis-restaurant/tennis-court-banner.webp';
-const heroImg = computed(() => (page.props.lcp ? hero(BANNER) : { ...media(BANNER, '100vw'), fetchpriority: 'high' }));
+// config/designs.php → heroes.a.TennisRestaurant
+const HERO = PHOTOS.tennisCourts.path;
+const FRAPPE = 'img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp';
+const EVENT = 'img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp'; // 500×500
+const hours = computed(() => site.value.hours?.tennis_restaurant || '10:00 – 22:00');
 
-const hours = computed(() => site.value.hours?.tennis_restaurant || '');
+const title = computed(() => ml({ en: 'Tennis Court Restaurant', mk: 'Ресторан на Тениско', sr: 'Restoran kod teniskih terena', tr: 'Tenis Kortu Restoranı', sq: 'Restoranti te fushat e tenisit' }));
 
-const features = computed(() => [
-    { title: t('tennisRestaurant.great_coffee'), text: t('tennisRestaurant.coffee_desc') },
-    { title: t('tennisRestaurant.fresh_drinks'), text: t('tennisRestaurant.drinks_desc') },
+const facts = computed(() => [
+    { icon: 'clock', label: ml({ en: 'Opening hours', mk: 'Работно време', sr: 'Radno vreme', tr: 'Çalışma saatleri', sq: 'Orari' }), value: hours.value },
+    { icon: 'dining', label: ml({ en: 'Coffee', mk: 'Кафе', sr: 'Kafa', tr: 'Kahve', sq: 'Kafe' }), value: ml({ en: 'Cakes & pastries', mk: 'Колачи и печива', sr: 'Kolači i peciva', tr: 'Pasta ve börek', sq: 'Ëmbëlsira dhe pasta' }) },
+    { icon: 'cocktail', label: ml({ en: 'Drinks', mk: 'Пијалаци', sr: 'Pića', tr: 'İçecekler', sq: 'Pije' }), value: ml({ en: 'Cocktails & wine', mk: 'Коктели и вино', sr: 'Kokteli i vino', tr: 'Kokteyl ve şarap', sq: 'Kokteje dhe verë' }) },
+    { icon: 'rings', label: ml({ en: 'Events', mk: 'Настани', sr: 'Događaji', tr: 'Etkinlikler', sq: 'Evente' }), value: ml({ en: 'Birthdays', mk: 'Родендени', sr: 'Rođendani', tr: 'Doğum günleri', sq: 'Ditëlindje' }) },
 ]);
 
-// Display copy is Design A's own; the classic texts stay as body copy
-const copy = {
-    lead: {
-        en: 'Coffee in the morning, lunch in the shade and cocktails at sunset, on a terrace beside the tennis courts.',
-        mk: 'Кафе наутро, ручек во хладовина и коктели на зајдисонце, на тераса покрај тениските терени.',
-        sr: 'Kafa ujutru, ručak u hladovini i kokteli u sumrak, na terasi pored teniskih terena.',
-        tr: 'Sabah kahvesi, gölgede öğle yemeği ve gün batımında kokteyller; tenis kortlarının yanındaki bir terasta.',
-        sq: 'Kafe në mëngjes, drekë në hije dhe koktej në perëndim të diellit, në një tarracë pranë fushave të tenisit.',
+const features = computed(() => [
+    {
+        icon: 'cup',
+        title: ml({ en: 'Coffee & cakes', mk: 'Кафе и колачи', sr: 'Kafa i kolači', tr: 'Kahve ve pasta', sq: 'Kafe dhe ëmbëlsira' }),
+        text: ml({ en: 'Meet friends or colleagues during the day over coffee, cakes, snacks and pastries.', mk: 'Сретнете се со пријатели или колеги во текот на денот на кафе, колачи, закуски и печива.', sr: 'Nađite se sa prijateljima ili kolegama tokom dana uz kafu, kolače, grickalice i peciva.', tr: 'Gün içinde arkadaşlarınız veya iş arkadaşlarınızla kahve, pasta, atıştırmalık ve hamur işleri eşliğinde buluşun.', sq: 'Takohuni gjatë ditës me miq ose kolegë me kafe, ëmbëlsira, meze dhe pasta.' }),
     },
-    day: { en: 'Coffee, drinks and something sweet', mk: 'Кафе, пијалаци и нешто слатко', sr: 'Kafa, pića i nešto slatko', tr: 'Kahve, içecekler ve tatlı bir şeyler', sq: 'Kafe, pije dhe diçka e ëmbël' },
-    events: { en: 'Birthdays and family gatherings', mk: 'Родендени и семејни собири', sr: 'Rođendani i porodična okupljanja', tr: 'Doğum günleri ve aile buluşmaları', sq: 'Ditëlindje dhe mbledhje familjare' },
-    eventsText: {
-        en: 'A table for the family, a birthday by the courts or a small company party: tell us the date and we will prepare the rest.',
-        mk: 'Маса за семејството, роденден покрај теренот или мала фирмена прослава: кажете ни го датумот, а ние ќе го подготвиме останатото.',
-        sr: 'Sto za porodicu, rođendan pored terena ili mala firmina proslava: recite nam datum, a mi ćemo pripremiti ostalo.',
-        tr: 'Aile için bir masa, kortların yanında bir doğum günü ya da küçük bir şirket kutlaması: tarihi söyleyin, gerisini biz hazırlayalım.',
-        sq: 'Një tavolinë për familjen, një ditëlindje pranë fushave ose një festë e vogël kompanie: na tregoni datën dhe ne përgatisim të tjerat.',
+    {
+        icon: 'cocktail',
+        title: ml({ en: 'Fresh drinks', mk: 'Освежителни пијалаци', sr: 'Osvežavajuća pića', tr: 'Ferahlatıcı içecekler', sq: 'Pije freskuese' }),
+        text: ml({ en: 'Cocktails, fresh fruit juices, wine and more, served on the terrace.', mk: 'Коктели, свежи овошни сокови, вино и уште многу, послужени на терасата.', sr: 'Kokteli, sveži voćni sokovi, vino i još mnogo toga, posluženi na terasi.', tr: 'Kokteyller, taze meyve suları, şarap ve daha fazlası terasta servis edilir.', sq: 'Kokteje, lëngje frutash të freskëta, verë dhe më shumë, të shërbyera në tarracë.' }),
     },
-    sweets: { en: 'Cakes and desserts', mk: 'Торти и десерти', sr: 'Torte i deserti', tr: 'Pastalar ve tatlılar', sq: 'Torta dhe ëmbëlsira' },
-    visit: { en: 'Find us by the courts', mk: 'Најдете нè покрај тениските терени', sr: 'Pronađite nas pored teniskih terena', tr: 'Bizi tenis kortlarının yanında bulun', sq: 'Na gjeni pranë fushave të tenisit' },
-    terrace: { en: 'The restaurant terrace among flowers, with umbrellas and the tennis courts beyond', mk: 'Терасата на ресторанот меѓу цвеќиња, со чадори и тениските терени зад неа', sr: 'Terasa restorana među cvećem, sa suncobranima i teniskim terenima iza', tr: 'Çiçekler arasında şemsiyeli restoran terası ve ötesinde tenis kortları', sq: 'Tarraca e restorantit mes luleve, me çadra dhe fushat e tenisit përtej' },
-};
-const occasions = computed(() => [t('tennisRestaurant.birthday_parties'), t('tennisRestaurant.family_gatherings'), t('tennisRestaurant.private_events'), t('tennisRestaurant.corporate_celebrations')]);
-const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i) => ({ src: `img/tennis-restaurant/${file}`, alt: `${t('tennisRestaurant.gallery_title')} — ${ml(S.photo)} ${i + 1}` })));
+    {
+        icon: 'tennis',
+        title: ml({ en: 'After the match', mk: 'По натпреварот', sr: 'Posle meča', tr: 'Maçtan sonra', sq: 'Pas ndeshjes' }),
+        text: ml({ en: 'The restaurant is part of the hotel’s sport complex, ideal for a break after tennis, basketball or football.', mk: 'Ресторанот е дел од хотелскиот спортски комплекс, идеален за пауза по тенис, кошарка или фудбал.', sr: 'Restoran je deo hotelskog sportskog kompleksa, idealan za predah posle tenisa, košarke ili fudbala.', tr: 'Restoran, otelin spor kompleksinin bir parçasıdır; tenis, basketbol ya da futbol sonrası mola için idealdir.', sq: 'Restoranti është pjesë e kompleksit sportiv të hotelit, ideal për një pushim pas tenisit, basketbollit ose futbollit.' }),
+    },
+]);
+
+const occasions = computed(() => [
+    ml({ en: 'Birthday parties', mk: 'Роденденски забави', sr: 'Rođendanske proslave', tr: 'Doğum günü partileri', sq: 'Festa ditëlindjesh' }),
+    ml({ en: 'Family gatherings', mk: 'Семејни собири', sr: 'Porodična okupljanja', tr: 'Aile buluşmaları', sq: 'Takime familjare' }),
+    ml({ en: 'Private events', mk: 'Приватни настани', sr: 'Privatni događaji', tr: 'Özel etkinlikler', sq: 'Evente private' }),
+    ml({ en: 'Corporate celebrations', mk: 'Корпоративни прослави', sr: 'Korporativne proslave', tr: 'Kurumsal kutlamalar', sq: 'Festime korporative' }),
+]);
+
+const desserts = computed(() => (props.galleryImages || []).map((file, i) => ({
+    path: `img/tennis-restaurant/${file}`,
+    width: 400,
+    height: 340,
+    alt: ml({ en: `Dessert at the Tennis Court Restaurant · ${i + 1}`, mk: `Десерт во Ресторанот на Тениско · ${i + 1}`, sr: `Desert u restoranu kod teniskih terena · ${i + 1}`, tr: `Tenis Kortu Restoranı’nda tatlı · ${i + 1}`, sq: `Ëmbëlsirë në restorantin te fushat e tenisit · ${i + 1}` }),
+})));
 </script>
 
 <template>
     <Layout
-        :title="seo?.title || t('tennisRestaurant.page_title')"
+        :title="seo?.title || title"
         :description="seo?.description"
         :keywords="seo?.keywords"
         :image="seo?.image"
         :canonical="seo?.canonical"
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
-        solid-header
     >
-        <!-- Hero: title on paper, the panorama beneath -->
-        <section class="a-tone-paper tr-hero" aria-labelledby="tr-title">
-            <div class="a-wrap tr-hero__head">
-                <div class="tr-hero__meta">
-                    <p class="a-label">{{ t('tennisRestaurant.hero_subtitle') }}</p>
-                    <p v-if="hours" class="a-label tr-hero__hours">{{ ml(V.openingHours) }} <span class="a-num">{{ hours }}</span></p>
+        <PageHero
+            :image="HERO"
+            position="50% 46%"
+            :alt="ml(PHOTOS.tennisCourts.alt)"
+            :label="ml({ en: 'Terrace & café', mk: 'Тераса и кафе', sr: 'Terasa i kafe', tr: 'Teras ve kafe', sq: 'Tarracë dhe kafe' })"
+            :title="title"
+            :text="ml({ en: 'Coffee, fresh drinks and relaxed meals on the terrace beside the hotel’s tennis courts.', mk: 'Кафе, освежителни пијалаци и опуштени оброци на терасата покрај хотелските тениски терени.', sr: 'Kafa, osvežavajuća pića i opušteni obroci na terasi pored hotelskih teniskih terena.', tr: 'Otelin tenis kortlarının yanındaki terasta kahve, ferahlatıcı içecekler ve keyifli yemekler.', sq: 'Kafe, pije freskuese dhe vakte të qeta në tarracën pranë fushave të tenisit të hotelit.' })"
+            :crumbs="[{ label: title }]"
+        />
+
+        <KeyFacts :items="facts" :label="title">
+            <Button href="/contacts" variant="gold" size="sm" arrow>{{ copy.contactUs }}</Button>
+        </KeyFacts>
+
+        <!-- Welcome -->
+        <section class="a-section a-section--after-overlap a-bg-ivory" aria-labelledby="a-tennis-intro-title">
+            <div class="a-container">
+                <div class="a-split a-tennis-intro">
+                    <div v-reveal>
+                        <p class="a-label">{{ ml({ en: 'The terrace', mk: 'Терасата', sr: 'Terasa', tr: 'Teras', sq: 'Tarraca' }) }}</p>
+                        <h2 id="a-tennis-intro-title" class="a-h2">{{ ml({ en: 'Coffee, drinks and good company by the courts', mk: 'Кафе, пијалаци и добро друштво покрај теренот', sr: 'Kafa, pića i dobro društvo pored terena', tr: 'Kortların yanında kahve, içecek ve keyifli sohbet', sq: 'Kafe, pije dhe shoqëri e mirë pranë fushave' }) }}</h2>
+                        <span class="a-rule a-rule--gold" style="margin: 30px 0" aria-hidden="true"></span>
+                        <p class="a-lead">{{ ml({ en: 'Tasty food, good coffee and friendly staff, with a view of the courts and the mountains beyond.', mk: 'Вкусна храна, добро кафе и љубезен персонал, со поглед кон теренот и планините зад него.', sr: 'Ukusna hrana, dobra kafa i ljubazno osoblje, uz pogled na terene i planine iza njih.', tr: 'Lezzetli yemekler, iyi kahve ve güler yüzlü ekip; kortlara ve ardındaki dağlara bakan bir manzarayla.', sq: 'Ushqim i shijshëm, kafe e mirë dhe staf i sjellshëm, me pamje nga fushat dhe malet përtej tyre.' }) }}</p>
+                        <p class="a-text" style="margin-top: 18px">{{ ml({ en: 'Stop by after a match, meet friends in the afternoon or stay on into the evening.', mk: 'Свратете по натпреварот, сретнете се со пријатели попладне или останете до доцна навечер.', sr: 'Svratite posle meča, nađite se sa prijateljima popodne ili ostanite do kasno uveče.', tr: 'Maçtan sonra uğrayın, öğleden sonra arkadaşlarınızla buluşun ya da akşama kadar kalın.', sq: 'Kaloni pas ndeshjes, takohuni me miq pasdite ose qëndroni deri në mbrëmje.' }) }}</p>
+                        <p class="a-tennis-hours"><Icon name="clock" :size="18" :stroke="1.3" />{{ ml({ en: 'Opening hours', mk: 'Работно време', sr: 'Radno vreme', tr: 'Çalışma saatleri', sq: 'Orari' }) }}<strong>{{ hours }}</strong></p>
+                    </div>
+                    <div class="a-duo" v-reveal="2">
+                        <div class="a-duo__large">
+                            <img v-defer v-bind="photo('terrace', '(min-width: 1024px) 44vw, 82vw')" loading="lazy" decoding="async" style="object-position: 50% 60%">
+                        </div>
+                        <div class="a-duo__small">
+                            <img v-defer :src="img(FRAPPE).src" :alt="ml({ en: 'An iced coffee on the terrace', mk: 'Ладно кафе на терасата', sr: 'Ledena kafa na terasi', tr: 'Terasta buzlu kahve', sq: 'Kafe e ftohtë në tarracë' })" width="2048" height="2048" loading="lazy" decoding="async" style="object-position: 62% 50%">
+                        </div>
+                    </div>
                 </div>
-                <Heading id="tr-title" as="h1" size="display" class="tr-hero__title" :text="t('tennisRestaurant.hero_title')" reveal="load" />
-            </div>
-            <div class="tr-hero__media">
-                <img class="a-hero__img" v-bind="heroImg" :alt="ml(copy.terrace)" width="1920" height="500">
-            </div>
-            <div class="a-wrap a-grid tr-hero__intro">
-                <p class="a-col a-lead tr-hero__lead">{{ ml(copy.lead) }}</p>
             </div>
         </section>
 
-        <!-- Coffee, drinks, events -->
-        <section class="a-section a-tone-stone tr-day" aria-labelledby="tr-day-title">
-            <div class="a-wrap a-grid tr-day__grid">
-                <div class="a-col tr-day__media">
-                    <ImageFrame src="img/library/terrace-cocktail.webp" :alt="t('tennisRestaurant.fresh_drinks')" ratio="3/4" position="50% 60%" sizes="(min-width: 900px) 40vw, 100vw" parallax />
-                </div>
-                <div class="a-col tr-day__text">
-                    <SectionHead :title="ml(copy.day)" heading-id="tr-day-title" />
-                    <ol class="tr-day__list">
-                        <li v-for="(item, i) in features" :key="item.title" v-reveal="i * 90" class="tr-day__item">
-                            <h3 class="a-h4">{{ item.title }}</h3>
-                            <p class="a-muted">{{ item.text }}</p>
-                        </li>
-                    </ol>
-                    <ImageFrame class="tr-day__inset" src="img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp" :alt="t('tennisRestaurant.great_coffee')" ratio="1/1" position="50% 40%" sizes="(min-width: 900px) 18vw, 50vw" />
-                </div>
+        <!-- What we serve -->
+        <section class="a-section a-bg-white" aria-labelledby="a-tennis-serve-title">
+            <div class="a-container">
+                <SectionHeading align="center" :label="ml({ en: 'What we serve', mk: 'Што служиме', sr: 'Šta služimo', tr: 'Neler sunuyoruz', sq: 'Çfarë shërbejmë' })">
+                    <template #title><span id="a-tennis-serve-title">{{ ml({ en: 'From morning coffee to evening drinks', mk: 'Од утринско кафе до вечерни пијалаци', sr: 'Od jutarnje kafe do večernjih pića', tr: 'Sabah kahvesinden akşam içeceklerine', sq: 'Nga kafeja e mëngjesit te pijet e mbrëmjes' }) }}</span></template>
+                </SectionHeading>
+                <ul class="a-tennis-serve">
+                    <li v-for="(f, i) in features" :key="f.icon" v-reveal="i">
+                        <div class="a-feature a-feature--stacked a-feature--dark">
+                            <span class="a-feature__icon">
+                                <svg v-if="f.icon === 'cup'" class="a-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" /><path vector-effect="non-scaling-stroke" d="M17 10.5h1.5a2.5 2.5 0 0 1 0 5H16.5" /><path vector-effect="non-scaling-stroke" d="M8 2.5c-.8 1 .8 2 0 3.2M12 2.5c-.8 1 .8 2 0 3.2" /><path vector-effect="non-scaling-stroke" d="M3 22h16" /></svg>
+                                <Icon v-else :name="f.icon" :size="44" :stroke="1.2" />
+                            </span>
+                            <div class="a-feature__body">
+                                <h3 class="a-feature__title">{{ f.title }}</h3>
+                                <div class="a-feature__text">{{ f.text }}</div>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
             </div>
         </section>
 
         <!-- Birthdays & events -->
-        <section id="events" class="a-section a-tone-paper tr-events" aria-labelledby="tr-events-title">
-            <div class="a-wrap a-grid tr-events__grid">
-                <div class="a-col tr-events__text">
-                    <SectionHead :title="ml(copy.events)" heading-id="tr-events-title" />
-                    <p v-reveal class="a-muted tr-events__desc">{{ ml(copy.eventsText) }}</p>
-                    <ul v-reveal:stagger class="tr-events__list">
-                        <li v-for="item in occasions" :key="item"><span>{{ item }}</span></li>
-                    </ul>
-                    <div v-reveal="160">
-                        <ALink href="/contacts" class="a-btn">{{ t('tennisRestaurant.plan_event') }} <Icon name="arrow" /></ALink>
+        <section class="a-section a-bg-ivory" aria-labelledby="a-tennis-events-title">
+            <div class="a-container">
+                <div class="a-split a-tennis-events">
+                    <div class="a-tennis-events__media" v-reveal>
+                        <figure class="a-tennis-events__photo">
+                            <img v-defer :src="img(EVENT).src" :alt="ml({ en: 'Chairs dressed for an event on the lawn', mk: 'Столици подготвени за настан на тревата', sr: 'Stolice pripremljene za događaj na travnjaku', tr: 'Çimenlikte bir etkinlik için hazırlanmış sandalyeler', sq: 'Karrige të përgatitura për një event në lëndinë' })" width="500" height="500" loading="lazy" decoding="async">
+                        </figure>
+                        <span class="a-tennis-events__badge" aria-hidden="true"><Icon name="rings" :size="30" :stroke="1.2" /></span>
                     </div>
-                </div>
-                <div class="a-col tr-events__media">
-                    <ImageFrame src="img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp" :alt="t('tennisRestaurant.birthdays_events')" ratio="1/1" sizes="(min-width: 900px) 400px, 100vw" />
-                </div>
-            </div>
-        </section>
-
-        <!-- Gallery -->
-        <section v-if="gallery.length" class="a-section a-tone-cypress tr-gallery" aria-labelledby="tr-gallery-title">
-            <div class="a-wrap">
-                <SectionHead :title="ml(copy.sweets)" heading-id="tr-gallery-title" />
-                <VenueGallery class="tr-gallery__grid" :images="gallery" :label="t('tennisRestaurant.gallery_title')" ratio="1/1" :columns="5" />
-            </div>
-        </section>
-
-        <!-- Visit -->
-        <section class="a-section a-tone-stone tr-visit" aria-labelledby="tr-visit-title">
-            <div class="a-wrap a-grid tr-visit__grid">
-                <div class="a-col tr-visit__head">
-                    <Heading id="tr-visit-title" size="h1" :text="ml(copy.visit)" />
-                </div>
-                <div class="a-col tr-visit__side">
-                    <dl v-if="hours" v-reveal class="tr-visit__hours">
-                        <dt class="a-label">{{ ml(V.openingHours) }}</dt>
-                        <dd class="a-num">{{ hours }}</dd>
-                    </dl>
-                    <a v-if="site.contact?.phone" v-reveal="80" :href="site.contact.phone_href" class="tr-visit__phone">
-                        <span class="a-label">{{ ml(S.call) }}</span>
-                        <span class="a-h4">{{ site.contact.phone }}</span>
-                    </a>
-                    <div v-reveal="160">
-                        <ALink href="/contacts" class="a-btn a-btn--solid">{{ t('tennisRestaurant.get_in_touch') }} <Icon name="arrow" /></ALink>
+                    <div v-reveal="2">
+                        <p class="a-label">{{ ml({ en: 'Birthdays & events', mk: 'Родендени и настани', sr: 'Rođendani i događaji', tr: 'Doğum günleri ve etkinlikler', sq: 'Ditëlindje dhe evente' }) }}</p>
+                        <h2 id="a-tennis-events-title" class="a-h2">{{ ml({ en: 'Celebrate with us by the courts', mk: 'Прославете со нас покрај теренот', sr: 'Proslavite sa nama pored terena', tr: 'Kortların yanında bizimle kutlayın', sq: 'Festoni me ne pranë fushave' }) }}</h2>
+                        <p class="a-lead" style="margin-top: 26px">{{ ml({ en: 'Let us look after your birthday, family gathering or company celebration on the terrace, so you can enjoy it as a guest.', mk: 'Препуштете ни ги вашиот роденден, семеен собир или фирмена прослава на терасата, за да уживате како гостин.', sr: 'Prepustite nam svoj rođendan, porodično okupljanje ili firmenu proslavu na terasi, da biste uživali kao gost.', tr: 'Doğum gününüzü, aile buluşmanızı ya da şirket kutlamanızı terasta bize bırakın, siz misafir olarak keyfini çıkarın.', sq: 'Na lini ne ditëlindjen, takimin familjar ose festën e kompanisë në tarracë, që ju ta shijoni si mysafir.' }) }}</p>
+                        <ul class="a-tennis-occasions">
+                            <li v-for="o in occasions" :key="o"><Icon name="check" :size="18" :stroke="1.5" />{{ o }}</li>
+                        </ul>
+                        <div class="a-actions" style="margin-top: 40px">
+                            <Button href="/contacts" variant="gold" arrow>{{ ml({ en: 'Plan your event', mk: 'Планирајте настан', sr: 'Isplanirajte događaj', tr: 'Etkinliğinizi planlayın', sq: 'Planifikoni eventin' }) }}</Button>
+                            <Button v-if="site.contact?.phone" :href="site.contact.phone_href" variant="link" icon="phone">{{ site.contact.phone }}</Button>
+                        </div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <VenueNext
-            href="/congress-center"
-            :title="t('nav.congress')"
-            :text="ml({ en: 'A main hall for up to 1,500 people that divides into four, and four meeting rooms for 10 to 60.', mk: 'Главна сала за до 1.500 луѓе што се дели на четири, и четири сали за состаноци за 10 до 60 луѓе.', sr: 'Glavna sala za do 1.500 ljudi koja se deli na četiri, i četiri sale za sastanke za 10 do 60 ljudi.', tr: '1.500 kişiye kadar dörde bölünebilen bir ana salon ve 10–60 kişilik dört toplantı odası.', sq: 'Një sallë kryesore deri në 1.500 veta që ndahet në katër, dhe katër salla takimesh për 10 deri në 60 veta.' })"
-            image="img/library/congress-hall.webp"
-        />
+        <!-- Sport -->
+        <ParallaxBanner
+            :image="photo('tennisRacket', '100vw')"
+            position="50% 62%"
+            :label="ml({ en: 'Sport', mk: 'Спорт', sr: 'Sport', tr: 'Spor', sq: 'Sport' })"
+            :title="ml({ en: 'Book a court, then stay for coffee', mk: 'Резервирајте терен, а потоа останете на кафе', sr: 'Rezervišite teren, a zatim ostanite na kafi', tr: 'Bir kort ayırtın, ardından kahve için kalın', sq: 'Rezervoni një fushë, pastaj qëndroni për kafe' })"
+            :text="ml({ en: 'Four tennis courts, two basketball courts and a football pitch are part of the same sport complex.', mk: 'Четири тениски терени, два кошаркарски терени и фудбалско игралиште се дел од истиот спортски комплекс.', sr: 'Četiri teniska terena, dva košarkaška terena i fudbalski teren deo su istog sportskog kompleksa.', tr: 'Dört tenis kortu, iki basketbol sahası ve bir futbol sahası aynı spor kompleksinin parçasıdır.', sq: 'Katër fusha tenisi, dy fusha basketbolli dhe një fushë futbolli janë pjesë e të njëjtit kompleks sportiv.' })"
+        >
+            <Button href="/activities" variant="gold" arrow>{{ ml({ en: 'Sport & activities', mk: 'Спорт и активности', sr: 'Sport i aktivnosti', tr: 'Spor ve aktiviteler', sq: 'Sport dhe aktivitete' }) }}</Button>
+        </ParallaxBanner>
+
+        <!-- Desserts -->
+        <section v-if="desserts.length" class="a-section a-bg-white" aria-labelledby="a-tennis-gallery-title">
+            <div class="a-container">
+                <SectionHeading
+                    align="split"
+                    :label="t('nav.gallery')"
+                    :text="ml({ en: 'A few of the cakes and desserts served with our coffee.', mk: 'Дел од колачите и десертите што ги служиме со кафето.', sr: 'Deo kolača i deserta koje služimo uz kafu.', tr: 'Kahvemizin yanında sunduğumuz pasta ve tatlılardan birkaçı.', sq: 'Disa nga ëmbëlsirat dhe desertet që shërbejmë me kafenë.' })"
+                >
+                    <template #title><span id="a-tennis-gallery-title">{{ ml({ en: 'Cakes and desserts', mk: 'Колачи и десерти', sr: 'Kolači i deserti', tr: 'Pastalar ve tatlılar', sq: 'Ëmbëlsira dhe deserte' }) }}</span></template>
+                </SectionHeading>
+                <VenueGallery :photos="desserts" :columns="5" />
+            </div>
+        </section>
+
+        <CtaBand
+            :label="title"
+            :title="ml({ en: 'See you on the terrace', mk: 'Се гледаме на терасата', sr: 'Vidimo se na terasi', tr: 'Terasta görüşmek üzere', sq: 'Shihemi në tarracë' })"
+            :text="ml({ en: `Open ${hours}. For events and group reservations, our team will be glad to help.`, mk: `Отворено ${hours}. За настани и групни резервации, нашиот тим со задоволство ќе ви помогне.`, sr: `Otvoreno ${hours}. Za događaje i grupne rezervacije naš tim će vam rado pomoći.`, tr: `Açık: ${hours}. Etkinlikler ve grup rezervasyonları için ekibimiz memnuniyetle yardımcı olur.`, sq: `E hapur ${hours}. Për evente dhe rezervime grupore, ekipi ynë do t’ju ndihmojë me kënaqësi.` })"
+        >
+            <Button href="/contacts" variant="gold" arrow>{{ copy.contactUs }}</Button>
+            <Button v-if="site.contact?.phone" :href="site.contact.phone_href" variant="light" icon="phone">{{ site.contact.phone }}</Button>
+        </CtaBand>
     </Layout>
 </template>
 
-<style scoped>
-/* Hero */
-.tr-hero { padding-top: calc(var(--a-header-h) + clamp(36px, 5vw, 88px)); }
-.tr-hero__head { display: grid; gap: 22px; padding-bottom: clamp(28px, 3.4vw, 56px); }
-.tr-hero__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
-.tr-hero__hours .a-num { margin-left: 8px; font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--a-fg); }
-.tr-hero__title { max-width: 14em; font-size: clamp(2.875rem, 1.2rem + 6.6vw, 8.75rem); line-height: .96; }
-.tr-hero__media { position: relative; overflow: hidden; aspect-ratio: 2 / 1; background: var(--a-stone); }
-.tr-hero__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; filter: brightness(1.1) saturate(1.04); }
-.tr-hero__intro { row-gap: 40px; padding-block: clamp(40px, 5vw, 96px) var(--a-section); }
-.tr-hero__lead { max-width: 24em; }
+<style>
+/* Tennis restaurant · intro */
+.a-tennis-hours {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 460px;
+    margin-top: 36px !important;
+    padding-top: 22px;
+    border-top: 1px solid var(--a-sand);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--a-gold-ink);
+}
+.a-tennis-hours strong {
+    margin-left: auto;
+    font-family: var(--a-serif);
+    font-size: 1.375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--a-navy);
+}
+
+/* Tennis restaurant · three features in hairline cells */
+.a-tennis-serve {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--a-line);
+}
+.a-tennis-serve > li { border-bottom: 1px solid var(--a-line); }
 @media (min-width: 900px) {
-    .tr-hero__media { aspect-ratio: 1920 / 600; }
-    .tr-hero__lead { grid-column: 1 / span 7; font-size: clamp(1.5rem, 1.1rem + 1vw, 2.25rem); line-height: 1.28; }
+    .a-tennis-serve { grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--a-line); }
+    .a-tennis-serve > li { border-bottom: 0; }
+    .a-tennis-serve > li + li { border-left: 1px solid var(--a-line); }
+    .a-tennis-serve .a-feature--stacked { padding: 56px 40px; }
 }
+.a-tennis-serve .a-feature__text { max-width: 320px; margin-inline: auto; }
 
-/* Coffee & drinks */
-.tr-day__grid { row-gap: 48px; }
-.tr-day__text { display: grid; gap: clamp(36px, 4vw, 56px); align-content: start; }
-.tr-day__list { border-top: 1px solid var(--a-rule-strong); }
-.tr-day__item { display: grid; gap: 8px; padding: 22px 0 24px; border-bottom: 1px solid var(--a-rule); }
-.tr-day__item p { max-width: 34em; }
-.tr-day__inset { width: 52%; justify-self: end; }
-@media (max-width: 899px) {
-    .tr-day__text { display: contents; }
-    .tr-day__text > * { grid-column: 1 / -1; }
-    .tr-day__media { order: 1; }
-    .tr-day__list { order: 2; }
-    .tr-day__inset { order: 3; grid-column: 3 / -1; width: 100%; margin-top: -8px; }
+/* Tennis restaurant · events (500px photo kept at its own size) */
+.a-tennis-events__media {
+    position: relative;
+    width: min(100%, 500px);
+    margin-inline: auto;
+    padding: 0 28px 28px 0;
 }
-@media (min-width: 900px) {
-    .tr-day__media { grid-column: 1 / span 5; align-self: start; position: sticky; top: calc(var(--a-header-h) + 32px); }
-    .tr-day__text { grid-column: 7 / span 6; }
-    .tr-day__inset { width: 40%; }
+.a-tennis-events__media::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 70%;
+    height: 70%;
+    border: 1px solid var(--a-gold);
 }
-
-/* Events */
-.tr-events__grid { row-gap: 48px; align-items: center; }
-.tr-events__text { display: grid; gap: 28px; justify-items: start; }
-.tr-events__desc { max-width: 32em; }
-.tr-events__list { width: 100%; display: grid; gap: 0 var(--a-gap); border-top: 1px solid var(--a-rule-strong); }
-.tr-events__list li { display: flex; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--a-rule); }
-@media (min-width: 640px) { .tr-events__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 900px) {
-    .tr-events__text { grid-column: 1 / span 6; }
-    .tr-events__media { grid-column: 8 / span 5; justify-self: end; width: 100%; max-width: 400px; }
+.a-tennis-events__photo {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--a-ivory-deep);
+    box-shadow: var(--a-shadow-card);
 }
-
-
-/* Gallery */
-.tr-gallery__grid { margin-top: clamp(40px, 5vw, 80px); }
-
-/* Visit */
-.tr-visit__grid { row-gap: 48px; align-items: end; }
-.tr-visit__head { display: grid; gap: 22px; }
-.tr-visit__side { display: grid; gap: 28px; justify-items: start; }
-.tr-visit__hours { display: grid; gap: 6px; }
-.tr-visit__hours dd { font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.75rem); line-height: 1; }
-.tr-visit__phone { display: grid; gap: 6px; color: var(--a-fg); }
-@media (min-width: 900px) {
-    .tr-visit__head { grid-column: 1 / span 7; }
-    .tr-visit__side { grid-column: 9 / span 4; }
+.a-tennis-events__photo img { width: 100%; height: 100%; object-fit: cover; }
+.a-tennis-events__badge {
+    position: absolute;
+    top: 24px;
+    left: -18px;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: var(--a-navy);
+    color: var(--a-gold-light);
+    box-shadow: var(--a-shadow-soft);
 }
+@media (max-width: 639px) {
+    .a-tennis-events__badge { left: 12px; top: 12px; width: 60px; height: 60px; }
+}
+.a-tennis-occasions {
+    display: grid;
+    gap: 0 32px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+}
+@media (min-width: 640px) { .a-tennis-occasions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.a-tennis-occasions li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--a-sand);
+    color: var(--a-text);
+    font-size: 0.9375rem;
+}
+.a-tennis-occasions .a-icon { color: var(--a-gold); flex: none; }
 </style>

@@ -1,18 +1,21 @@
 <script setup>
-// A news post: photo hero (the preloaded featured image) or, without a photo, a quiet paper title
-// page with the solid header; the article set as a long read; related posts below.
-// Article SEO props (ogType, publishedTime, section, tags…) pass through like the classic page.
+// Design A · news article. Same props as classic News/Show (NewsController@show: news, related, seo).
+// The hero is the article's own photo (preloaded by the server); when that photo is a placeholder
+// file, a library photo is shown instead and the preload is ignored (PageHero :preloaded="false").
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Layout from '@/Designs/A/Layout.vue';
+import PageHero from '@/Designs/A/Components/PageHero.vue';
+import SectionHeading from '@/Designs/A/Components/SectionHeading.vue';
+import NewsCard from '@/Designs/A/Components/NewsCard.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
 import { useLocale } from '@/composables/useLocale';
-import Layout from '../../Layout.vue';
-import PageHero from '../../Components/PageHero.vue';
-import Heading from '../../Components/Heading.vue';
-import NewsCard from '../../Components/NewsCard.vue';
-import TextLink from '../../Components/TextLink.vue';
-import { formatDay, plainText } from '../../lib/format';
-import { media } from '../../lib/media';
-import { vReveal } from '../../lib/motion';
+import { useSite } from '@/composables/useSite';
+import { useCopy } from '@/Designs/A/lib/copy';
+import { useNews } from '@/Designs/A/lib/news';
+import { vReveal } from '@/Designs/A/lib/reveal';
 
 const props = defineProps({
     news: { type: Object, required: true },
@@ -21,26 +24,16 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
-const { locale, ml } = useLocale();
+const { ml } = useLocale();
+const site = useSite();
+const copy = useCopy();
+const n = useNews();
 
-const title = computed(() => plainText(props.news.title || ''));
-const iso = computed(() => (props.news.published_at ? String(props.news.published_at).slice(0, 10) : ''));
-const date = computed(() => (iso.value ? formatDay(iso.value, locale.value, { day: 'numeric', month: 'long', year: 'numeric' }) : ''));
-const label = computed(() => [props.news.category, date.value].filter(Boolean).join(' · '));
-const excerpt = computed(() => plainText(props.news.excerpt || ''));
-const hasImage = computed(() => Boolean(props.news.featured_image));
-// Full-bleed only when the photo has a wide responsive variant; smaller photos are framed at their
-// own size on a paper title page (never upscaled). Unknown files are assumed to be 800px wide.
-const largest = computed(() => Math.max(0, ...String(media(props.news.featured_image || '').srcset || '').split(',').map((part) => parseInt(part.trim().split(' ')[1], 10) || 0)));
-const wide = computed(() => largest.value >= 1600);
-const framedWidth = computed(() => largest.value || 800);
-const relatedPosts = computed(() => (props.related || []).filter(Boolean).slice(0, 3));
-
-const L = computed(() => ({
-    related: ml({ en: 'Related News', mk: 'Слични новости', sr: 'Сличне вести', tr: 'İlgili Haberler', sq: 'Lajme të Ngjashme' }),
-    published: ml({ en: 'Published', mk: 'Објавено', sr: 'Objavljeno', tr: 'Yayınlandı', sq: 'Publikuar' }),
-    category: ml({ en: 'Category', mk: 'Категорија', sr: 'Kategorija', tr: 'Kategori', sq: 'Kategoria' }),
-}));
+const newsTitle = computed(() => ml({ en: 'News & events', mk: 'Новости и настани', sr: 'Vesti i događaji', tr: 'Haberler ve etkinlikler', sq: 'Lajme dhe evente' }));
+const heroLabel = computed(() => n.category(props.news) || newsTitle.value);
+// long article titles are shortened in the breadcrumb (the full title is the H1 right below)
+const crumbTitle = computed(() => { const t = props.news?.title || ''; return t.length > 42 ? `${t.slice(0, 40).trim()}…` : t; });
+const shareUrl = computed(() => props.seo?.canonical || (typeof window !== 'undefined' ? window.location.href.split('?')[0] : ''));
 </script>
 
 <template>
@@ -57,97 +50,134 @@ const L = computed(() => ({
         :modified-time="seo?.modifiedTime"
         :section="seo?.section"
         :tags="seo?.tags || []"
-        :solid-header="!hasImage || !wide"
     >
         <PageHero
-            v-if="hasImage"
-            :key="news.id"
-            :src="news.featured_image"
-            :alt="title"
-            :label="label"
-            :title="title"
-            size="medium"
-            :layout="wide ? 'overlay' : 'stacked'"
-            :media-max="wide ? 0 : framedWidth"
+            :image="n.photo(news)"
+            :preloaded="n.hasOwnPhoto(news)"
+            :alt="n.photoAlt(news)"
+            :label="heroLabel"
+            :title="news.title"
+            :text="news.excerpt || ''"
+            :crumbs="[{ label: newsTitle, href: '/news' }, { label: crumbTitle }]"
+            :overlap="false"
         />
 
-        <!-- Title page when the post has no photo -->
-        <header v-else class="a-tone-paper post-head">
-            <div class="a-wrap">
-                <p class="a-label">{{ label || t('home.news_title') }}</p>
-                <Heading as="h1" size="h1" :text="title" reveal="load" class="post-head__title" />
-            </div>
-        </header>
-
-        <article class="a-section a-tone-paper post" :class="{ 'post--plain': !hasImage }" :aria-label="title">
-            <div class="a-wrap a-grid post__grid">
-                <aside class="a-col post__meta">
-                    <dl>
-                        <div v-if="date">
-                            <dt class="a-label">{{ L.published }}</dt>
-                            <dd><time :datetime="iso">{{ date }}</time></dd>
-                        </div>
-                        <div v-if="news.category">
-                            <dt class="a-label">{{ L.category }}</dt>
-                            <dd>{{ news.category }}</dd>
-                        </div>
-                    </dl>
-                    <TextLink href="/news" back>{{ t('home.news_title') }}</TextLink>
-                </aside>
-                <div class="a-col post__main">
-                    <p v-if="excerpt" v-reveal class="a-lead post__lead">{{ excerpt }}</p>
-                    <div v-if="news.content" v-reveal="80" class="a-prose post__body" v-html="news.content"></div>
-                </div>
+        <article class="a-section a-bg-white a-article" aria-labelledby="a-article-title">
+            <div class="a-container a-container--narrow">
+                <h2 id="a-article-title" class="a-sr-only">{{ news.title }}</h2>
+                <header class="a-article__meta">
+                    <time v-if="news.published_at" :datetime="n.isoDate(news)"><Icon name="calendar" :size="16" :stroke="1.3" />{{ n.date(news) }}</time>
+                    <div v-if="shareUrl" class="a-article__share">
+                        <span>{{ ml({ en: 'Share', mk: 'Споделете', sr: 'Podelite', tr: 'Paylaşın', sq: 'Shpërndajeni' }) }}</span>
+                        <a :href="`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`" target="_blank" rel="noopener" aria-label="Facebook"><Icon name="facebook" :size="18" :stroke="1.3" /></a>
+                        <a :href="`mailto:?subject=${encodeURIComponent(news.title || '')}&body=${encodeURIComponent(shareUrl)}`" :aria-label="copy.email"><Icon name="mail" :size="18" :stroke="1.3" /></a>
+                    </div>
+                </header>
+                <div class="a-prose a-article__body" v-html="news.content"></div>
+                <footer class="a-article__foot">
+                    <Button href="/news" variant="link" icon="arrow-left">{{ ml({ en: 'All news', mk: 'Сите новости', sr: 'Sve vesti', tr: 'Tüm haberler', sq: 'Të gjitha lajmet' }) }}</Button>
+                </footer>
             </div>
         </article>
 
-        <!-- Related -->
-        <section v-if="relatedPosts.length" class="a-section a-tone-stone post-related" aria-labelledby="related-title">
-            <div class="a-wrap">
-                <div class="post-related__head">
-                    <h2 id="related-title" v-reveal class="a-h2">{{ L.related }}</h2>
-                    <TextLink href="/news">{{ t('home.view_all_news') }}</TextLink>
-                </div>
-                <ul class="post-related__grid">
-                    <li v-for="post in relatedPosts" :key="post.id">
+        <section v-if="related.length" class="a-section a-bg-ivory" aria-labelledby="a-related-news-title">
+            <div class="a-container">
+                <SectionHeading align="split" :label="ml({ en: 'Keep reading', mk: 'Прочитајте уште', sr: 'Čitajte dalje', tr: 'Okumaya devam edin', sq: 'Vazhdoni leximin' })">
+                    <template #title><span id="a-related-news-title">{{ ml({ en: 'Related news', mk: 'Слични новости', sr: 'Slične vesti', tr: 'İlgili haberler', sq: 'Lajme të ngjashme' }) }}</span></template>
+                    <template #actions><Button href="/news" variant="link" arrow>{{ ml({ en: 'All news', mk: 'Сите новости', sr: 'Sve vesti', tr: 'Tüm haberler', sq: 'Të gjitha lajmet' }) }}</Button></template>
+                </SectionHeading>
+                <div class="a-grid-3" :class="`a-news-grid--${related.length}`">
+                    <div v-for="(post, i) in related" :key="post.id" v-reveal="i">
                         <NewsCard :post="post" />
-                    </li>
-                </ul>
+                    </div>
+                </div>
             </div>
         </section>
+
+        <CtaBand
+            :label="copy.reservations"
+            :title="ml({ en: 'Stay with us in Skopje', mk: 'Престојте кај нас во Скопје', sr: 'Odsednite kod nas u Skoplju', tr: 'Üsküp’te bizde konaklayın', sq: 'Qëndroni te ne në Shkup' })"
+            :text="ml({ en: 'Our reception is open 24/7 and happy to help with rooms, dining and events.', mk: 'Нашата рецепција е отворена 24/7 и со задоволство ќе ви помогне за соби, ресторани и настани.', sr: 'Naša recepcija radi 24/7 i rado će vam pomoći oko soba, restorana i događaja.', tr: 'Resepsiyonumuz 7/24 açıktır; odalar, restoranlar ve etkinlikler için memnuniyetle yardımcı olur.', sq: 'Recepsioni ynë është i hapur 24/7 dhe ju ndihmon me kënaqësi për dhoma, restorante dhe evente.' })"
+        >
+            <Button href="/rooms" variant="gold" arrow>{{ t('home.view_all_rooms') }}</Button>
+            <Button v-if="site.contact?.phone" :href="site.contact.phone_href" variant="light" icon="phone">{{ site.contact.phone }}</Button>
+        </CtaBand>
     </Layout>
 </template>
 
-<style scoped>
-.post-head { padding-top: calc(var(--a-header-h) + clamp(56px, 8vw, 144px)); }
-.post-head .a-wrap { display: grid; gap: 22px; }
-.post-head__title { max-width: 16em; }
-.post--plain { padding-top: clamp(48px, 5vw, 88px); }
-
-.post__grid { row-gap: 40px; }
-.post__meta { display: grid; gap: 28px; align-content: start; justify-items: start; }
-.post__meta dl { display: grid; width: 100%; border-top: 1px solid var(--a-rule); }
-.post__meta dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--a-rule); }
-.post__meta dd { font-size: var(--a-fs-small); text-align: right; }
-.post__main { display: grid; gap: 36px; align-content: start; }
-.post__lead { max-width: 30em; }
-.post__body { font-size: 1.125rem; line-height: 1.7; }
-.post__body :deep(img) { height: auto; margin-block: 1.6em; }
-.post__body > :deep(p:first-child:not(.lead)::first-letter) {
-    float: left; margin: .06em .12em 0 0;
-    font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: 3.7em; line-height: .8; color: var(--a-accent);
+<style>
+/* News/Show (Design A) */
+.a-article__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-bottom: 22px;
+    margin-bottom: clamp(32px, 4vw, 48px);
+    border-bottom: 1px solid var(--a-line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--a-muted);
 }
-@media (max-width: 899px) {
-    /* Phones: the hero already carries category · date, so the article starts right away */
-    .post__meta { order: 2; padding-top: 8px; }
+.a-article__meta time { display: inline-flex; align-items: center; gap: 10px; }
+.a-article__meta .a-icon { color: var(--a-gold); }
+.a-article__body { font-size: 1.0625rem; }
+.a-article__body > p:first-child::first-letter {
+    float: left;
+    margin: 0.06em 0.12em 0 0;
+    font-family: var(--a-serif);
+    font-size: 3.6em;
+    line-height: 0.82;
+    color: var(--a-gold-ink);
 }
-@media (min-width: 900px) {
-    .post__meta { grid-column: 1 / span 3; position: sticky; top: calc(var(--a-header-h) + 32px); align-self: start; }
-    .post__main { grid-column: 5 / span 7; }
+.a-article__body :is(h2, h3) { margin-top: 1.6em; }
+.a-article__body h2 { font-size: var(--a-fs-h3); line-height: 1.2; }
+.a-article__body h3 { font-size: var(--a-fs-h4); line-height: 1.3; }
+.a-article__body img { height: auto; margin-block: 8px; }
+.a-article__body blockquote {
+    margin: 1.6em 0;
+    padding: 4px 0 4px 28px;
+    border-left: 2px solid var(--a-gold);
+    font-family: var(--a-serif);
+    font-size: var(--a-fs-h4);
+    line-height: 1.5;
+    color: var(--a-navy);
 }
-
-.post-related__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px 40px; margin-bottom: clamp(40px, 5vw, 80px); }
-.post-related__grid { display: grid; gap: 64px var(--a-gap); }
-@media (min-width: 640px) { .post-related__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .post-related__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.a-article__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: clamp(48px, 6vw, 72px);
+    padding-top: 28px;
+    border-top: 1px solid var(--a-line);
+}
+.a-article__share {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.a-article__share span {
+    margin-right: 6px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--a-muted);
+}
+.a-article__share a {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--a-line-strong);
+    border-radius: 50%;
+    color: var(--a-navy);
+    transition: border-color 0.3s, color 0.3s;
+}
+.a-article__share a:hover { border-color: var(--a-gold); color: var(--a-gold-ink); }
 </style>

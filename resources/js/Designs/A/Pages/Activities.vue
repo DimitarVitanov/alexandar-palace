@@ -1,86 +1,84 @@
 <script setup>
-// Activities: sport (courts, fitness, court booking) and spa, as two chapters behind tabs like the
-// classic page. The hero is a split diptych: the server preloads teniszaweb.webp with
-// "(max-width: 768px) 100vw, 50vw", so the sport photo is full width on phones and half width above.
-// Court booking keeps the classic flow exactly: GET /activities/available-slots, POST /activities/book,
-// the same fields, utils/courtPricing.js for the price, server errors under the fields, flash success.
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+// Design A · Activities (sport + spa). Same props as classic Activities (ActivitiesController@index)
+// and the same court booking: GET /activities/available-slots, POST /activities/book, same fields,
+// time-based pricing from @/utils/courtPricing. Split hero: the sport photo is the server-preloaded
+// LCP image at "(max-width: 768px) 100vw, 50vw" (App\Support\HeroImage).
+import { ref, computed, nextTick, watch, onMounted } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
-import { useHero } from '@/composables/useResponsiveImage';
+import Layout from '@/Designs/A/Layout.vue';
+import SectionHeading from '@/Designs/A/Components/SectionHeading.vue';
+import ImageCard from '@/Designs/A/Components/ImageCard.vue';
+import GalleryStrip from '@/Designs/A/Components/GalleryStrip.vue';
+import CtaBand from '@/Designs/A/Components/CtaBand.vue';
+import Field from '@/Designs/A/Components/Field.vue';
+import Alert from '@/Designs/A/Components/Alert.vue';
+import Button from '@/Designs/A/Components/Button.vue';
+import Icon from '@/Designs/A/Components/Icon.vue';
+import { Link } from '@inertiajs/vue3';
 import { useLocale } from '@/composables/useLocale';
 import { useSite } from '@/composables/useSite';
+import { usePhotos, PHOTOS } from '@/Designs/A/lib/photos';
+import { useCopy, formatDate } from '@/Designs/A/lib/copy';
+import { img, useHeroImage } from '@/Designs/A/lib/media';
+import { vReveal } from '@/Designs/A/lib/reveal';
 import { calculatePrice, getPriceOption, toMinutes, toTime } from '@/utils/courtPricing';
-import Layout from '../Layout.vue';
-import ALink from '../Components/ALink.vue';
-import DateField from '../Components/DateField.vue';
-import Field from '../Components/Field.vue';
-import Heading from '../Components/Heading.vue';
-import Hours from '../Components/Hours.vue';
-import Icon from '../Components/Icon.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
-import Notice from '../Components/Notice.vue';
-import Rail from '../Components/Rail.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import Stepper from '../Components/Stepper.vue';
-import TextLink from '../Components/TextLink.vue';
-import { formatDay, todayISO } from '../lib/format';
-import { media } from '../lib/media';
-import { prefersReducedMotion, vReveal } from '../lib/motion';
 
 const props = defineProps({
     seo: { type: Object, default: () => ({}) },
-    courts: { type: [Object, Array], default: () => ({}) },
+    courts: { type: Object, default: () => ({}) },
 });
 
 const { t } = useI18n();
+const page = usePage();
 const { locale, ml } = useLocale();
 const site = useSite();
-const page = usePage();
+const photo = usePhotos();
+const copy = useCopy();
+const hero = useHeroImage();
 
-/* ---------------------------------------------------------------- Hero */
-const SPLIT = '(max-width: 768px) 100vw, 50vw';
-const hero = useHero();
-const sportImg = computed(() => (page.props.lcp ? hero('img/activities/teniszaweb.webp') : { ...media('img/activities/teniszaweb.webp', SPLIT), fetchpriority: 'high' }));
-const spaImg = media('img/spa/DSC_4700-scaled.webp', SPLIT);
+// i18n strings are stored in Title Case; show them in sentence case like the rest of the design
+const sentence = (text) => (text ? text.charAt(0) + text.slice(1).toLocaleLowerCase(locale.value) : '');
 
-/* ---------------------------------------------------------------- Tabs (sport | spa) */
+// ---------------------------------------------------------------- hero & tabs
+const HERO_SIZES = '(max-width: 768px) 100vw, 50vw';
+const sportHero = computed(() => hero('img/activities/teniszaweb.webp', HERO_SIZES));
+const spaHero = computed(() => img(PHOTOS.spaCascade.path, HERO_SIZES));
+
 const activeTab = ref('sport');
 const tabsEl = ref(null);
-const tabs = computed(() => [
-    { key: 'sport', name: t('activities.sport'), desc: t('activities.sport_desc') },
-    { key: 'spa', name: t('activities.spa'), desc: t('activities.spa_tab_desc') },
-]);
-
-const choose = (key, scroll = false) => {
-    activeTab.value = key;
-    if (typeof window !== 'undefined') {
-        const url = `${window.location.pathname}${window.location.search}${key === 'spa' ? '#spa' : ''}`;
-        window.history.replaceState(window.history.state, '', url);
-    }
-    if (scroll) nextTick(() => tabsEl.value?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }));
+const scrollToEl = (el) => {
+    if (!el) return;
+    const header = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--a-header-h'), 10) || 80;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - header - 16, behavior: reduce ? 'auto' : 'smooth' });
 };
-
-// Arrow keys move between the two tabs (WAI-ARIA tabs pattern)
-const onTabKey = (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
+const select = (tab, scroll = false) => {
+    activeTab.value = tab;
+    if (scroll) nextTick(() => scrollToEl(tabsEl.value));
+};
+const onTabKey = (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
     const next = activeTab.value === 'sport' ? 'spa' : 'sport';
-    const key = event.key === 'Home' ? 'sport' : event.key === 'End' ? 'spa' : next;
-    choose(key);
-    nextTick(() => document.getElementById(`tab-${key}`)?.focus());
+    select(e.key === 'Home' ? 'sport' : e.key === 'End' ? 'spa' : next);
+    nextTick(() => document.getElementById(`a-act-tab-${activeTab.value}`)?.focus());
 };
-
-// /activities#spa opens the spa chapter (the Amenities page links here)
+const goToBooking = () => {
+    activeTab.value = 'sport';
+    nextTick(() => scrollToEl(document.getElementById('book-court')));
+};
 onMounted(() => {
-    if (window.location.hash === '#spa') {
-        activeTab.value = 'spa';
-        nextTick(() => tabsEl.value?.scrollIntoView({ block: 'start' }));
-    }
+    // /activities#spa opens the spa tab; #book-court jumps to the booking form
+    const hash = window.location.hash;
+    if (hash === '#spa') activeTab.value = 'spa';
+    if (hash === '#book-court') setTimeout(goToBooking, 300);
 });
 
-/* ---------------------------------------------------------------- Court booking (classic logic) */
+// ---------------------------------------------------------------- court booking (as classic)
+const successAlert = ref(null);
+
 const form = useForm({
     website: '', // honeypot (see Honeypot.vue)
     name: '',
@@ -99,24 +97,29 @@ const form = useForm({
 const availableSlots = ref([]);
 const loadingSlots = ref(false);
 
+// Courts of the selected type
 const courtsForType = computed(() => {
     if (!props.courts || !form.court_type) return [];
     return props.courts[form.court_type] || [];
 });
+
 const selectedCourt = computed(() => courtsForType.value.find((c) => c.court_number === form.court_number) || null);
 const priceOptions = computed(() => selectedCourt.value?.price_options || []);
 const selectedOption = computed(() => getPriceOption(selectedCourt.value, form.price_option));
 
-// Update court number when court type changes, and the pricing option when the court changes
+// Court number follows the court type, the pricing option follows the court
 watch(() => form.court_type, () => {
     const courts = courtsForType.value;
-    if (courts.length > 0) form.court_number = courts[0].court_number;
+    if (courts.length > 0) {
+        form.court_number = courts[0].court_number;
+    }
 });
+
 watch(selectedCourt, () => {
     form.price_option = priceOptions.value[0]?.key ?? null;
 });
 
-// Court, option or date changed: clear the time and fetch the free slots
+// Court type, court, option or date changed: reset the time and fetch the free slots
 watch([() => form.court_type, () => form.court_number, () => form.price_option, () => form.booking_date], async () => {
     form.start_time = '';
     form.end_time = '';
@@ -172,7 +175,7 @@ const formatPrice = (amount) => {
     return ml({ en: `${value} MKD`, mk: `${value} ден.`, sr: `${value} MKD`, tr: `${value} MKD`, sq: `${value} MKD` });
 };
 
-// Hourly rates of the selected court/option, e.g. "until 15:00 — 400 / until 19:00 — 500 / after 19:00 — 600"
+// Hourly rates of the selected court/option, e.g. "until 15:00 · 400 / until 19:00 · 500 / after 19:00 · 600"
 const rateList = computed(() => {
     const bands = selectedOption.value?.bands || [];
     return bands.map((band, index) => {
@@ -187,131 +190,106 @@ const rateList = computed(() => {
     });
 });
 
-// The players stepper never offers more than the court allows (the server checks it too)
-const maxPlayers = computed(() => selectedCourt.value?.max_players || 22);
-watch(maxPlayers, (max) => {
-    if (form.players > max) form.players = max;
-});
-
-const successAlert = ref(null);
-const successMessage = computed(() => page.props.flash?.success);
-
 const submitBooking = () => {
     form.post('/activities/book', {
-        preserveScroll: false,
+        // as classic (back to the top, then the success notice scrolls into view), but stay put on errors
+        preserveScroll: (next) => Object.keys(next.props.errors || {}).length > 0,
         onSuccess: () => {
             form.reset();
             nextTick(() => {
-                successAlert.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (successAlert.value) {
+                    successAlert.value.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
             });
         },
     });
 };
 
-const err = (field) => form.errors[field] || '';
-const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-describedby': err(field) ? `court-${field}-error` : null });
+const successMessage = computed(() => page.props.flash?.success);
+const hasErrors = computed(() => Object.keys(form.errors).length > 0);
+const today = new Date().toISOString().split('T')[0];
 
-const courtTypes = computed(() => [
-    { value: 'tennis', label: t('activities.tennis_court') },
-    { value: 'basketball', label: t('activities.basketball_court') },
-    { value: 'football', label: t('activities.football_field') },
-]);
 const courtName = (court) => ml(court.name_translations) || court.name || ml({ en: `Court #${court.court_number}`, mk: `Терен бр. ${court.court_number}`, sr: `Teren br. ${court.court_number}`, tr: `Kort #${court.court_number}`, sq: `Fusha nr. ${court.court_number}` });
-const bookingDay = computed(() => (form.booking_date ? formatDay(form.booking_date, locale.value, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''));
-
-/* ---------------------------------------------------------------- Content */
-const hours = computed(() => site.value.hours || {});
-const courtHours = computed(() => [{ days: t('activities.everyday'), time: hours.value.sport_courts || '08:00 – 22:00' }]);
-const fitnessHours = computed(() => [
-    { days: t('activities.monday_friday'), time: hours.value.fitness_weekdays || '06:30 – 22:00' },
-    { days: t('activities.saturday_sunday'), time: hours.value.fitness_weekends || '09:00 – 20:00' },
-]);
-const spaHours = computed(() => [
-    { days: t('activities.monday_friday'), time: hours.value.spa_weekdays || '06:00 – 22:00' },
-    { days: t('activities.saturday_sunday'), time: hours.value.spa_weekends || '09:00 – 20:00' },
-]);
-
-// The classic page's court list
-const courtList = computed(() => [
-    { n: '4', label: t('activities.tennis_courts') },
-    { n: '1', label: t('activities.tennis_court_grass') },
-    { n: '2', label: t('activities.basket_courts') },
-    { n: '1', label: t('activities.basketball_court') },
-    { n: '', label: t('activities.football_pitch') },
-]);
-
-const sportFeatures = ['personal_instructor', 'cardio_equipment', 'strength_training', 'stretching_room', 'supervised_nutrition', 'exercise_program', 'food_supplements', 'juice_coffee_bar', 'locker_facilities', 'sauna', 'massage'];
-
-const gym = computed(() => [
-    { src: 'img/activities/slika-9-440x550.webp', alt: t('activities.cardio_equipment') },
-    { src: 'img/activities/slika-10-440x550.webp', alt: t('activities.strength_training') },
-    { src: 'img/activities/image00003-440x550.webp', alt: t('activities.fitness_title') },
-]);
-
-const spaWellness = computed(() => ml({ en: 'SPA & Wellness', mk: 'СПА и Велнес', sr: 'SPA i Wellness', tr: 'SPA ve Wellness', sq: 'SPA dhe Wellness' }));
-const spaServices = computed(() => [
-    { title: t('activities.hammam'), text: t('activities.hammam_desc'), image: 'img/spa/spa_2.webp', position: '50% 50%' },
-    { title: t('activities.classical_massages'), text: t('activities.massages_desc'), image: 'img/spa/spa_3.webp', position: '50% 50%' },
-    { title: t('activities.facial_body'), text: t('activities.treatments_desc'), image: 'img/library/spa-relax.webp', position: '40% 50%' },
-]);
-const spaGallery = computed(() => [
-    { src: 'img/spa/9b59dce9-a19c-4190-a02d-cf60d3867e73-scaled.webp', alt: spaWellness.value },
-    { src: 'img/spa/c96990e3-ab05-4df6-bf05-7594be3c1c63-2-scaled.webp', alt: t('activities.spa_title') },
-    { src: 'img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp', alt: t('activities.sauna') },
-]);
-
-// Display copy is Design A's own; classic's activities.* texts stay as labels and body copy
-const copy = {
-    title: { en: 'Sport & spa', mk: 'Спорт и спа', sr: 'Sport i spa', tr: 'Spor ve spa', sq: 'Sport dhe spa' },
-    courts: {
-        en: 'Tennis on hard and artificial-grass courts, basketball and football, with the mountains in view.',
-        mk: 'Тенис на тврди терени и на вештачка трева, кошарка и фудбал, со поглед кон планините.',
-        sr: 'Tenis na tvrdim terenima i veštačkoj travi, košarka i fudbal, s pogledom na planine.',
-        tr: 'Sert ve suni çim kortlarda tenis, basketbol ve futbol; dağ manzarasıyla.',
-        sq: 'Tenis në fusha të forta dhe me bar artificial, basketboll dhe futboll, me pamje nga malet.',
-    },
-    afterGame: { en: 'After the game, the tennis-court restaurant is a few steps away.', mk: 'По играта, ресторанот на тениско е на неколку чекори.', sr: 'Posle igre, restoran kod teniskih terena je na nekoliko koraka.', tr: 'Maçtan sonra tenis kortu restoranı birkaç adım ötede.', sq: 'Pas lojës, restoranti i tenisit është disa hapa larg.' },
-    fitness: {
-        en: 'Cybex and Technogym equipment, personal and group training, lockers and a juice and coffee bar.',
-        mk: 'Опрема Cybex и Technogym, персонални и групни тренинзи, гардероба со ормарчиња и бар за сокови и кафе.',
-        sr: 'Oprema Cybex i Technogym, personalni i grupni treninzi, garderoba s ormarićima i bar za sokove i kafu.',
-        tr: 'Cybex ve Technogym ekipmanları, kişisel ve grup antrenmanları, soyunma dolapları ve meyve suyu ile kahve barı.',
-        sq: 'Pajisje Cybex dhe Technogym, stërvitje personale dhe në grup, dollapë dhe bar për lëngje e kafe.',
-    },
-    fitnessList: { en: 'In the fitness centre', mk: 'Во фитнес центарот', sr: 'U fitnes centru', tr: 'Fitness merkezinde', sq: 'Në qendrën e fitnesit' },
-    spaTitle: { en: 'Warmth, water and quiet', mk: 'Топлина, вода и тишина', sr: 'Toplina, voda i tišina', tr: 'Sıcaklık, su ve sessizlik', sq: 'Ngrohtësi, ujë dhe qetësi' },
-    spaLead: {
-        en: 'An indoor pool with a water cascade, a hammam, Swedish and infrared saunas, a steam room and massage, with heated loungers to rest on in between.',
-        mk: 'Затворен базен со водопад, хамам, шведска и инфрацрвена сауна, парна соба и масажа, со загреани лежалки за одмор помеѓу нив.',
-        sr: 'Zatvoreni bazen s vodopadom, hamam, švedska i infracrvena sauna, parno kupatilo i masaža, s grejanim ležaljkama za odmor između.',
-        tr: 'Şelaleli kapalı havuz, hamam, İsveç ve kızılötesi saunalar, buhar odası ve masaj; aralarında dinlenmek için ısıtmalı şezlonglar.',
-        sq: 'Pishinë e brendshme me ujëvarë, hamam, saunë suedeze dhe me rreze infra të kuqe, dhomë avulli dhe masazh, me shezlongë të ngrohur për të pushuar mes tyre.',
-    },
-    spaBook: { en: 'Book a treatment', mk: 'Закажете третман', sr: 'Zakažite tretman', tr: 'Bakım randevusu alın', sq: 'Rezervoni një trajtim' },
-    spaBookText: {
-        en: 'Call the spa or write to us with the day and time that suit you.',
-        mk: 'Јавете се во спа центарот или пишете ни со денот и часот што ви одговараат.',
-        sr: 'Pozovite spa centar ili nam pišite s danom i vremenom koji vam odgovaraju.',
-        tr: 'Spa’yı arayın ya da size uygun gün ve saati bize yazın.',
-        sq: 'Telefononi spa-në ose na shkruani ditën dhe orën që ju përshtatet.',
-    },
-};
-
-const L = computed(() => ({
-    dateTime: ml({ en: 'Date & time', mk: 'Датум и време', sr: 'Datum i vreme', tr: 'Tarih ve saat', sq: 'Data dhe ora' }),
-    details: ml({ en: 'Your details', mk: 'Ваши податоци', sr: 'Vaši podaci', tr: 'Bilgileriniz', sq: 'Të dhënat tuaja' }),
-    selectCourt: ml({ en: 'Select Court', mk: 'Изберете Терен', sr: 'Izaberite Teren', tr: 'Kort Seçin', sq: 'Zgjidhni Fushën' }),
-    option: ml({ en: 'Option', mk: 'Опција', sr: 'Opcija', tr: 'Seçenek', sq: 'Opsioni' }),
-    perHour: ml({ en: 'Price per hour', mk: 'Цена за 1 час', sr: 'Cena za 1 sat', tr: 'Saatlik ücret', sq: 'Çmimi për 1 orë' }),
-    from: ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }),
-    until: ml({ en: 'Until', mk: 'До', sr: 'Do', tr: 'Bitiş', sq: 'Deri' }),
-    selected: ml({ en: 'Selected', mk: 'Избрано', sr: 'Izabrano', tr: 'Seçilen', sq: 'Zgjedhur' }),
-    total: ml({ en: 'Total price', mk: 'Вкупна цена', sr: 'Ukupna cena', tr: 'Toplam fiyat', sq: 'Çmimi total' }),
-    loading: ml({ en: 'Loading available slots...', mk: 'Се вчитуваат достапни термини...', sr: 'Učitavanje dostupnih termina...', tr: 'Uygun saatler yükleniyor...', sq: 'Duke ngarkuar orarët e disponueshëm...' }),
-    noSlots: ml({ en: 'No available slots for this date. Please select another date.', mk: 'Нема достапни термини за овој датум. Ве молиме изберете друг датум.', sr: 'Nema dostupnih termina za ovaj datum. Molimo izaberite drugi datum.', tr: 'Bu tarih için uygun saat bulunmamaktadır. Lütfen başka bir tarih seçin.', sq: 'Nuk ka orare të disponueshme për këtë datë. Ju lutemi zgjidhni një datë tjetër.' }),
-    pickDate: ml({ en: 'Choose a date to see the free hours.', mk: 'Изберете датум за да ги видите слободните термини.', sr: 'Izaberite datum da biste videli slobodne termine.', tr: 'Boş saatleri görmek için bir tarih seçin.', sq: 'Zgjidhni një datë për të parë oraret e lira.' }),
-    chapter: ml({ en: 'Chapter', mk: 'Поглавје', sr: 'Poglavlje', tr: 'Bölüm', sq: 'Kapitulli' }),
+const typeLabels = computed(() => ({
+    tennis: ml({ en: 'Tennis court', mk: 'Тениски терен', sr: 'Teniski teren', tr: 'Tenis kortu', sq: 'Fushë tenisi' }),
+    basketball: ml({ en: 'Basketball court', mk: 'Кошаркарски терен', sr: 'Košarkaški teren', tr: 'Basketbol sahası', sq: 'Fushë basketbolli' }),
+    football: ml({ en: 'Football pitch', mk: 'Фудбалско игралиште', sr: 'Fudbalski teren', tr: 'Futbol sahası', sq: 'Fushë futbolli' }),
 }));
+const summaryCourt = computed(() => (selectedCourt.value ? courtName(selectedCourt.value) : typeLabels.value[form.court_type]));
+const summaryOption = computed(() => (priceOptions.value.length > 1 && selectedOption.value ? ml(selectedOption.value.label) : ''));
+
+// ---------------------------------------------------------------- content
+const hours = computed(() => ({
+    courts: site.value.hours?.sport_courts || '08:00 – 22:00',
+    fitnessWeek: site.value.hours?.fitness_weekdays || '06:30 – 22:00',
+    fitnessWeekend: site.value.hours?.fitness_weekends || '09:00 – 20:00',
+    spaWeek: site.value.hours?.spa_weekdays || '06:00 – 22:00',
+    spaWeekend: site.value.hours?.spa_weekends || '09:00 – 20:00',
+}));
+const days = computed(() => ({
+    every: ml({ en: 'Every day', mk: 'Секој ден', sr: 'Svakog dana', tr: 'Her gün', sq: 'Çdo ditë' }),
+    week: ml({ en: 'Monday – Friday', mk: 'Понеделник – петок', sr: 'Ponedeljak – petak', tr: 'Pazartesi – Cuma', sq: 'E hënë – e premte' }),
+    weekend: ml({ en: 'Saturday – Sunday', mk: 'Сабота – недела', sr: 'Subota – nedelja', tr: 'Cumartesi – Pazar', sq: 'E shtunë – e diel' }),
+}));
+
+const courtCards = computed(() => [
+    {
+        key: 'tennisRacket', position: '50% 62%',
+        title: ml({ en: 'Tennis', mk: 'Тенис', sr: 'Tenis', tr: 'Tenis', sq: 'Tenis' }),
+        text: ml({ en: '4 Plexicushion courts and 1 court with artificial grass', mk: '4 терени со Plexicushion подлога и 1 терен со вештачка трева', sr: '4 terena sa Plexicushion podlogom i 1 teren sa veštačkom travom', tr: '4 Plexicushion kort ve 1 suni çim kort', sq: '4 fusha Plexicushion dhe 1 fushë me bar artificial' }),
+    },
+    {
+        key: 'basketball', position: '50% 55%',
+        title: ml({ en: 'Basketball', mk: 'Кошарка', sr: 'Košarka', tr: 'Basketbol', sq: 'Basketboll' }),
+        text: ml({ en: '2 basket courts and 1 basketball court', mk: '2 терени за баскет и 1 кошаркарски терен', sr: '2 terena za basket i 1 košarkaški teren', tr: '2 basket sahası ve 1 basketbol sahası', sq: '2 fusha basketi dhe 1 fushë basketbolli' }),
+    },
+    {
+        key: 'football', position: '50% 60%',
+        title: ml({ en: 'Football', mk: 'Фудбал', sr: 'Fudbal', tr: 'Futbol', sq: 'Futboll' }),
+        text: ml({ en: 'A football pitch for team games', mk: 'Фудбалско игралиште за екипни игри', sr: 'Fudbalski teren za ekipne igre', tr: 'Takım oyunları için futbol sahası', sq: 'Fushë futbolli për lojëra ekipore' }),
+    },
+]);
+
+// Small fitness photos (440 × 550): never shown wider than their own size
+const GYM = {
+    main: { path: 'img/activities/Fitness3-440x550.webp', alt: { en: 'Strength machines in the fitness center', mk: 'Справи за сила во фитнес центарот', sr: 'Sprave za snagu u fitnes centru', tr: 'Fitness merkezinde kuvvet aletleri', sq: 'Pajisje force në qendrën e fitnesit' } },
+    side: { path: 'img/activities/Fitness2-440x550.webp', alt: { en: 'Cardio area of the fitness center', mk: 'Кардио зоната во фитнес центарот', sr: 'Kardio zona fitnes centra', tr: 'Fitness merkezinin kardiyo alanı', sq: 'Zona kardio e qendrës së fitnesit' } },
+    row: [
+        { path: 'img/activities/slika-9-440x550.webp', alt: { en: 'Cross trainers', mk: 'Елиптични тренажери', sr: 'Eliptični trenažeri', tr: 'Eliptik bisikletler', sq: 'Trajnues eliptikë' } },
+        { path: 'img/activities/slika-10-440x550.webp', alt: { en: 'Strength training station', mk: 'Справа за тренинг со тегови', sr: 'Sprava za trening snage', tr: 'Kuvvet antrenmanı istasyonu', sq: 'Stacion stërvitjeje force' } },
+        { path: 'img/activities/image00003-440x550.webp', alt: { en: 'Training room with mirrors', mk: 'Сала за вежбање со огледала', sr: 'Sala za vežbanje sa ogledalima', tr: 'Aynalı antrenman salonu', sq: 'Sallë stërvitjeje me pasqyra' } },
+    ],
+};
+const gymImg = (p) => ({ src: `/assets/paradise/${p.path}`, alt: ml(p.alt), width: 440, height: 550 });
+
+const sportFeatures = [
+    { icon: 'user', key: 'personal_instructor' },
+    { icon: 'heart', key: 'cardio_equipment' },
+    { icon: 'fitness', key: 'strength_training' },
+    { icon: 'area', key: 'stretching_room' },
+    { icon: 'leaf', key: 'supervised_nutrition' },
+    { icon: 'calendar', key: 'exercise_program' },
+    { icon: 'capsule', key: 'food_supplements' },
+    { icon: 'cup', key: 'juice_coffee_bar' },
+    { icon: 'key', key: 'locker_facilities' },
+    { icon: 'steam', key: 'sauna' },
+    { icon: 'massage', key: 'massage' },
+];
+
+const spaFeatures = computed(() => [
+    { icon: 'pool', title: ml({ en: 'Indoor pool', mk: 'Внатрешен базен', sr: 'Unutrašnji bazen', tr: 'Kapalı havuz', sq: 'Pishinë e brendshme' }) },
+    { icon: 'steam', title: ml({ en: 'Sauna', mk: 'Сауна', sr: 'Sauna', tr: 'Sauna', sq: 'Saunë' }) },
+    { icon: 'bath', title: ml({ en: 'Hammam', mk: 'Хамам', sr: 'Hamam', tr: 'Hamam', sq: 'Hamam' }) },
+    { icon: 'massage', title: ml({ en: 'Massage', mk: 'Масажа', sr: 'Masaža', tr: 'Masaj', sq: 'Masazh' }) },
+]);
+
+const treatments = computed(() => [
+    { icon: 'bath', title: t('activities.hammam'), text: t('activities.hammam_desc') },
+    { icon: 'massage', title: sentence(t('activities.classical_massages')), text: t('activities.massages_desc') },
+    { icon: 'flower', title: sentence(t('activities.facial_body')), text: t('activities.treatments_desc') },
+]);
+
+const spaGallery = ['spaLights', 'spaRelax', 'spaWide', 'spaLoungers', 'spaCascade'];
 </script>
 
 <template>
@@ -325,649 +303,921 @@ const L = computed(() => ({
         :alternate-urls="seo?.alternateUrls"
     >
         <!-- Split hero: sport | spa -->
-        <section class="a-hero act-hero" aria-labelledby="act-title">
-            <a href="#sport" class="act-hero__half is-sport" :class="{ 'is-current': activeTab === 'sport' }" @click.prevent="choose('sport', true)">
-                <img class="act-hero__img a-hero__img" v-bind="sportImg" :alt="t('activities.tennis_court')" width="1707" height="2560">
-                <span class="act-hero__cap">
-                    <span class="act-hero__name">{{ t('activities.sport') }}</span>
-                    <span class="a-label act-hero__desc">{{ t('activities.sport_desc') }}</span>
-                </span>
-            </a>
-            <a href="#spa" class="act-hero__half is-spa" :class="{ 'is-current': activeTab === 'spa' }" @click.prevent="choose('spa', true)">
-                <img class="act-hero__img a-hero__img" v-bind="spaImg" :alt="spaWellness" width="2560" height="1707" decoding="async">
-                <span class="act-hero__cap">
-                    <span class="act-hero__name">{{ t('activities.spa') }}</span>
-                    <span class="a-label act-hero__desc">{{ t('activities.spa_tab_desc') }}</span>
-                </span>
-            </a>
-            <div class="act-hero__title">
-                <Heading id="act-title" as="h1" size="display" :text="ml(copy.title)" reveal="load" />
+        <section class="a-hero a-hero--page a-hero--tall a-act-hero" aria-labelledby="a-act-title">
+            <div class="a-hero__media a-act-split">
+                <div class="a-act-split__half" :class="{ 'is-active': activeTab === 'sport' }" @click="select('sport', true)">
+                    <div class="a-act-split__frame">
+                        <img class="a-act-split__img" v-bind="sportHero" :alt="ml(PHOTOS.tennisCourts.alt)" width="1707" height="2560" decoding="async" style="object-position: 50% 58%">
+                    </div>
+                </div>
+                <div class="a-act-split__half" :class="{ 'is-active': activeTab === 'spa' }" @click="select('spa', true)">
+                    <div class="a-act-split__frame">
+                        <img class="a-act-split__img" v-bind="spaHero" :alt="ml(PHOTOS.spaCascade.alt)" width="2400" height="1600" decoding="async" style="object-position: 62% 50%">
+                    </div>
+                </div>
+            </div>
+            <div class="a-hero__shade a-act-hero__shade" aria-hidden="true"></div>
+            <div class="a-hero__content">
+                <nav class="a-crumbs" aria-label="Breadcrumb">
+                    <ol>
+                        <li><Link href="/">{{ copy.home }}</Link></li>
+                        <li><span aria-current="page">{{ t('nav.activities') }}</span></li>
+                    </ol>
+                </nav>
+                <p class="a-label a-label--light a-label--ruled a-hero__label">{{ ml({ en: 'Courts · Fitness · Spa', mk: 'Терени · Фитнес · Спа', sr: 'Tereni · Fitnes · Spa', tr: 'Kortlar · Fitness · Spa', sq: 'Fusha · Fitnes · Spa' }) }}</p>
+                <h1 id="a-act-title" class="a-hero__title">{{ ml({ en: 'Sport & wellness', mk: 'Спорт и велнес', sr: 'Sport i velnes', tr: 'Spor ve wellness', sq: 'Sport dhe mirëqenie' }) }}</h1>
+                <p class="a-hero__text">{{ ml({
+                    en: 'Tennis, basketball and football courts, a fitness center and a spa with indoor pool, sauna and hammam.',
+                    mk: 'Тениски, кошаркарски и фудбалски терени, фитнес центар и спа со внатрешен базен, сауна и хамам.',
+                    sr: 'Teniski, košarkaški i fudbalski tereni, fitnes centar i spa sa unutrašnjim bazenom, saunom i hamamom.',
+                    tr: 'Tenis, basketbol ve futbol sahaları, fitness merkezi ve kapalı havuzlu, saunalı ve hamamlı spa.',
+                    sq: 'Fusha tenisi, basketbolli dhe futbolli, qendër fitnesi dhe spa me pishinë të brendshme, saunë dhe hamam.',
+                }) }}</p>
             </div>
         </section>
 
-        <!-- Chapter switch -->
-        <!-- id="spa": /activities#spa lands here (Inertia and the browser scroll to it) and opens the spa chapter -->
-        <div id="spa" ref="tabsEl" class="a-tone-paper act-tabs-wrap">
-            <div class="a-wrap">
-                <div class="act-tabs" role="tablist" :aria-label="t('activities.hero_title')" @keydown="onTabKey">
+        <!-- Tabs (overlap the hero) -->
+        <div ref="tabsEl" class="a-overlap a-act-tabwrap">
+            <div class="a-container">
+                <div class="a-act-tabs" role="tablist" :aria-label="t('nav.activities')" @keydown="onTabKey">
                     <button
-                        v-for="tab in tabs"
-                        :id="`tab-${tab.key}`"
-                        :key="tab.key"
-                        type="button"
-                        role="tab"
-                        class="act-tab"
-                        :class="{ 'is-active': activeTab === tab.key }"
-                        :aria-selected="activeTab === tab.key ? 'true' : 'false'"
-                        :aria-controls="`panel-${tab.key}`"
-                        :tabindex="activeTab === tab.key ? 0 : -1"
-                        @click="choose(tab.key)"
+                        id="a-act-tab-sport" type="button" role="tab" class="a-act-tabs__tab"
+                        :class="{ 'is-active': activeTab === 'sport' }" :aria-selected="activeTab === 'sport'" aria-controls="a-act-panel-sport"
+                        :tabindex="activeTab === 'sport' ? 0 : -1" @click="select('sport')"
                     >
-                        <span class="act-tab__name">{{ tab.name }}</span>
-                        <span class="a-label act-tab__desc">{{ tab.desc }}</span>
+                        <Icon name="tennis" :size="34" :stroke="1.15" class="a-act-tabs__icon" />
+                        <span class="a-act-tabs__text">
+                            <strong>{{ ml({ en: 'Sport & fitness', mk: 'Спорт и фитнес', sr: 'Sport i fitnes', tr: 'Spor ve fitness', sq: 'Sport dhe fitnes' }) }}</strong>
+                            <small>{{ ml({ en: 'Courts, gym and court booking', mk: 'Терени, теретана и резервации', sr: 'Tereni, teretana i rezervacije', tr: 'Kortlar, spor salonu, rezervasyon', sq: 'Fusha, palestër dhe rezervime' }) }}</small>
+                        </span>
+                    </button>
+                    <button
+                        id="a-act-tab-spa" type="button" role="tab" class="a-act-tabs__tab"
+                        :class="{ 'is-active': activeTab === 'spa' }" :aria-selected="activeTab === 'spa'" aria-controls="a-act-panel-spa"
+                        :tabindex="activeTab === 'spa' ? 0 : -1" @click="select('spa')"
+                    >
+                        <Icon name="spa" :size="34" :stroke="1.15" class="a-act-tabs__icon" />
+                        <span class="a-act-tabs__text">
+                            <strong>{{ ml({ en: 'Spa & wellness', mk: 'Спа и велнес', sr: 'Spa i velnes', tr: 'Spa ve wellness', sq: 'Spa dhe mirëqenie' }) }}</strong>
+                            <small>{{ ml({ en: 'Pool, sauna, hammam, massage', mk: 'Базен, сауна, хамам, масажа', sr: 'Bazen, sauna, hamam, masaža', tr: 'Havuz, sauna, hamam, masaj', sq: 'Pishinë, saunë, hamam, masazh' }) }}</small>
+                        </span>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- ============================== SPORT ============================== -->
-        <div v-show="activeTab === 'sport'" id="panel-sport" role="tabpanel" aria-labelledby="tab-sport" tabindex="-1" class="act-panel">
-            <!-- Courts -->
-            <section class="a-section a-tone-paper act-courts" aria-labelledby="courts-title">
-                <div class="a-wrap a-grid act-courts__grid">
-                    <div class="a-col act-courts__text">
-                        <Heading id="courts-title" :text="t('activities.courts_title')" class="act-courts__title" />
-                        <p v-reveal class="a-lead act-courts__lead">{{ ml(copy.courts) }}</p>
-                        <p v-reveal="80" class="a-muted">{{ t('activities.courts_desc2') }}</p>
-                        <div v-reveal="200" class="act-courts__hours">
-                            <Hours :items="courtHours" />
+        <!-- ============================================================ SPORT -->
+        <div v-show="activeTab === 'sport'" id="a-act-panel-sport" class="a-act-panel" role="tabpanel" aria-labelledby="a-act-tab-sport">
+            <!-- Courts intro + hours -->
+            <section class="a-section a-section--after-overlap a-bg-ivory" aria-labelledby="a-courts-title">
+                <div class="a-container">
+                    <div class="a-split a-split--wide">
+                        <div v-reveal>
+                            <p class="a-label">{{ t('activities.tennis_club') }}</p>
+                            <h2 id="a-courts-title" class="a-h2">{{ ml({ en: 'Open-air courts beside the hotel', mk: 'Терени на отворено, веднаш до хотелот', sr: 'Tereni na otvorenom, odmah pored hotela', tr: 'Otelin hemen yanında açık hava kortları', sq: 'Fusha në ajër të hapur, pranë hotelit' }) }}</h2>
+                            <p class="a-lead" style="margin-top: 28px">{{ t('activities.courts_desc') }}</p>
+                            <p class="a-text" style="margin-top: 18px">{{ t('activities.courts_desc2') }}</p>
+                            <p class="a-text">{{ t('activities.courts_desc3') }}</p>
+                            <div class="a-actions" style="margin-top: 40px">
+                                <Button variant="gold" arrow @click="goToBooking">{{ sentence(t('activities.book_court')) }}</Button>
+                                <Button href="/tennis-restaurant" variant="link" arrow>{{ t('nav.tennis_restaurant') }}</Button>
+                            </div>
+                        </div>
+                        <aside class="a-aside" v-reveal="1" aria-labelledby="a-hours-title">
+                            <p class="a-label a-label--light">{{ ml({ en: 'Opening hours', mk: 'Работно време', sr: 'Radno vreme', tr: 'Çalışma saatleri', sq: 'Orari i punës' }) }}</p>
+                            <h3 id="a-hours-title" class="a-aside__title">{{ ml({ en: 'Courts & fitness', mk: 'Терени и фитнес', sr: 'Tereni i fitnes', tr: 'Kortlar ve fitness', sq: 'Fushat dhe fitnesi' }) }}</h3>
+                            <ul class="a-aside__list a-act-hourlist">
+                                <li><span><b>{{ ml({ en: 'Courts', mk: 'Терени', sr: 'Tereni', tr: 'Kortlar', sq: 'Fushat' }) }}</b>{{ days.every }}</span><strong>{{ hours.courts }}</strong></li>
+                                <li><span><b>{{ ml({ en: 'Fitness', mk: 'Фитнес', sr: 'Fitnes', tr: 'Fitness', sq: 'Fitnes' }) }}</b>{{ days.week }}</span><strong>{{ hours.fitnessWeek }}</strong></li>
+                                <li><span><b>{{ ml({ en: 'Fitness', mk: 'Фитнес', sr: 'Fitnes', tr: 'Fitness', sq: 'Fitnes' }) }}</b>{{ days.weekend }}</span><strong>{{ hours.fitnessWeekend }}</strong></li>
+                            </ul>
+                            <Button variant="gold" block arrow @click="goToBooking">{{ sentence(t('activities.book_court')) }}</Button>
+                            <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="a-aside__phone"><Icon name="phone" :size="20" :stroke="1.3" />{{ site.contact.phone }}</a>
+                        </aside>
+                    </div>
+                </div>
+            </section>
+
+            <!-- The courts -->
+            <section class="a-section a-bg-white" aria-labelledby="a-courtcards-title">
+                <div class="a-container">
+                    <SectionHeading
+                        align="split"
+                        :label="ml({ en: 'The courts', mk: 'Терените', sr: 'Tereni', tr: 'Kortlar', sq: 'Fushat' })"
+                        :text="ml({ en: 'Choose a court, a date and an hour, and send your booking request online.', mk: 'Изберете терен, датум и час и испратете барање за резервација онлајн.', sr: 'Izaberite teren, datum i sat i pošaljite zahtev za rezervaciju onlajn.', tr: 'Bir kort, tarih ve saat seçin, rezervasyon talebinizi online gönderin.', sq: 'Zgjidhni fushën, datën dhe orën dhe dërgoni kërkesën për rezervim online.' })"
+                    >
+                        <template #title><span id="a-courtcards-title">{{ ml({ en: 'Tennis, basketball and football', mk: 'Тенис, кошарка и фудбал', sr: 'Tenis, košarka i fudbal', tr: 'Tenis, basketbol ve futbol', sq: 'Tenis, basketboll dhe futboll' }) }}</span></template>
+                    </SectionHeading>
+                    <div class="a-exp">
+                        <div v-for="(c, i) in courtCards" :key="c.key" v-reveal="i">
+                            <ImageCard :image="photo(c.key, '(min-width: 900px) 33vw, 80vw')" :position="c.position" :title="c.title" :text="c.text" />
                         </div>
                     </div>
-                    <div class="a-col act-courts__media">
-                        <ImageFrame src="img/activities/teniski-teren-scaled.webp" :alt="t('activities.tennis_courts')" ratio="4/5" sizes="(min-width: 900px) 40vw, 100vw" parallax />
-                        <ImageFrame class="act-courts__inset" src="img/activities/kosarkarski-teren-scaled.webp" :alt="t('activities.basketball_court')" ratio="3/4" sizes="(min-width: 900px) 20vw, 50vw" />
-                    </div>
-                </div>
-
-                <!-- The courts, as a ledger of figures -->
-                <div class="a-wrap">
-                    <ul v-reveal:stagger class="act-ledger" :aria-label="t('activities.courts_title')">
-                        <li v-for="(court, i) in courtList" :key="i" class="act-ledger__item">
-                            <span class="a-num act-ledger__n" aria-hidden="true">{{ court.n || '—' }}</span>
-                            <span class="act-ledger__label"><span v-if="court.n" class="a-sr">{{ court.n }} </span>{{ court.label }}</span>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- After the game: the pitch, and the restaurant inside the complex -->
-                <div class="a-wrap a-grid act-pitch">
-                    <div class="a-col act-pitch__media">
-                        <ImageFrame src="img/activities/edited5-scaled.webp" :alt="t('activities.football_pitch')" ratio="4/5" sizes="(min-width: 900px) 34vw, 100vw">
-                            <template #caption><span class="a-label">{{ t('activities.football_pitch') }}</span></template>
-                        </ImageFrame>
-                    </div>
-                    <div class="a-col act-pitch__text">
-                        <span class="act-pitch__rule" aria-hidden="true"></span>
-                        <p v-reveal class="a-h3 act-pitch__quote">{{ ml(copy.afterGame) }}</p>
-                        <div v-reveal="120"><TextLink href="/tennis-restaurant">{{ t('nav.tennis_restaurant') }}</TextLink></div>
-                    </div>
+                    <p class="a-center" style="margin-top: 56px">
+                        <Button variant="outline" arrow @click="goToBooking">{{ sentence(t('activities.book_court')) }}</Button>
+                    </p>
                 </div>
             </section>
 
             <!-- Fitness -->
-            <section class="a-section a-tone-stone act-fit" aria-labelledby="fit-title">
-                <div class="a-wrap a-grid act-fit__grid">
-                    <div class="a-col act-fit__media">
-                        <ImageFrame src="img/activities/Fitness3-440x550.webp" :alt="t('activities.fitness_title')" ratio="4/5" sizes="(min-width: 900px) 34vw, 100vw" />
-                        <ImageFrame class="act-fit__inset" src="img/activities/Fitness2-440x550.webp" :alt="t('activities.cardio_equipment')" ratio="4/5" sizes="(min-width: 900px) 18vw, 50vw" />
-                    </div>
-                    <div class="a-col act-fit__text">
-                        <Heading id="fit-title" :text="t('activities.fitness_title')" class="act-fit__title" />
-                        <p v-reveal class="a-lead">{{ ml(copy.fitness) }}</p>
-                        <div v-reveal="160" class="act-fit__hours"><Hours :items="fitnessHours" /></div>
+            <section class="a-section a-bg-ivory" aria-labelledby="a-fitness-title">
+                <div class="a-container">
+                    <div class="a-split a-split--even">
+                        <div class="a-act-gym" v-reveal>
+                            <div class="a-act-gym__main"><img v-defer v-bind="gymImg(GYM.main)" loading="lazy" decoding="async"></div>
+                            <div class="a-act-gym__side"><img v-defer v-bind="gymImg(GYM.side)" loading="lazy" decoding="async"></div>
+                        </div>
+                        <div v-reveal="1">
+                            <p class="a-label">{{ t('activities.fitness_title') }}</p>
+                            <h2 id="a-fitness-title" class="a-h2">{{ ml({ en: 'Train with Cybex and Technogym', mk: 'Тренирајте со Cybex и Technogym', sr: 'Trenirajte uz Cybex i Technogym', tr: 'Cybex ve Technogym ile antrenman', sq: 'Stërvituni me Cybex dhe Technogym' }) }}</h2>
+                            <p class="a-lead" style="margin-top: 28px">{{ t('activities.fitness_desc') }}</p>
+                            <p class="a-text" style="margin-top: 18px">{{ t('activities.fitness_desc2') }}</p>
+                            <dl class="a-act-hours">
+                                <div><dt>{{ days.week }}</dt><dd>{{ hours.fitnessWeek }}</dd></div>
+                                <div><dt>{{ days.weekend }}</dt><dd>{{ hours.fitnessWeekend }}</dd></div>
+                            </dl>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Facilities -->
-            <section class="a-section a-tone-cypress act-feat" aria-labelledby="feat-title">
-                <div class="a-wrap a-grid act-feat__grid">
-                    <div class="a-col act-feat__head">
-                        <Heading id="feat-title" :text="ml(copy.fitnessList)" class="act-feat__title" />
+            <!-- What we offer -->
+            <section class="a-section a-bg-white" aria-labelledby="a-offer-title">
+                <div class="a-container">
+                    <SectionHeading align="center" :label="t('activities.what_we_offer')">
+                        <template #title><span id="a-offer-title">{{ ml({ en: 'In the fitness center', mk: 'Во фитнес центарот', sr: 'U fitnes centru', tr: 'Fitness merkezinde', sq: 'Në qendrën e fitnesit' }) }}</span></template>
+                    </SectionHeading>
+                    <div class="a-act-showcase">
+                        <figure v-for="(p, i) in GYM.row" :key="p.path" v-reveal="i">
+                            <img v-defer v-bind="gymImg(p)" loading="lazy" decoding="async">
+                        </figure>
                     </div>
-                    <ol v-reveal:stagger class="a-col act-feat__list">
-                        <li v-for="key in sportFeatures" :key="key">
-                            <span class="act-feat__name">{{ t(`activities.${key}`) }}</span>
-                        </li>
-                    </ol>
+                    <ul class="a-amenities a-act-offer">
+                        <li v-for="(f, i) in sportFeatures" :key="f.key" v-reveal="i % 4"><Icon :name="f.icon" :size="24" :stroke="1.2" />{{ sentence(t(`activities.${f.key}`)) }}</li>
+                    </ul>
                 </div>
-            </section>
-
-            <!-- Gym, a quiet triptych -->
-            <section class="a-section a-section--tight a-tone-stone act-gym" :aria-label="t('activities.fitness_title')">
-                <Rail class="act-gym__rail" :label="t('activities.fitness_title')">
-                    <li v-for="image in gym" :key="image.src">
-                        <ImageFrame :src="image.src" :alt="image.alt" ratio="4/5" sizes="(min-width: 900px) 30vw, 78vw">
-                            <template #caption><span class="a-label">{{ image.alt }}</span></template>
-                        </ImageFrame>
-                    </li>
-                </Rail>
             </section>
 
             <!-- Court booking -->
-            <section id="book-court" class="a-section a-tone-paper act-book" aria-labelledby="book-title">
-                <div class="a-wrap a-grid act-book__grid">
-                    <div class="a-col act-book__intro">
-                        <div class="act-book__sticky">
-                            <Heading id="book-title" :text="t('activities.book_court')" class="act-book__title" />
-                            <p v-reveal="80" class="a-muted act-book__desc">{{ t('activities.book_court_desc') }}</p>
-                            <div v-reveal="140" class="act-book__hours"><Hours :items="courtHours" /></div>
-                            <a v-if="site.contact?.phone" v-reveal="200" :href="site.contact.phone_href" class="act-book__phone">
-                                <span class="a-label">{{ t('activities.phone') }}</span>
-                                <span class="a-h4">{{ site.contact.phone }}</span>
-                            </a>
-                        </div>
-                    </div>
+            <section id="book-court" class="a-section a-bg-navy a-act-book" aria-labelledby="a-book-title">
+                <div class="a-container">
+                    <SectionHeading align="center" tone="light" :label="copy.reservations" :text="t('activities.book_court_desc')">
+                        <template #title><span id="a-book-title">{{ sentence(t('activities.book_court')) }}</span></template>
+                    </SectionHeading>
 
-                    <div class="a-col act-book__main">
-                        <div v-if="successMessage" ref="successAlert" class="act-book__success">
-                            <Notice tone="success">{{ successMessage }}</Notice>
+                    <div class="a-act-book__panel">
+                        <div v-if="successMessage" ref="successAlert" class="a-act-book__ok">
+                            <Alert tone="success">{{ successMessage }}</Alert>
                         </div>
 
-                        <form class="act-form" @submit.prevent="submitBooking">
-                            <Honeypot v-model="form.website" />
+                        <div class="a-act-book__grid">
+                            <form id="a-court-form" class="a-act-book__form" @submit.prevent="submitBooking">
+                                <Honeypot v-model="form.website" />
 
-                            <!-- 01 Court -->
-                            <fieldset class="a-fieldset act-step">
-                                <legend class="a-label a-label--fg act-step__legend">{{ t('activities.court_type') }}</legend>
-
-                                <div class="act-choices act-choices--types" role="radiogroup" :aria-label="t('activities.court_type')">
-                                    <label v-for="type in courtTypes" :key="type.value" class="act-choice act-choice--type" :class="{ 'is-on': form.court_type === type.value }">
-                                        <input v-model="form.court_type" class="a-sr" type="radio" name="court_type" :value="type.value" required>
-                                        <span class="act-choice__name">{{ type.label }}</span>
-                                    </label>
-                                </div>
-                                <p v-if="err('court_type')" id="court-court_type-error" class="a-field__error" role="alert">{{ err('court_type') }}</p>
-
-                                <div v-if="courtsForType.length > 1" class="act-sub">
-                                    <p :id="'court-number-label'" class="a-field__label">{{ L.selectCourt }} *</p>
-                                    <div class="act-choices" role="radiogroup" aria-labelledby="court-number-label">
-                                        <label v-for="court in courtsForType" :key="court.id" class="act-choice act-choice--chip" :class="{ 'is-on': form.court_number === court.court_number }">
-                                            <input v-model="form.court_number" class="a-sr" type="radio" name="court_number" :value="court.court_number" required>
-                                            <span>{{ courtName(court) }}</span>
-                                        </label>
+                                <!-- 01 court -->
+                                <div class="a-act-step" role="group" aria-labelledby="a-step-1">
+                                    <h3 id="a-step-1" class="a-act-step__title"><span>01</span>{{ ml({ en: 'Court', mk: 'Терен', sr: 'Teren', tr: 'Kort', sq: 'Fusha' }) }}</h3>
+                                    <div class="a-form-grid">
+                                        <Field id="booking-field-4" :label="`${t('activities.court_type')} *`" :error="form.errors.court_type">
+                                            <div class="a-select">
+                                                <select id="booking-field-4" v-model="form.court_type" required>
+                                                    <option value="tennis">{{ typeLabels.tennis }}</option>
+                                                    <option value="basketball">{{ typeLabels.basketball }}</option>
+                                                    <option value="football">{{ typeLabels.football }}</option>
+                                                </select>
+                                            </div>
+                                        </Field>
+                                        <Field v-if="courtsForType.length > 1" id="booking-field-5" :label="`${ml({ en: 'Select court', mk: 'Изберете терен', sr: 'Izaberite teren', tr: 'Kort seçin', sq: 'Zgjidhni fushën' })} *`" :error="form.errors.court_number">
+                                            <div class="a-select">
+                                                <select id="booking-field-5" v-model="form.court_number" required>
+                                                    <option v-for="court in courtsForType" :key="court.id" :value="court.court_number">{{ courtName(court) }}</option>
+                                                </select>
+                                            </div>
+                                        </Field>
+                                        <Field v-if="priceOptions.length > 1" id="booking-field-6" :label="`${ml({ en: 'Option', mk: 'Опција', sr: 'Opcija', tr: 'Seçenek', sq: 'Opsioni' })} *`">
+                                            <div class="a-select">
+                                                <select id="booking-field-6" v-model="form.price_option" required>
+                                                    <option v-for="option in priceOptions" :key="option.key" :value="option.key">{{ ml(option.label) }}</option>
+                                                </select>
+                                            </div>
+                                        </Field>
+                                    </div>
+                                    <p v-if="courtsForType.length <= 1 && form.errors.court_number" class="a-field__error" role="alert">{{ form.errors.court_number }}</p>
+                                    <div v-if="rateList.length" class="a-act-rates">
+                                        <span class="a-act-rates__label"><Icon name="clock" :size="16" :stroke="1.4" />{{ ml({ en: 'Price per hour', mk: 'Цена за 1 час', sr: 'Cena za 1 sat', tr: 'Saatlik ücret', sq: 'Çmimi për 1 orë' }) }}</span>
+                                        <span v-for="(rate, index) in rateList" :key="index" class="a-act-rates__item">
+                                            <template v-if="rate.label">{{ rate.label }} · </template><strong>{{ rate.price }}</strong>
+                                        </span>
                                     </div>
                                 </div>
-                                <p v-if="err('court_number')" id="court-court_number-error" class="a-field__error" role="alert">{{ err('court_number') }}</p>
 
-                                <div v-if="priceOptions.length > 1" class="act-sub">
-                                    <p id="court-option-label" class="a-field__label">{{ L.option }} *</p>
-                                    <div class="act-choices" role="radiogroup" aria-labelledby="court-option-label">
-                                        <label v-for="option in priceOptions" :key="option.key" class="act-choice act-choice--chip" :class="{ 'is-on': form.price_option === option.key }">
-                                            <input v-model="form.price_option" class="a-sr" type="radio" name="price_option" :value="option.key" required>
-                                            <span>{{ ml(option.label) }}</span>
-                                        </label>
+                                <!-- 02 date & time -->
+                                <div class="a-act-step" role="group" aria-labelledby="a-step-2">
+                                    <h3 id="a-step-2" class="a-act-step__title"><span>02</span>{{ ml({ en: 'Date & time', mk: 'Датум и време', sr: 'Datum i vreme', tr: 'Tarih ve saat', sq: 'Data dhe ora' }) }}</h3>
+                                    <div class="a-form-grid">
+                                        <Field id="booking-field-7" :label="`${t('activities.date')} *`" :error="form.errors.booking_date">
+                                            <input id="booking-field-7" v-model="form.booking_date" type="date" class="a-input" :min="today" required>
+                                        </Field>
                                     </div>
-                                </div>
+                                    <p v-if="!form.booking_date" class="a-act-hint">{{ ml({ en: 'Choose a date to see the free hours.', mk: 'Изберете датум за да ги видите слободните термини.', sr: 'Izaberite datum da biste videli slobodne termine.', tr: 'Boş saatleri görmek için bir tarih seçin.', sq: 'Zgjidhni një datë për të parë oraret e lira.' }) }}</p>
 
-                                <div v-if="rateList.length" class="act-rates">
-                                    <p class="a-field__label">{{ L.perHour }}</p>
-                                    <ul>
-                                        <li v-for="(rate, index) in rateList" :key="index">
-                                            <span v-if="rate.label" class="a-muted">{{ rate.label }}</span>
-                                            <span class="a-num">{{ rate.price }}</span>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </fieldset>
-
-                            <!-- 02 Date & time -->
-                            <fieldset class="a-fieldset act-step">
-                                <legend class="a-label a-label--fg act-step__legend">{{ L.dateTime }}</legend>
-
-                                <div class="a-field act-date">
-                                    <DateField id="court-booking_date" v-model="form.booking_date" :label="`${t('activities.date')} *`" :min="todayISO()" required :invalid="!!err('booking_date')" :describedby="err('booking_date') ? 'court-booking_date-error' : null" />
-                                    <p v-if="err('booking_date')" id="court-booking_date-error" class="a-field__error" role="alert">{{ err('booking_date') }}</p>
-                                </div>
-
-                                <p v-if="!form.booking_date" class="a-small a-muted act-hint">{{ L.pickDate }}</p>
-
-                                <div v-if="form.booking_date" class="act-slots-block">
-                                    <p id="court-from-label" class="a-field__label">{{ L.from }} *</p>
-                                    <div v-if="loadingSlots" class="act-loading" role="status">
-                                        <span class="act-loading__line" aria-hidden="true"></span>
-                                        <span class="a-small a-muted">{{ L.loading }}</span>
-                                    </div>
-                                    <Notice v-else-if="availableSlots.length === 0" tone="warn">{{ L.noSlots }}</Notice>
-                                    <div v-else class="act-slots" role="group" aria-labelledby="court-from-label">
-                                        <button
-                                            v-for="slot in availableSlots"
-                                            :key="slot"
-                                            type="button"
-                                            class="act-slot"
-                                            :class="{ 'is-on': form.start_time === slot }"
-                                            :aria-pressed="form.start_time === slot ? 'true' : 'false'"
-                                            @click="selectTimeSlot(slot)"
-                                        >{{ slot }}</button>
-                                    </div>
-                                    <p v-if="err('start_time')" id="court-start_time-error" class="a-field__error" role="alert">{{ err('start_time') }}</p>
-                                </div>
-
-                                <div v-if="form.start_time && endTimeOptions.length" class="act-slots-block">
-                                    <p id="court-until-label" class="a-field__label">{{ L.until }} *</p>
-                                    <div class="act-slots" role="group" aria-labelledby="court-until-label">
-                                        <button
-                                            v-for="slot in endTimeOptions"
-                                            :key="slot"
-                                            type="button"
-                                            class="act-slot"
-                                            :class="{ 'is-on': form.end_time === slot }"
-                                            :aria-pressed="form.end_time === slot ? 'true' : 'false'"
-                                            @click="form.end_time = slot"
-                                        >{{ slot }}</button>
-                                    </div>
-                                    <p v-if="err('end_time')" id="court-end_time-error" class="a-field__error" role="alert">{{ err('end_time') }}</p>
-                                </div>
-
-                                <!-- Selected time & price -->
-                                <div v-if="form.start_time && form.end_time" class="act-ticket" aria-live="polite">
-                                    <div class="act-ticket__head">
-                                        <p class="a-label">{{ L.selected }}</p>
-                                        <p class="act-ticket__time a-num">{{ form.start_time }} – {{ form.end_time }}</p>
-                                        <p class="a-small a-muted">
-                                            {{ bookingDay }}<template v-if="selectedCourt"> · {{ courtName(selectedCourt) }}</template><template v-if="priceOptions.length > 1 && selectedOption"> · {{ ml(selectedOption.label) }}</template>
+                                    <div v-if="form.booking_date" class="a-act-times">
+                                        <p class="a-field__label" id="a-slot-from">{{ ml({ en: 'From', mk: 'Од', sr: 'Od', tr: 'Başlangıç', sq: 'Nga' }) }} *</p>
+                                        <p v-if="loadingSlots" class="a-act-loading" role="status">
+                                            <span class="a-act-spinner" aria-hidden="true"></span>{{ ml({ en: 'Loading available slots...', mk: 'Се вчитуваат достапни термини...', sr: 'Učitavanje dostupnih termina...', tr: 'Uygun saatler yükleniyor...', sq: 'Duke ngarkuar orarët e disponueshëm...' }) }}
                                         </p>
-                                    </div>
-                                    <dl v-if="price" class="act-ticket__lines">
-                                        <template v-if="price.lines.length > 1">
-                                            <div v-for="line in price.lines" :key="line.from">
-                                                <dt>{{ line.from }} – {{ line.to }} × {{ formatPrice(line.rate) }}</dt>
-                                                <dd>{{ formatPrice(line.amount) }}</dd>
+                                        <Alert v-else-if="availableSlots.length === 0" tone="warning">{{ ml({ en: 'No available slots for this date. Please select another date.', mk: 'Нема достапни термини за овој датум. Ве молиме изберете друг датум.', sr: 'Nema dostupnih termina za ovaj datum. Molimo izaberite drugi datum.', tr: 'Bu tarih için uygun saat bulunmamaktadır. Lütfen başka bir tarih seçin.', sq: 'Nuk ka orare të disponueshme për këtë datë. Ju lutemi zgjidhni një datë tjetër.' }) }}</Alert>
+                                        <div v-else class="a-act-slots" role="group" aria-labelledby="a-slot-from">
+                                            <button v-for="slot in availableSlots" :key="slot" type="button" class="a-act-slot" :class="{ 'is-active': form.start_time === slot }" :aria-pressed="form.start_time === slot" @click="selectTimeSlot(slot)">{{ slot }}</button>
+                                        </div>
+                                        <p v-if="form.errors.start_time" class="a-field__error" role="alert">{{ form.errors.start_time }}</p>
+
+                                        <template v-if="form.start_time && endTimeOptions.length">
+                                            <p class="a-field__label a-act-times__until" id="a-slot-until">{{ ml({ en: 'Until', mk: 'До', sr: 'Do', tr: 'Bitiş', sq: 'Deri' }) }} *</p>
+                                            <div class="a-act-slots" role="group" aria-labelledby="a-slot-until">
+                                                <button v-for="slot in endTimeOptions" :key="slot" type="button" class="a-act-slot" :class="{ 'is-active': form.end_time === slot }" :aria-pressed="form.end_time === slot" @click="form.end_time = slot">{{ slot }}</button>
                                             </div>
                                         </template>
-                                        <div class="is-total">
-                                            <dt>{{ L.total }}</dt>
-                                            <dd>{{ formatPrice(price.total) }}</dd>
-                                        </div>
-                                    </dl>
-                                </div>
-                            </fieldset>
-
-                            <!-- 03 Details -->
-                            <fieldset class="a-fieldset act-step">
-                                <legend class="a-label a-label--fg act-step__legend">{{ L.details }}</legend>
-                                <div class="a-form a-form--2">
-                                    <Field id="court-name" :label="`${t('activities.your_name')} *`" :error="err('name')">
-                                        <input id="court-name" v-model="form.name" class="a-input" type="text" autocomplete="name" required v-bind="aria('name')">
-                                    </Field>
-                                    <Field id="court-email" :label="`${t('activities.your_email')} *`" :error="err('email')">
-                                        <input id="court-email" v-model="form.email" class="a-input" type="email" autocomplete="email" required v-bind="aria('email')">
-                                    </Field>
-                                    <Field id="court-phone" :label="t('activities.phone')" :error="err('phone')">
-                                        <input id="court-phone" v-model="form.phone" class="a-input" type="tel" autocomplete="tel" v-bind="aria('phone')">
-                                    </Field>
-                                    <div class="a-field">
-                                        <Stepper id="court-players" v-model="form.players" :label="`${t('activities.number_of_players')} *`" :min="1" :max="maxPlayers" :invalid="!!err('players')" />
-                                        <p v-if="err('players')" id="court-players-error" class="a-field__error" role="alert">{{ err('players') }}</p>
+                                        <p v-if="form.errors.end_time" class="a-field__error" role="alert">{{ form.errors.end_time }}</p>
                                     </div>
-                                    <Field id="court-message" :label="t('activities.message')" :error="err('message')" class="a-span-2">
-                                        <textarea id="court-message" v-model="form.message" class="a-input" rows="3" v-bind="aria('message')"></textarea>
-                                    </Field>
                                 </div>
-                            </fieldset>
 
-                            <div class="act-submit">
-                                <button type="submit" class="a-btn a-btn--solid" :disabled="form.processing">
-                                    {{ form.processing ? t('activities.sending') : t('activities.submit_booking') }}
-                                    <Icon name="arrow" />
-                                </button>
-                                <p v-if="price" class="act-submit__total"><span class="a-label">{{ L.total }}</span> <span class="a-num">{{ formatPrice(price.total) }}</span></p>
-                            </div>
-                        </form>
+                                <!-- 03 details -->
+                                <div class="a-act-step" role="group" aria-labelledby="a-step-3">
+                                    <h3 id="a-step-3" class="a-act-step__title"><span>03</span>{{ ml({ en: 'Your details', mk: 'Ваши податоци', sr: 'Vaši podaci', tr: 'Bilgileriniz', sq: 'Të dhënat tuaja' }) }}</h3>
+                                    <div class="a-form-grid">
+                                        <Field id="booking-field-1" :label="`${t('activities.your_name')} *`" :error="form.errors.name">
+                                            <input id="booking-field-1" v-model="form.name" type="text" class="a-input" autocomplete="name" required>
+                                        </Field>
+                                        <Field id="booking-field-2" :label="`${t('activities.your_email')} *`" :error="form.errors.email">
+                                            <input id="booking-field-2" v-model="form.email" type="email" class="a-input" autocomplete="email" required>
+                                        </Field>
+                                        <Field id="booking-field-3" :label="t('activities.phone')" :error="form.errors.phone">
+                                            <input id="booking-field-3" v-model="form.phone" type="tel" class="a-input" autocomplete="tel">
+                                        </Field>
+                                        <Field id="booking-field-8" :label="`${t('activities.number_of_players')} *`" :error="form.errors.players">
+                                            <input id="booking-field-8" v-model="form.players" type="number" class="a-input" min="1" :max="selectedCourt?.max_players || 22" required>
+                                        </Field>
+                                        <Field id="booking-field-9" :label="t('activities.message')" :error="form.errors.message" full>
+                                            <textarea id="booking-field-9" v-model="form.message" class="a-textarea" rows="3"></textarea>
+                                        </Field>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <!-- Summary + submit -->
+                            <aside class="a-act-summary" aria-labelledby="a-summary-title">
+                                <p class="a-label">{{ copy.reservations }}</p>
+                                <h3 id="a-summary-title" class="a-act-summary__title">{{ ml({ en: 'Your booking', mk: 'Вашата резервација', sr: 'Vaša rezervacija', tr: 'Rezervasyonunuz', sq: 'Rezervimi juaj' }) }}</h3>
+                                <ul class="a-act-summary__list">
+                                    <li><span>{{ ml({ en: 'Court', mk: 'Терен', sr: 'Teren', tr: 'Kort', sq: 'Fusha' }) }}</span><strong>{{ summaryCourt }}<template v-if="summaryOption"><br><em>{{ summaryOption }}</em></template></strong></li>
+                                    <li><span>{{ t('activities.date') }}</span><strong>{{ form.booking_date ? formatDate(form.booking_date, locale, 'long') : '—' }}</strong></li>
+                                    <li><span>{{ ml({ en: 'Time', mk: 'Време', sr: 'Vreme', tr: 'Saat', sq: 'Ora' }) }}</span><strong>{{ form.start_time && form.end_time ? `${form.start_time} – ${form.end_time}` : '—' }}</strong></li>
+                                    <li><span>{{ ml({ en: 'Players', mk: 'Играчи', sr: 'Igrači', tr: 'Oyuncu', sq: 'Lojtarë' }) }}</span><strong>{{ form.players || '—' }}</strong></li>
+                                </ul>
+                                <ul v-if="price && price.lines.length > 1" class="a-act-summary__lines">
+                                    <li v-for="line in price.lines" :key="line.from"><span>{{ line.from }} – {{ line.to }} × {{ formatPrice(line.rate) }}</span><span>{{ formatPrice(line.amount) }}</span></li>
+                                </ul>
+                                <p class="a-act-summary__total">
+                                    <span>{{ ml({ en: 'Total price', mk: 'Вкупна цена', sr: 'Ukupna cena', tr: 'Toplam fiyat', sq: 'Çmimi total' }) }}</span>
+                                    <strong>{{ price ? formatPrice(price.total) : '—' }}</strong>
+                                </p>
+                                <Alert v-if="hasErrors" tone="error" class="a-act-summary__errors">
+                                    <template v-for="(error, key) in form.errors" :key="key">{{ error }}<br></template>
+                                </Alert>
+                                <Button type="submit" form="a-court-form" variant="gold" size="lg" block arrow :disabled="form.processing">
+                                    {{ form.processing ? t('activities.sending') : sentence(t('activities.submit_booking')) }}
+                                </Button>
+                                <p class="a-act-summary__note">{{ ml({ en: 'Our team will get back to you to confirm the booking.', mk: 'Нашиот тим ќе ве контактира за да ја потврди резервацијата.', sr: 'Naš tim će vas kontaktirati da potvrdi rezervaciju.', tr: 'Ekibimiz rezervasyonu onaylamak için size dönüş yapacaktır.', sq: 'Ekipi ynë do t’ju kontaktojë për të konfirmuar rezervimin.' }) }}</p>
+                            </aside>
+                        </div>
                     </div>
                 </div>
             </section>
+
+            <CtaBand
+                :label="ml({ en: 'Sport & wellness', mk: 'Спорт и велнес', sr: 'Sport i velnes', tr: 'Spor ve wellness', sq: 'Sport dhe mirëqenie' })"
+                :title="ml({ en: 'Prefer to book by phone?', mk: 'Повеќе сакате да резервирате по телефон?', sr: 'Radije rezervišete telefonom?', tr: 'Telefonla rezervasyon mu tercih edersiniz?', sq: 'Preferoni të rezervoni me telefon?' })"
+                :text="ml({ en: 'Our reception is open 24/7 and happy to help with the courts, the gym and the spa.', mk: 'Нашата рецепција е отворена 24/7 и со задоволство ќе ви помогне за терените, теретаната и спа центарот.', sr: 'Naša recepcija radi 24/7 i rado će vam pomoći oko terena, teretane i spa centra.', tr: 'Resepsiyonumuz 7/24 açıktır; kortlar, spor salonu ve spa için memnuniyetle yardımcı olur.', sq: 'Recepsioni ynë është i hapur 24/7 dhe ju ndihmon me kënaqësi për fushat, palestrën dhe spa-n.' })"
+            >
+                <Button v-if="site.contact?.phone" :href="site.contact.phone_href" variant="gold" icon="phone">{{ site.contact.phone }}</Button>
+                <Button href="/contacts" variant="light">{{ copy.contactUs }}</Button>
+            </CtaBand>
         </div>
 
-        <!-- ============================== SPA ============================== -->
-        <div v-show="activeTab === 'spa'" id="panel-spa" role="tabpanel" aria-labelledby="tab-spa" tabindex="-1" class="act-panel">
-            <!-- Intro -->
-            <section class="a-section a-tone-paper act-spa" aria-labelledby="spa-title">
-                <div class="a-wrap a-grid act-spa__grid">
-                    <div class="a-col act-spa__text">
-                        <Heading id="spa-title" :text="ml(copy.spaTitle)" class="act-spa__title" />
-                        <p v-reveal class="a-lead">{{ ml(copy.spaLead) }}</p>
-                        <div v-reveal="140" class="act-spa__hours"><Hours :items="spaHours" /></div>
-                    </div>
-                    <div class="a-col act-spa__media">
-                        <ImageFrame src="img/library/spa-pool-cascade.webp" :alt="spaWellness" ratio="4/5" position="62% 50%" sizes="(min-width: 900px) 42vw, 100vw" parallax />
-                        <ImageFrame class="act-spa__inset" src="img/spa/spa_2.webp" :alt="t('activities.hammam')" ratio="1/1" sizes="(min-width: 900px) 18vw, 50vw" />
+        <!-- ============================================================ SPA -->
+        <div v-show="activeTab === 'spa'" id="a-act-panel-spa" class="a-act-panel" role="tabpanel" aria-labelledby="a-act-tab-spa">
+            <section class="a-section a-section--after-overlap a-bg-ivory" aria-labelledby="a-spa-title">
+                <div class="a-container">
+                    <div class="a-split">
+                        <div v-reveal>
+                            <p class="a-label">{{ ml({ en: 'Spa & wellness', mk: 'Спа и велнес', sr: 'Spa i velnes', tr: 'Spa ve wellness', sq: 'Spa dhe mirëqenie' }) }}</p>
+                            <h2 id="a-spa-title" class="a-h2">{{ ml({ en: 'A quiet retreat inside the hotel', mk: 'Тивко засолниште во самиот хотел', sr: 'Mirno utočište u samom hotelu', tr: 'Otelin içinde sakin bir kaçış', sq: 'Një strehë e qetë brenda hotelit' }) }}</h2>
+                            <p class="a-lead" style="margin-top: 28px">{{ t('activities.spa_intro') }}</p>
+                            <ul class="a-act-spafeat">
+                                <li v-for="f in spaFeatures" :key="f.icon + f.title"><Icon :name="f.icon" :size="30" :stroke="1.15" /><span>{{ f.title }}</span></li>
+                            </ul>
+                            <dl class="a-act-hours">
+                                <div><dt>{{ days.week }}</dt><dd>{{ hours.spaWeek }}</dd></div>
+                                <div><dt>{{ days.weekend }}</dt><dd>{{ hours.spaWeekend }}</dd></div>
+                            </dl>
+                        </div>
+                        <div class="a-duo" v-reveal="2">
+                            <div class="a-duo__large">
+                                <img v-defer v-bind="photo('spaRelax', '(min-width: 1024px) 44vw, 82vw')" loading="lazy" decoding="async" style="object-position: 62% 50%">
+                            </div>
+                            <div class="a-duo__small">
+                                <img v-defer v-bind="photo('spaLoungers', '(min-width: 1024px) 25vw, 46vw')" loading="lazy" decoding="async" style="object-position: 40% 50%">
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Treatments -->
-            <section class="a-section a-tone-stone act-treat" aria-labelledby="treat-title">
-                <div class="a-wrap">
-                    <SectionHead :title="t('activities.spa_services_title')" heading-id="treat-title" />
-                    <div class="a-grid act-treat__list">
-                        <article v-for="(service, i) in spaServices" :key="service.title" class="a-col act-treat__item" :aria-labelledby="`treat-${i}`">
-                            <ImageFrame class="act-treat__img" :src="service.image" :alt="service.title" ratio="3/2" :position="service.position" sizes="(min-width: 900px) 400px, 100vw" />
-                            <h3 :id="`treat-${i}`" class="a-h3">{{ service.title }}</h3>
-                            <p class="a-muted">{{ service.text }}</p>
+            <!-- Treatments over a full-bleed photo -->
+            <section class="a-act-treat" aria-labelledby="a-treat-title">
+                <div class="a-act-treat__media">
+                    <img v-defer v-bind="photo('spaCascade', '100vw')" alt="" loading="lazy" decoding="async">
+                </div>
+                <div class="a-container a-act-treat__inner">
+                    <SectionHeading align="center" tone="light" :label="t('activities.our_services')">
+                        <template #title><span id="a-treat-title">{{ ml({ en: 'Hammam, massage and body care', mk: 'Хамам, масажа и нега на телото', sr: 'Hamam, masaža i nega tela', tr: 'Hamam, masaj ve vücut bakımı', sq: 'Hamam, masazh dhe kujdes për trupin' }) }}</span></template>
+                    </SectionHeading>
+                    <div class="a-act-treat__grid">
+                        <article v-for="(s, i) in treatments" :key="s.icon" class="a-act-treat__card" v-reveal="i">
+                            <Icon :name="s.icon" :size="40" :stroke="1.1" />
+                            <h3>{{ s.title }}</h3>
+                            <span class="a-rule a-rule--gold" aria-hidden="true"></span>
+                            <p>{{ s.text }}</p>
                         </article>
                     </div>
                 </div>
             </section>
 
-            <!-- Spa photographs -->
-            <section class="act-spa-gal a-tone-paper" :aria-label="spaWellness">
-                <ul class="act-spa-gal__list">
-                    <li v-for="(image, i) in spaGallery" :key="image.src">
-                        <ImageFrame :src="image.src" :alt="image.alt" :ratio="i === 1 ? '4/5' : '3/4'" sizes="(min-width: 769px) 34vw, 100vw" :reveal="i === 1 ? 'clip' : 'fade'" />
-                    </li>
-                </ul>
-            </section>
-
-            <!-- Book a treatment -->
-            <section class="a-section a-tone-cypress act-spa-cta" aria-labelledby="spa-cta-title">
-                <div class="a-wrap a-grid act-spa-cta__grid">
-                    <div class="a-col act-spa-cta__head">
-                        <Heading id="spa-cta-title" :text="ml(copy.spaBook)" size="h1" class="act-spa-cta__title" />
-                    </div>
-                    <div class="a-col act-spa-cta__body">
-                        <p v-reveal class="a-lead">{{ ml(copy.spaBookText) }}</p>
-                        <div v-reveal="120" class="act-spa-cta__actions">
-                            <ALink href="/contacts" class="a-btn a-btn--solid">{{ t('activities.book_appointment') }} <Icon name="arrow" /></ALink>
-                        </div>
-                        <dl v-reveal="200" class="act-spa-cta__lines">
-                            <div v-if="site.contact?.phone">
-                                <dt class="a-label">{{ t('activities.phone') }}</dt>
-                                <dd><a :href="site.contact.phone_href" class="a-h4">{{ site.contact.phone }}</a></dd>
-                            </div>
-                            <div v-if="site.contact?.email_spa || site.contact?.email">
-                                <dt class="a-label">{{ t('contact.email_label') }}</dt>
-                                <dd><a :href="`mailto:${site.contact.email_spa || site.contact.email}`" class="a-inline-link">{{ site.contact.email_spa || site.contact.email }}</a></dd>
-                            </div>
-                        </dl>
-                    </div>
+            <section class="a-section a-bg-white" :aria-label="t('nav.gallery')">
+                <div class="a-container">
+                    <GalleryStrip
+                        :photos="spaGallery"
+                        :label="t('nav.gallery')"
+                        :title="ml({ en: 'Inside the spa', mk: 'Во спа центарот', sr: 'U spa centru', tr: 'Spa’nın içinden', sq: 'Brenda spa-s' })"
+                    >
+                        <template #actions>
+                            <Button href="/amenities" variant="link" arrow>{{ ml({ en: 'Guest directory', mk: 'Водич за гости', sr: 'Vodič za goste', tr: 'Misafir rehberi', sq: 'Udhëzuesi për mysafirët' }) }}</Button>
+                        </template>
+                    </GalleryStrip>
                 </div>
             </section>
+
+            <CtaBand
+                :label="ml({ en: 'Spa reservations', mk: 'Резервации за спа', sr: 'Spa rezervacije', tr: 'Spa rezervasyonu', sq: 'Rezervime spa' })"
+                :title="ml({ en: 'Book a treatment', mk: 'Закажете третман', sr: 'Zakažite tretman', tr: 'Bir bakım için randevu alın', sq: 'Rezervoni një trajtim' })"
+                :text="ml({ en: 'Call us or write to the spa team and we will find a time that suits you.', mk: 'Јавете ни се или пишете му на спа тимот и ќе најдеме термин што ви одговара.', sr: 'Pozovite nas ili pišite spa timu i naći ćemo termin koji vam odgovara.', tr: 'Bizi arayın ya da spa ekibine yazın, size uygun bir saat bulalım.', sq: 'Na telefononi ose shkruani ekipit të spa-s dhe do të gjejmë një orar që ju përshtatet.' })"
+            >
+                <Button href="/contacts" variant="gold" arrow>{{ sentence(t('activities.book_appointment')) }}</Button>
+                <Button v-if="site.contact?.email_spa" :href="`mailto:${site.contact.email_spa}`" variant="light" icon="mail">{{ site.contact.email_spa }}</Button>
+                <Button v-else-if="site.contact?.phone" :href="site.contact.phone_href" variant="light" icon="phone">{{ site.contact.phone }}</Button>
+            </CtaBand>
         </div>
     </Layout>
 </template>
 
-<style scoped>
-/* ---------------- Split hero ---------------- */
-.act-hero { display: grid; grid-template-rows: 1fr 1fr; height: 92vh; height: 92svh; min-height: 620px; }
-.act-hero::after { display: none; }
-.act-hero__half { position: relative; display: block; overflow: hidden; isolation: isolate; color: var(--a-paper); background: var(--a-cypress-deep); }
-.act-hero__half::after {
-    content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-    background: linear-gradient(to top, rgba(18, 17, 14, .55) 0%, rgba(18, 17, 14, .12) 45%, rgba(18, 17, 14, .1) 100%);
-    transition: background-color .8s var(--a-ease);
-}
-.act-hero__half.is-sport::after { background: linear-gradient(to bottom, rgba(18, 17, 14, .5) 0%, rgba(18, 17, 14, .1) 30%, rgba(18, 17, 14, .16) 62%, rgba(18, 17, 14, .5) 100%); }
-.act-hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.6s var(--a-ease); }
-.act-hero__half.is-sport .act-hero__img { object-position: 50% 62%; }
-.act-hero__half.is-spa .act-hero__img { object-position: 46% 60%; }
-.act-hero__cap {
-    position: absolute; z-index: 1; left: var(--a-gutter); right: var(--a-gutter);
-    display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 14px; row-gap: 4px;
-}
-.act-hero__half.is-sport .act-hero__cap { top: calc(var(--a-header-h) + 14px); }
-.act-hero__half.is-spa .act-hero__cap { bottom: calc(24px + var(--a-switcher, 0px)); }
-.act-hero__name { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.75rem); line-height: 1; }
-.act-hero__desc { grid-column: 2; color: rgba(245, 241, 234, .86); }
-.act-hero__title {
-    position: absolute; z-index: 2; left: 0; right: 0; top: 50%; transform: translateY(-50%);
-    display: grid; justify-items: center; gap: 12px; padding-inline: var(--a-gutter);
-    text-align: center; pointer-events: none;
-}
-.act-hero__title :deep(h1) { text-shadow: 0 2px 40px rgba(18, 17, 14, .35); }
-.act-hero__label { color: rgba(245, 241, 234, .9); }
-.act-hero__half:focus-visible { outline-offset: -6px; }
+<style>
+/* Activities (Design A) — page-specific parts. Shared pieces live in resources/css/designs/a.css */
 
+/* split hero */
+.a-act-split {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+}
+.a-act-split__half {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--a-navy);
+}
+.a-act-split__frame {
+    position: absolute;
+    inset: 0;
+    animation: a-settle 9s var(--a-ease) both;
+}
+.a-act-split__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none !important;
+    object-fit: cover;
+    transition: transform 1.6s var(--a-ease), filter 0.9s var(--a-ease);
+}
+.a-act-split::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(205, 178, 127, 0.75) 20%, rgba(205, 178, 127, 0.75) 80%, transparent);
+    pointer-events: none;
+}
+.a-act-hero__shade {
+    background:
+        radial-gradient(ellipse 60% 55% at 50% 50%, rgba(8, 15, 26, 0.55) 0%, rgba(8, 15, 26, 0) 100%),
+        linear-gradient(180deg, rgba(8, 15, 26, 0.6) 0%, rgba(8, 15, 26, 0) 26%),
+        linear-gradient(0deg, rgba(8, 15, 26, 0.7) 0%, rgba(8, 15, 26, 0) 40%),
+        rgba(8, 15, 26, 0.18);
+}
 @media (min-width: 769px) {
-    .act-hero { grid-template-rows: none; grid-template-columns: 1fr 1fr; height: 100vh; height: 100svh; min-height: 600px; }
-    .act-hero__half.is-sport::after, .act-hero__half::after { background: linear-gradient(to top, rgba(18, 17, 14, .62) 0%, rgba(18, 17, 14, .18) 36%, rgba(18, 17, 14, .12) 70%, rgba(18, 17, 14, .42) 100%); }
-    .act-hero__half.is-sport .act-hero__cap, .act-hero__half.is-spa .act-hero__cap { top: auto; bottom: calc(clamp(36px, 2.4vw + 26px, 64px) + var(--a-switcher, 0px)); }
-    .act-hero__half.is-spa .act-hero__cap { left: clamp(24px, 3vw, 56px); }
-    .act-hero__half.is-sport .act-hero__cap { right: clamp(24px, 3vw, 56px); }
-    .act-hero__half + .act-hero__half { border-left: 1px solid rgba(245, 241, 234, .28); }
-    .act-hero__title { top: 46%; }
-}
-@media (min-width: 769px) and (hover: hover) {
-    .act-hero__half:hover .act-hero__img { transform: scale(1.035); }
-    .act-hero:has(.act-hero__half:hover) .act-hero__half:not(:hover)::after { background-color: rgba(18, 17, 14, .28); }
-}
-@media (max-width: 768px) {
-    /* Phones: a stacked diptych with the title on the seam; the chapter names live in the tabs right below */
-    .act-hero__half + .act-hero__half { border-top: 1px solid rgba(245, 241, 234, .32); }
-    .act-hero__half.is-sport::after { background: linear-gradient(to bottom, rgba(18, 17, 14, .46) 0%, rgba(18, 17, 14, .06) 34%, rgba(18, 17, 14, .1) 60%, rgba(18, 17, 14, .58) 100%); }
-    .act-hero__half.is-spa::after { background: linear-gradient(to bottom, rgba(18, 17, 14, .58) 0%, rgba(18, 17, 14, .14) 38%, rgba(18, 17, 14, .08) 70%, rgba(18, 17, 14, .3) 100%); }
-    .act-hero__cap { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .act-hero__title { top: 50%; gap: 8px; transform: translateY(calc(-50% - 12px)); }
-    .act-hero__title :deep(h1) { font-size: clamp(3.25rem, 2rem + 6vw, 5rem); }
+    .a-act-split {
+        grid-template-rows: none;
+        grid-template-columns: 1fr 1fr;
+    }
+    .a-act-split::after {
+        left: 50%;
+        right: auto;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        height: auto;
+        background: linear-gradient(180deg, transparent, rgba(205, 178, 127, 0.7) 22%, rgba(205, 178, 127, 0.7) 78%, transparent);
+    }
+    .a-act-split:hover .a-act-split__img { filter: brightness(0.78); }
+    .a-act-split .a-act-split__half:hover .a-act-split__img { filter: none; transform: scale(1.035); }
 }
 
-/* ---------------- Tabs ---------------- */
-.act-tabs-wrap { scroll-margin-top: 12px; padding-top: clamp(28px, 3vw, 48px); }
-.act-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--a-gap); }
-.act-tab {
-    position: relative; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 12px; row-gap: 6px;
-    padding: 22px 0 24px; text-align: left; color: var(--a-fg-muted); cursor: pointer;
-    border-top: 1px solid var(--a-rule); transition: color .5s var(--a-ease);
+/* tabs overlapping the hero (the wrapper is ivory below the hero's edge, like the next section) */
+.a-act-tabwrap { background: linear-gradient(180deg, transparent var(--a-overlap), var(--a-ivory) var(--a-overlap)); }
+.a-act-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #fff;
+    box-shadow: var(--a-shadow-card);
+    border-top: 2px solid var(--a-gold);
 }
-.act-tab::before {
-    content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--a-fg);
-    transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s var(--a-ease);
+.a-act-tabs__tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 20px 16px;
+    border: 0;
+    background: var(--a-ivory);
+    color: var(--a-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.5s var(--a-ease), color 0.5s var(--a-ease);
 }
-.act-tab.is-active { color: var(--a-fg); }
-.act-tab.is-active::before { transform: scaleX(1); }
-.act-tab:hover { color: var(--a-fg); }
-.act-tab__name { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(1.75rem, 1.3rem + 2vw, 3.5rem); line-height: 1; }
-.act-tab__desc { grid-column: 2; color: inherit; opacity: .9; }
-.act-tab .a-index { color: var(--a-accent); }
+.a-act-tabs__tab + .a-act-tabs__tab { border-left: 1px solid var(--a-line); }
+.a-act-tabs__tab::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--a-navy);
+    transform: scaleX(0);
+    transition: transform 0.7s var(--a-ease);
+}
+.a-act-tabs__tab:hover { background: #fff; color: var(--a-navy); }
+.a-act-tabs__tab.is-active { background: #fff; color: var(--a-navy); }
+.a-act-tabs__tab.is-active::after { transform: scaleX(1); }
+.a-act-tabs__icon { flex: none; color: var(--a-gold); }
+.a-act-tabs__text { display: grid; gap: 4px; min-width: 0; }
+.a-act-tabs__text strong {
+    font-family: var(--a-serif);
+    font-weight: 400;
+    font-size: clamp(1.0625rem, 0.9rem + 0.8vw, 1.625rem);
+    line-height: 1.2;
+    color: inherit;
+}
+.a-act-tabs__text small {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--a-muted);
+}
 @media (max-width: 639px) {
-    .act-tab { grid-template-columns: 1fr; }
-    .act-tab__desc { grid-column: 1; }
+    .a-act-tabs__tab { flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 16px 20px; }
+    .a-act-tabs__icon { width: 28px; height: 28px; }
+    .a-act-tabs__text small { display: none; }
 }
-.act-panel:focus { outline: none; }
-
-/* ---------------- Courts ---------------- */
-.act-courts__grid { row-gap: 48px; }
-.act-courts__text { display: grid; gap: 20px; align-content: start; }
-.act-courts__title { margin-bottom: 8px; }
-.act-courts__lead { margin-top: 8px; }
-.act-courts__hours { margin-top: 16px; max-width: 26em; }
-.act-courts__media { position: relative; }
-.act-courts__inset { width: 52%; margin: -30% 0 0 auto; position: relative; z-index: 1; border: 8px solid var(--a-paper); background: var(--a-paper); }
-@media (min-width: 900px) {
-    .act-courts__text { grid-column: 1 / span 5; padding-top: clamp(24px, 4vw, 72px); }
-    .act-courts__media { grid-column: 7 / span 5; }
-    .act-courts__inset { position: absolute; width: 46%; left: -22%; bottom: -12%; margin: 0; border-width: 12px; }
+@media (min-width: 1024px) {
+    .a-act-tabs__tab { padding: 30px 40px; gap: 22px; }
 }
 
-.act-ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--a-gap); margin-top: clamp(72px, 9vw, 160px); border-top: 1px solid var(--a-rule-strong); }
-.act-ledger__item { display: grid; gap: 10px; align-content: start; padding: 22px 0 26px; border-bottom: 1px solid var(--a-rule); }
-.act-ledger__n { font-size: clamp(2.75rem, 2rem + 3vw, 5.5rem); line-height: .9; color: var(--a-fg); }
-.act-ledger__label { font-size: var(--a-fs-small); line-height: 1.4; color: var(--a-fg-muted); max-width: 14em; }
-.act-ledger__item:last-child { grid-column: 1 / -1; }
-@media (min-width: 900px) {
-    .act-ledger { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .act-ledger__item { padding: 28px 24px 8px 0; border-bottom: 0; }
-    .act-ledger__item + .act-ledger__item { padding-left: 24px; border-left: 1px solid var(--a-rule); }
-    .act-ledger__item:last-child { grid-column: auto; }
+/* panels fade in when shown */
+.a-act-panel { animation: a-act-in 0.8s var(--a-ease) both; }
+@keyframes a-act-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
 }
 
-.act-pitch { row-gap: 40px; margin-top: clamp(72px, 8vw, 144px); align-items: end; }
-.act-pitch__text { display: grid; gap: 28px; justify-items: start; align-content: center; }
-.act-pitch__rule { width: 48px; height: 1px; background: var(--a-accent); }
-.act-pitch__quote { max-width: 18em; font-weight: 300; }
-@media (max-width: 899px) {
-    .act-pitch__media { grid-column: 1 / span 5; }
+/* hours aside */
+.a-act-hourlist li { align-items: baseline; }
+.a-act-hourlist li span b {
+    display: block;
+    font-weight: 600;
+    color: #fff;
 }
-@media (min-width: 900px) {
-    .act-pitch { align-items: center; }
-    .act-pitch__media { grid-column: 2 / span 4; }
-    .act-pitch__text { grid-column: 7 / span 5; }
+.a-act-hourlist li strong {
+    font-family: var(--a-serif);
+    font-weight: 400 !important;
+    font-size: 1.125rem;
+    white-space: nowrap;
+    color: var(--a-gold-light) !important;
 }
-
-/* ---------------- Fitness ---------------- */
-.act-fit__grid { row-gap: 56px; align-items: center; }
-.act-fit__media { position: relative; }
-.act-fit__media > :first-child { width: 80%; }
-.act-fit__inset { width: 50%; margin: -42% 0 0 auto; position: relative; z-index: 1; border: 8px solid var(--a-stone); background: var(--a-stone); }
-.act-fit__text { display: grid; gap: 20px; align-content: start; }
-.act-fit__title { margin-bottom: 8px; }
-.act-fit__hours { margin-top: 16px; }
-@media (min-width: 900px) {
-    .act-fit__media { grid-column: 1 / span 6; padding-bottom: 12%; }
-    .act-fit__media > :first-child { width: 72%; max-width: 420px; }
-    .act-fit__inset { position: absolute; right: 0; bottom: 0; width: 44%; margin: 0; border-width: 12px; }
-    .act-fit__text { grid-column: 8 / span 5; }
+.a-act-hours {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 36px 0 0;
+    border-top: 1px solid var(--a-sand);
 }
-
-/* ---------------- Facilities ---------------- */
-.act-feat__grid { row-gap: 48px; }
-.act-feat__title { margin-top: 18px; }
-.act-feat__list { display: grid; gap: 0 var(--a-gap); }
-.act-feat__list li { display: flex; align-items: baseline; gap: 16px; padding: 18px 0; border-top: 1px solid var(--a-rule); }
-.act-feat__name { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 340; font-size: var(--a-fs-h4); line-height: 1.2; }
-@media (min-width: 640px) { .act-feat__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 900px) {
-    .act-feat__head { grid-column: 1 / span 4; }
-    .act-feat__list { grid-column: 6 / span 7; }
+.a-act-hours > div { padding: 20px 16px 0 0; }
+.a-act-hours > div + div { padding-left: 20px; border-left: 1px solid var(--a-sand); }
+.a-act-hours dt {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--a-gold-ink);
+}
+.a-act-hours dd {
+    margin: 8px 0 0;
+    font-family: var(--a-serif);
+    font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.875rem);
+    line-height: 1.1;
+    color: var(--a-navy);
+    white-space: nowrap;
 }
 
-/* ---------------- Gym rail ---------------- */
-.act-gym :deep(.a-frame__caption) { display: flex; gap: 12px; align-items: baseline; }
-@media (min-width: 900px) {
-    .act-gym__rail :deep(.a-rail__track) { --rail-w: calc((min(100vw, var(--a-maxw)) - 2 * var(--a-gutter) - 2 * var(--a-gap)) / 3); }
-    .act-gym__rail :deep(.a-rail__track > li:nth-child(2)) { padding-top: clamp(40px, 5vw, 96px); }
-    .act-gym__rail :deep(.a-rail__foot) { display: none; }
+/* fitness photos (440px originals: never wider than that) */
+.a-act-gym {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
+    padding-bottom: 18%;
 }
-
-/* ---------------- Booking ---------------- */
-.act-book__grid { row-gap: 48px; align-items: start; }
-.act-book__sticky { display: grid; gap: 18px; align-content: start; }
-.act-book__title { margin-bottom: 6px; }
-.act-book__desc { max-width: 26em; }
-.act-book__hours { margin-top: 12px; }
-.act-book__phone { display: grid; gap: 6px; margin-top: 8px; color: var(--a-fg); }
-@media (min-width: 900px) {
-    .act-book__intro { grid-column: 1 / span 4; align-self: stretch; }
-    .act-book__sticky { position: sticky; top: calc(var(--a-header-h) + 32px); }
-    .act-book__main { grid-column: 6 / span 7; }
+.a-act-gym__main {
+    position: relative;
+    width: 78%;
+    max-width: 400px;
+    margin-left: auto;
+    aspect-ratio: 4 / 5;
+    background: var(--a-ivory-deep);
 }
-.act-book__success { margin-bottom: 40px; scroll-margin: 120px; }
-
-.act-form { display: grid; gap: clamp(48px, 5vw, 72px); }
-.act-step { display: grid; gap: 24px; }
-.act-step__legend { display: flex; align-items: baseline; gap: 14px; width: 100%; padding-bottom: 14px; margin-bottom: 22px; border-bottom: 1px solid var(--a-fg); }
-.act-sub { display: grid; gap: 12px; }
-
-.act-choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.act-choices--types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--a-rule-strong); }
-.act-choice { position: relative; cursor: pointer; transition: background-color .4s var(--a-ease), color .4s var(--a-ease), border-color .4s; }
-.act-choice--type { display: grid; gap: 18px; align-content: space-between; min-height: 116px; padding: 16px 16px 18px; }
-.act-choice--type + .act-choice--type { border-left: 1px solid var(--a-rule-strong); }
-.act-choice__name { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 340; font-size: clamp(1.125rem, 1rem + .6vw, 1.5rem); line-height: 1.12; }
-.act-choice--type:hover { background: rgba(30, 28, 25, .04); }
-.act-choice--type.is-on { background: var(--a-ink); color: var(--a-paper); }
-.act-choice--type.is-on .a-index { color: var(--a-bronze-light); }
-.act-choice--chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--a-rule-strong); font-size: var(--a-fs-small); }
-.act-choice--chip:hover { border-color: var(--a-fg); }
-.act-choice--chip.is-on { background: var(--a-ink); border-color: var(--a-ink); color: var(--a-paper); }
-.act-choice:has(input:focus-visible) { outline: 2px solid var(--a-accent); outline-offset: 3px; }
+.a-act-gym__main::before {
+    content: '';
+    position: absolute;
+    top: -20px;
+    right: -20px;
+    width: 56%;
+    height: 50%;
+    border: 1px solid var(--a-gold);
+    z-index: -1;
+}
+.a-act-gym__side {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 46%;
+    max-width: 240px;
+    aspect-ratio: 4 / 5;
+    border: 10px solid var(--a-ivory);
+    background: var(--a-ivory-deep);
+    box-shadow: var(--a-shadow-soft);
+}
+.a-act-gym img,
+.a-act-showcase img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.a-act-gym { isolation: isolate; }
 @media (max-width: 639px) {
-    /* Phones: the three court types as a list (long Macedonian names need the width) */
-    .act-choices--types { grid-template-columns: 1fr; }
-    .act-choice--type { grid-template-columns: auto 1fr; align-items: baseline; gap: 14px; min-height: 60px; padding: 16px 16px; }
-    .act-choice--type + .act-choice--type { border-left: 0; border-top: 1px solid var(--a-rule-strong); }
+    .a-act-gym__main::before { top: -12px; right: -10px; }
+    .a-act-gym__side { border-width: 6px; }
 }
-
-.act-rates { display: grid; gap: 10px; padding: 18px 20px; background: rgba(30, 28, 25, .04); }
-.act-rates ul { display: flex; flex-wrap: wrap; gap: 6px 28px; }
-.act-rates li { display: flex; align-items: baseline; gap: 10px; }
-.act-rates .a-num { font-size: 1.25rem; }
-
-.act-date { max-width: 360px; }
-.act-hint { margin-top: -6px; }
-.act-slots-block { display: grid; gap: 12px; }
-.act-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
-.act-slot {
-    min-height: 48px; padding: 0 6px; border: 1px solid var(--a-rule-strong); color: var(--a-fg); cursor: pointer;
-    font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 340; font-size: 1.125rem; font-variant-numeric: tabular-nums lining-nums;
-    transition: background-color .35s var(--a-ease), color .35s, border-color .35s;
+.a-act-showcase {
+    display: flex;
+    gap: 16px;
+    margin: 0 calc(-1 * var(--a-gutter)) clamp(48px, 6vw, 80px);
+    padding-inline: var(--a-gutter);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
 }
-.act-slot:hover { border-color: var(--a-fg); }
-.act-slot.is-on { background: var(--a-ink); color: var(--a-paper); border-color: var(--a-ink); }
-@media (max-width: 479px) { .act-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
-.act-loading { display: flex; align-items: center; gap: 14px; min-height: 48px; }
-.act-loading__line { position: relative; width: 64px; height: 1px; overflow: hidden; background: var(--a-rule); }
-.act-loading__line::after { content: ''; position: absolute; inset: 0; background: var(--a-fg); transform: translateX(-100%); animation: act-load 1.2s var(--a-ease-in-out) infinite; }
-@keyframes act-load { to { transform: translateX(100%); } }
-
-.act-ticket { display: grid; gap: 16px; padding: clamp(20px, 2.4vw, 32px); background: var(--a-paper); border-left: 2px solid var(--a-accent); }
-.act-ticket__head { display: grid; gap: 4px; }
-.act-ticket__time { font-size: clamp(2rem, 1.6rem + 1.6vw, 3rem); line-height: 1.05; margin-top: 4px; }
-.act-ticket__lines { display: grid; border-top: 1px solid var(--a-rule); }
-.act-ticket__lines > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--a-rule); font-size: var(--a-fs-small); }
-.act-ticket__lines dt { color: var(--a-fg-muted); }
-.act-ticket__lines .is-total { border-bottom: 0; padding-top: 14px; font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 340; font-size: 1.375rem; }
-.act-ticket__lines .is-total dt { color: var(--a-fg); }
-
-.act-submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 36px; }
-.act-submit__total { display: flex; align-items: baseline; gap: 12px; }
-.act-submit__total .a-num { font-size: 1.5rem; }
-
-/* ---------------- Come visit band ---------------- */
-
-/* ---------------- Spa ---------------- */
-.act-spa__grid { row-gap: 56px; }
-.act-spa__text { display: grid; gap: 22px; align-content: start; }
-.act-spa__title { margin-bottom: 6px; }
-.act-spa__hours { margin-top: 12px; max-width: 26em; }
-.act-spa__media { position: relative; }
-.act-spa__inset { width: 50%; margin: -24% auto 0 0; position: relative; z-index: 1; border: 8px solid var(--a-paper); background: var(--a-paper); }
+.a-act-showcase::-webkit-scrollbar { display: none; }
+.a-act-showcase figure {
+    flex: 0 0 min(64vw, 300px);
+    margin: 0;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--a-ivory-deep);
+    scroll-snap-align: start;
+}
 @media (min-width: 900px) {
-    .act-spa__text { grid-column: 1 / span 5; padding-top: clamp(24px, 4vw, 72px); }
-    .act-spa__media { grid-column: 7 / span 6; }
-    .act-spa__inset { position: absolute; width: 40%; left: -16%; bottom: -10%; margin: 0; border-width: 12px; }
+    .a-act-showcase {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 360px));
+        justify-content: center;
+        gap: 24px;
+        margin-inline: 0;
+        padding-inline: 0;
+        overflow: visible;
+    }
+    .a-act-showcase figure:nth-child(2) { transform: translateY(32px); }
+    .a-act-showcase { padding-bottom: 32px; }
+}
+.a-act-offer li { font-size: 0.9375rem; }
+
+/* booking */
+.a-section.a-act-book { padding-bottom: calc(var(--a-section) * 1.05); }
+.a-act-book__panel :is(h2, h3, h4) { color: var(--a-navy); }
+.a-act-book__panel {
+    background: #fff;
+    color: var(--a-text);
+    box-shadow: 0 50px 90px -50px rgba(0, 0, 0, 0.6);
+    border-top: 2px solid var(--a-gold);
+}
+.a-act-book__ok { padding: clamp(20px, 3vw, 32px) clamp(20px, 4vw, 48px) 0; }
+.a-act-book__grid { display: grid; }
+.a-act-book__form { padding: clamp(24px, 4vw, 48px); min-width: 0; }
+@media (min-width: 1024px) {
+    .a-act-book__grid { grid-template-columns: minmax(0, 1fr) 400px; }
+    .a-act-summary {
+        position: sticky;
+        top: calc(var(--a-header-h) + 24px);
+        align-self: start;
+    }
+}
+.a-act-step { min-width: 0; }
+.a-act-step + .a-act-step {
+    margin-top: 40px;
+    padding-top: 36px;
+    border-top: 1px solid var(--a-line);
+}
+.a-act-step__title {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 26px !important;
+    font-family: var(--a-serif);
+    font-size: var(--a-fs-h4);
+    color: var(--a-navy);
+}
+.a-act-step__title span {
+    font-family: var(--a-sans);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--a-gold-ink);
+}
+.a-act-rates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 14px 16px;
+    background: var(--a-ivory);
+    border-left: 2px solid var(--a-gold);
+    font-size: 0.875rem;
+    color: var(--a-muted);
+}
+.a-act-rates__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--a-navy);
+}
+.a-act-rates__label .a-icon { color: var(--a-gold); }
+.a-act-rates__item {
+    padding: 4px 12px;
+    background: #fff;
+    border: 1px solid var(--a-line);
+    white-space: nowrap;
+}
+.a-act-rates__item strong { font-weight: 600; color: var(--a-navy); }
+.a-act-hint {
+    margin-top: 16px !important;
+    font-size: 0.9375rem;
+    color: var(--a-muted);
+}
+.a-act-times { margin-top: 28px; }
+.a-act-times .a-act-times__until { margin-top: 28px; }
+.a-act-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 8px;
+}
+.a-act-slot {
+    min-height: 46px;
+    padding: 0 6px;
+    border: 1px solid #d8d0c3;
+    border-radius: var(--a-radius);
+    background: #fff;
+    color: var(--a-navy);
+    font: 600 0.9375rem/1 var(--a-sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background 0.35s var(--a-ease), color 0.35s var(--a-ease), border-color 0.35s var(--a-ease);
+}
+.a-act-slot:hover { border-color: var(--a-gold); }
+.a-act-slot.is-active {
+    background: var(--a-navy);
+    border-color: var(--a-navy);
+    color: #fff;
+}
+.a-act-loading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    color: var(--a-muted);
+    font-size: 0.9375rem;
+}
+.a-act-spinner {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--a-line-strong);
+    border-top-color: var(--a-gold);
+    border-radius: 50%;
+    animation: a-act-spin 0.9s linear infinite;
+}
+@keyframes a-act-spin { to { transform: rotate(360deg); } }
+.a-act-summary {
+    padding: clamp(28px, 4vw, 40px);
+    background: var(--a-ivory);
+    border-top: 1px solid var(--a-line);
+}
+@media (min-width: 1024px) {
+    .a-act-summary { border-top: 0; border-left: 1px solid var(--a-line); margin: 0; min-height: 100%; }
+}
+.a-act-summary .a-label { margin-bottom: 12px; }
+.a-act-summary__title {
+    font-size: var(--a-fs-h3);
+    line-height: 1.2;
+}
+.a-act-summary__list {
+    display: grid;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--a-sand);
+}
+.a-act-summary__list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--a-sand);
+    font-size: 0.9375rem;
+}
+.a-act-summary__list span { color: var(--a-muted); }
+.a-act-summary__list strong {
+    font-weight: 600;
+    color: var(--a-navy);
+    text-align: right;
+}
+.a-act-summary__list em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.8125rem;
+    color: var(--a-muted);
+}
+.a-act-summary__lines {
+    display: grid;
+    gap: 6px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    color: var(--a-muted);
+}
+.a-act-summary__lines li { display: flex; justify-content: space-between; gap: 12px; }
+.a-act-summary__total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin: 22px 0 26px !important;
+}
+.a-act-summary__total span {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--a-navy);
+}
+.a-act-summary__total strong {
+    font-family: var(--a-serif);
+    font-weight: 400;
+    font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem);
+    line-height: 1;
+    color: var(--a-gold-ink);
+    white-space: nowrap;
+}
+.a-act-summary__errors { margin-bottom: 20px; }
+.a-act-summary__note {
+    margin-top: 16px !important;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--a-muted);
+    text-align: center;
 }
 
-.act-treat__list { row-gap: 64px; margin-top: clamp(48px, 5vw, 88px); }
-.act-treat__item { display: grid; gap: 14px; align-content: start; }
-.act-treat__img { max-width: 400px; }
+/* spa */
+.a-act-spafeat {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 24px;
+    margin: 36px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.a-act-spafeat li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--a-navy);
+}
+.a-act-spafeat .a-icon { flex: none; color: var(--a-gold); }
+@media (min-width: 1280px) {
+    .a-act-spafeat { max-width: 460px; }
+}
+.a-act-treat {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding-block: var(--a-section);
+    background: var(--a-navy);
+    color: var(--a-on-dark);
+}
+.a-act-treat__media {
+    position: absolute;
+    inset: -8% 0;
+    z-index: -2;
+}
+.a-act-treat__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+}
+.a-act-treat::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgba(8, 15, 26, 0.78) 0%, rgba(8, 15, 26, 0.62) 50%, rgba(8, 15, 26, 0.86) 100%);
+}
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .a-act-treat__media {
+            animation: a-parallax linear both;
+            animation-timeline: view();
+            animation-range: cover 0% cover 100%;
+        }
+    }
+}
+.a-act-treat__grid {
+    display: grid;
+    gap: 16px;
+}
 @media (min-width: 900px) {
-    .act-treat__item { grid-column: span 4; }
-    .act-treat__item:nth-child(2) { margin-top: clamp(48px, 6vw, 112px); }
+    .a-act-treat__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 }
-
-.act-spa-gal { padding-block: var(--a-section); }
-.act-spa-gal__list { display: grid; gap: var(--a-gap); padding-inline: var(--a-gutter); }
-@media (min-width: 769px) {
-    .act-spa-gal__list { grid-template-columns: 1fr 1.15fr 1fr; align-items: end; max-width: var(--a-maxw); margin-inline: auto; }
-    .act-spa-gal__list li:nth-child(1) { margin-bottom: 18%; }
+.a-act-treat__card {
+    padding: clamp(32px, 3.5vw, 48px) clamp(24px, 3vw, 40px);
+    background: rgba(10, 20, 34, 0.62);
+    border: 1px solid rgba(205, 178, 127, 0.32);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: border-color 0.6s var(--a-ease), background 0.6s var(--a-ease);
 }
-@media (max-width: 768px) {
-    .act-spa-gal__list { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 24px; }
-    .act-spa-gal__list li:nth-child(1) { grid-column: 1 / span 4; }
-    .act-spa-gal__list li:nth-child(2) { grid-column: 2 / span 5; }
-    .act-spa-gal__list li:nth-child(3) { grid-column: 1 / span 4; }
+.a-act-treat__card:hover { border-color: rgba(205, 178, 127, 0.7); background: rgba(10, 20, 34, 0.74); }
+.a-act-treat__card .a-icon { color: var(--a-gold-light); }
+.a-act-treat__card h3 {
+    margin-top: 24px !important;
+    font-size: var(--a-fs-h4);
+    line-height: 1.25;
+    color: #fff !important;
 }
-
-.act-spa-cta__grid { row-gap: 32px; align-items: end; }
-.act-spa-cta__title { margin-top: 18px; }
-.act-spa-cta__body { display: grid; gap: 28px; justify-items: start; }
-.act-spa-cta__lines { display: grid; gap: 18px; width: 100%; padding-top: 22px; border-top: 1px solid var(--a-rule); }
-.act-spa-cta__lines dd { margin-top: 4px; overflow-wrap: anywhere; }
-.act-spa-cta__lines a { color: var(--a-fg); }
-@media (min-width: 900px) {
-    .act-spa-cta__head { grid-column: 1 / span 6; }
-    .act-spa-cta__body { grid-column: 8 / span 5; }
+.a-act-treat__card .a-rule { margin: 20px 0; width: 40px; }
+.a-act-treat__card p {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--a-on-dark);
 }
 </style>

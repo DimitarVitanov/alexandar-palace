@@ -1,18 +1,20 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { responsiveImage } from '@/composables/useResponsiveImage';
+// Room page · full-screen hero (the room's own photo, preloaded), overview with the room's facts,
+// a full-height photo rail with lightbox, amenities, a booking call and the other rooms.
+import { ref, computed } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import Layout from '../../Layout.vue';
-import { useB, longestWord } from '../../composables/useB';
-import { vReveal } from '../../directives';
 import PageHero from '../../Components/PageHero.vue';
-import SectionHead from '../../Components/SectionHead.vue';
-import Stat from '../../Components/Stat.vue';
+import SectionTitle from '../../Components/SectionTitle.vue';
 import Rail from '../../Components/Rail.vue';
-import RoomCard from '../../Components/RoomCard.vue';
 import Lightbox from '../../Components/Lightbox.vue';
-import Btn from '../../Components/Btn.vue';
-import Icon from '../../Components/Icon.vue';
+import RoomCard from '../../Components/RoomCard.vue';
+import ClosingCall from '../../Components/ClosingCall.vue';
+import Button from '../../Components/Button.vue';
+import RoomMeta from '../../Components/RoomMeta.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../../reveal';
+import { useB, asset } from '../../lib';
 
 const props = defineProps({
     room: { type: Object, required: true },
@@ -20,161 +22,158 @@ const props = defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, page, site, onlineBooking, comingSoon, L, roomPrice, amenityLabel } = useB();
+const page = usePage();
+const heroImg = useHero();
+const { t, ml, s, onlineBooking, price, roomShort } = useB();
 
-// Same as classic: keep the searched dates/guests when going on to the booking form
+// Keep a search (?check_in=…) on the booking link, like classic
 const bookingHref = computed(() => {
     const query = new URLSearchParams(page.url.split('?')[1] || '');
     query.set('room', props.room.slug);
     return `/booking?${query.toString()}`;
 });
 
-const price = computed(() => roomPrice(props.room));
-const gallery = computed(() => (props.room.gallery_images || []).map((src, i) => ({ src, alt: `${props.room.name} — ${L.value.photo} ${i + 1}` })));
-const lightbox = ref(null);
+const amenityLabels = {
+    wifi: { en: 'Wi-Fi internet', mk: 'Wi-Fi интернет', sr: 'Wi-Fi internet', tr: 'Wi-Fi internet', sq: 'Internet Wi-Fi' },
+    lan: { en: 'LAN connection', mk: 'LAN конекција', sr: 'LAN konekcija', tr: 'LAN bağlantısı', sq: 'Lidhje LAN' },
+    parking: { en: 'Free parking', mk: 'Бесплатен паркинг', sr: 'Besplatan parking', tr: 'Ücretsiz otopark', sq: 'Parking falas' },
+    'smart-tv': { en: 'Smart TV', mk: 'Smart TV', sr: 'Smart TV', tr: 'Akıllı TV', sq: 'TV smart' },
+    'mini-bar': { en: 'Mini bar', mk: 'Мини бар', sr: 'Mini bar', tr: 'Mini bar', sq: 'Minibar' },
+    telephone: { en: 'Telephone', mk: 'Телефон', sr: 'Telefon', tr: 'Telefon', sq: 'Telefon' },
+    spa: { en: 'Spa access', mk: 'Пристап до спа', sr: 'Pristup spa centru', tr: 'Spa erişimi', sq: 'Qasje në spa' },
+    pool: { en: 'Swimming pool', mk: 'Базен', sr: 'Bazen', tr: 'Yüzme havuzu', sq: 'Pishinë' },
+    laundry: { en: 'Laundry service', mk: 'Перење алишта', sr: 'Pranje veša', tr: 'Çamaşır hizmeti', sq: 'Shërbim lavanderie' },
+    fitness: { en: 'Fitness centre', mk: 'Фитнес центар', sr: 'Fitnes centar', tr: 'Fitness merkezi', sq: 'Qendër fitnesi' },
+    'turkish-bath': { en: 'Turkish bath', mk: 'Турска бања', sr: 'Tursko kupatilo', tr: 'Türk hamamı', sq: 'Banjë turke' },
+    'swedish-sauna': { en: 'Swedish sauna', mk: 'Шведска сауна', sr: 'Švedska sauna', tr: 'İsveç saunası', sq: 'Saunë suedeze' },
+    'infrared-sauna': { en: 'Infrared sauna', mk: 'Инфрацрвена сауна', sr: 'Infracrvena sauna', tr: 'Kızılötesi sauna', sq: 'Saunë infra të kuqe' },
+    'steam-room': { en: 'Steam room', mk: 'Парна соба', sr: 'Parno kupatilo', tr: 'Buhar odası', sq: 'Dhomë avulli' },
+    massage: { en: 'Massage', mk: 'Масажа', sr: 'Masaža', tr: 'Masaj', sq: 'Masazh' },
+    'dry-cleaning': { en: 'Dry cleaning', mk: 'Хемиско чистење', sr: 'Hemijsko čišćenje', tr: 'Kuru temizleme', sq: 'Pastrim kimik' },
+    jacuzzi: { en: 'Jacuzzi', mk: 'Џакузи', sr: 'Džakuzi', tr: 'Jakuzi', sq: 'Xhakuzi' },
+    'vip-service': { en: 'VIP service', mk: 'ВИП услуга', sr: 'VIP usluga', tr: 'VIP hizmet', sq: 'Shërbim VIP' },
+    'airport-transfer': { en: 'Airport transfer', mk: 'Аеродромски трансфер', sr: 'Transfer sa aerodroma', tr: 'Havalimanı transferi', sq: 'Transfer nga aeroporti' },
+    'private-dining': { en: 'Private dining', mk: 'Приватна трпезарија', sr: 'Privatna trpezarija', tr: 'Özel yemek', sq: 'Darkë private' },
+};
+const amenities = computed(() => (props.room.amenities || []).map((key) => (amenityLabels[key] ? ml(amenityLabels[key]) : key)));
 
-const amenitiesTitle = computed(() => ml({ en: 'Amenities', mk: 'Удобности', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Pajisje' }));
+const gallery = computed(() => (props.room.gallery_images || []).filter(Boolean));
+const lightbox = ref(null);
+const lightboxImages = computed(() => gallery.value.map((src, i) => ({ src, alt: `${props.room.name} · ${s.value.photo} ${i + 1}` })));
+
+const copy = computed(() => ({
+    overview: ml({ en: 'The room', mk: 'Собата', sr: 'Soba', tr: 'Oda', sq: 'Dhoma' }),
+    size: ml({ en: 'Size', mk: 'Површина', sr: 'Površina', tr: 'Büyüklük', sq: 'Sipërfaqja' }),
+    guests: ml({ en: 'Guests', mk: 'Гости', sr: 'Gosti', tr: 'Misafir', sq: 'Mysafirë' }),
+    bedrooms: ml({ en: 'Bedrooms', mk: 'Спални', sr: 'Spavaće sobe', tr: 'Yatak odası', sq: 'Dhoma gjumi' }),
+    bathrooms: ml({ en: 'Bathrooms', mk: 'Бањи', sr: 'Kupatila', tr: 'Banyo', sq: 'Banjo' }),
+    bed: ml({ en: 'Bed', mk: 'Кревет', sr: 'Krevet', tr: 'Yatak', sq: 'Shtrati' }),
+    view: ml({ en: 'View', mk: 'Поглед', sr: 'Pogled', tr: 'Manzara', sq: 'Pamja' }),
+    upTo: (n) => ml({ en: `Up to ${n}`, mk: `До ${n}`, sr: `Do ${n}`, tr: `${n} kişiye kadar`, sq: `Deri në ${n}` }),
+    galleryTitle: ml({ en: 'A closer look', mk: 'Одблиску', sr: 'Izbliza', tr: 'Yakından', sq: 'Nga afër' }),
+    amenitiesLabel: ml({ en: 'Amenities', mk: 'Опрема', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Pajisjet' }),
+    amenitiesTitle: ml({ en: 'In the room and around it', mk: 'Во собата и околу неа', sr: 'U sobi i oko nje', tr: 'Odada ve çevresinde', sq: 'Në dhomë dhe përreth saj' }),
+    reserve: ml({ en: 'Reserve', mk: 'Резервирајте', sr: 'Rezervišite', tr: 'Rezervasyon', sq: 'Rezervoni' }),
+    bookText: ml({ en: 'Send us your dates and our reservations team will confirm your stay.', mk: 'Испратете ни ги датумите и нашиот тим за резервации ќе го потврди вашиот престој.', sr: 'Pošaljite nam datume i naš tim za rezervacije će potvrditi vaš boravak.', tr: 'Tarihlerinizi gönderin, rezervasyon ekibimiz konaklamanızı onaylasın.', sq: 'Na dërgoni datat dhe ekipi ynë i rezervimeve do ta konfirmojë qëndrimin tuaj.' }),
+    otherLabel: ml({ en: 'More options', mk: 'Повеќе опции', sr: 'Više opcija', tr: 'Diğer seçenekler', sq: 'Më shumë mundësi' }),
+    otherTitle: ml({ en: 'Other rooms & suites', mk: 'Други соби и апартмани', sr: 'Druge sobe i apartmani', tr: 'Diğer oda ve süitler', sq: 'Dhoma dhe suita të tjera' }),
+}));
+
+const facts = computed(() => [
+    props.room.square_meters ? { label: copy.value.size, value: `${props.room.square_meters} m²` } : null,
+    props.room.max_guests ? { label: copy.value.guests, value: copy.value.upTo(props.room.max_guests) } : null,
+    props.room.bedrooms ? { label: copy.value.bedrooms, value: props.room.bedrooms } : null,
+    props.room.bathrooms ? { label: copy.value.bathrooms, value: props.room.bathrooms } : null,
+    props.room.bed_type ? { label: copy.value.bed, value: props.room.bed_type } : null,
+    props.room.view_type ? { label: copy.value.view, value: props.room.view_type } : null,
+].filter(Boolean));
+
+const closingImage = computed(() => gallery.value.find((g) => g !== props.room.featured_image) || props.room.featured_image);
+const related = computed(() => props.relatedRooms.slice(0, 3));
 </script>
 
 <template>
     <Layout
-        :title="seo.title"
-        :description="seo.description"
-        :keywords="seo.keywords"
-        :image="seo.image"
-        :canonical="seo.canonical"
-        :schema="seo.schema"
-        :alternateUrls="seo.alternateUrls"
-        :hideBookingSection="true"
+        :title="seo.title" :description="seo.description" :keywords="seo.keywords" :image="seo.image"
+        :canonical="seo.canonical" :schema="seo.schema" :alternate-urls="seo.alternateUrls"
+        hide-booking-section
     >
-        <PageHero :image="room.featured_image" :alt="room.name" :title="room.name" :eyebrow="t('home.rooms_title')" :lead="room.short_description" size="tall">
-            <div class="b-hero__actions">
-                <Btn v-if="onlineBooking" :href="bookingHref" external size="lg" :label="ml({ en: 'Book This Room', mk: 'Резервирај', sr: 'Rezerviši Ovu Sobu', tr: 'Bu Odayı Rezerve Et', sq: 'Rezervo Këtë Dhomë' })" />
-                <Btn v-else href="/contacts" size="lg" :label="L.enquire" />
-                <button v-if="gallery.length" type="button" class="b-textlink" @click="lightbox = 0"><span>{{ L.openGallery }}</span><Icon name="expand" /></button>
-            </div>
+        <PageHero :image="heroImg(asset(room.featured_image))" :alt="room.name" :title="room.name"
+                  :text="`${s.from} €${price(room)} / ${s.night}`">
+            <template #label><RoomMeta :room="room" /></template>
+            <Button :href="onlineBooking ? bookingHref : '/contacts'" :native="onlineBooking" variant="sand">{{ onlineBooking ? s.bookRoom : s.sendEnquiry }}</Button>
         </PageHero>
 
         <!-- Overview -->
-        <section class="b-section b-section--after-hero b-tone-night">
-            <div class="b-wrap b-grid b-room-over">
-                <div class="b-room-over__aside">
-                    <Link href="/rooms" class="b-textlink b-room-over__back"><Icon name="arrow-left" /><span>{{ t('home.rooms_title') }}</span></Link>
-                    <p v-if="price" class="b-room-over__price"><span class="b-label b-muted">{{ L.from }}</span><span class="b-num">{{ price }}</span><span class="b-label b-muted">{{ L.perNight }}</span></p>
-                    <div class="b-feature__actions">
-                        <Btn v-if="onlineBooking" :href="bookingHref" external :label="ml({ en: 'Book This Room', mk: 'Резервирај', sr: 'Rezerviši Ovu Sobu', tr: 'Bu Odayı Rezerve Et', sq: 'Rezervo Këtë Dhomë' })" />
-                        <Btn v-else href="/contacts" :label="L.enquire" />
-                        <Btn v-if="site.contact?.phone_href" :href="site.contact.phone_href" variant="ghost" icon="phone" :label="L.call" :aria-label="`${L.call}: ${site.contact.phone}`" />
-                    </div>
-                    <p v-if="!onlineBooking" class="b-muted" style="font-size: 0.9375rem">{{ comingSoon.title }}</p>
+        <section class="b-section" aria-labelledby="b-room-overview">
+            <div class="b-container b-roomintro">
+                <div v-reveal class="b-roomintro__main b-stagger">
+                    <h2 id="b-room-overview" class="b-label">{{ copy.overview }}</h2>
+                    <p v-if="roomShort(room)" class="b-roomintro__lead">{{ roomShort(room) }}</p>
+                    <span class="b-rule" aria-hidden="true"></span>
+                    <div class="b-prose" v-html="room.description"></div>
                 </div>
-                <div class="b-room-over__main">
-                    <div v-reveal class="b-prose" v-html="room.description"></div>
-                    <div class="b-stats" style="--cols: 4; --stat-size: clamp(2.2rem, 3.6vw, 3.8rem); margin-top: clamp(40px, 5vw, 72px)">
-                        <Stat v-if="room.square_meters" :value="room.square_meters" suffix="m²" :label="L.size" />
-                        <Stat v-if="room.max_guests" :value="room.max_guests" :label="L.guests" />
-                        <Stat v-if="room.bedrooms" :value="room.bedrooms" :label="L.bedrooms" />
-                        <Stat v-if="room.bathrooms" :value="room.bathrooms" :label="L.bathrooms" />
-                    </div>
-                    <dl class="b-specs" style="--cols: 2">
-                        <div v-if="room.bed_type"><dt class="b-label">{{ L.bed }}</dt><dd>{{ room.bed_type }}</dd></div>
-                        <div v-if="room.view_type"><dt class="b-label">{{ L.view }}</dt><dd>{{ room.view_type }}</dd></div>
-                        <div v-if="site.hotel?.checkin_time"><dt class="b-label">{{ L.checkIn }}</dt><dd class="b-num">{{ site.hotel.checkin_time }}</dd></div>
-                        <div v-if="site.hotel?.checkout_time"><dt class="b-label">{{ L.checkOut }}</dt><dd class="b-num">{{ site.hotel.checkout_time }}</dd></div>
+                <aside v-reveal="{ delay: 150 }" class="b-roomintro__aside b-reveal">
+                    <dl class="b-specs">
+                        <div v-for="fact in facts" :key="fact.label">
+                            <dt>{{ fact.label }}</dt>
+                            <dd>{{ fact.value }}</dd>
+                        </div>
                     </dl>
-                </div>
+                    <p class="b-roomintro__price">{{ s.from }} <strong>€{{ price(room) }}</strong> / {{ s.night }}</p>
+                    <Button v-if="onlineBooking" :href="bookingHref" native variant="sand" block>{{ s.bookRoom }}</Button>
+                    <Button v-else href="/contacts" variant="sand" block>{{ s.sendEnquiry }}</Button>
+                </aside>
             </div>
         </section>
 
-        <!-- Gallery -->
-        <section v-if="gallery.length" class="b-section b-tone-night" style="padding-top: 0" :aria-label="L.openGallery">
-            <div class="b-wrap">
-                <SectionHead :title="ml({ en: 'Gallery', mk: 'Галерија', sr: 'Galerija', tr: 'Galeri', sq: 'Galeria' })" />
+        <!-- Photos -->
+        <section v-if="gallery.length" class="b-section b-section--top-0" aria-labelledby="b-room-gallery">
+            <div class="b-container" style="margin-bottom: clamp(32px, 4vw, 56px)">
+                <SectionTitle id="b-room-gallery" :label="s.gallery" :title="copy.galleryTitle" :rule="false" />
             </div>
-            <Rail :label="ml({ en: 'Gallery', mk: 'Галерија', sr: 'Galerija', tr: 'Galeri', sq: 'Galeria' })" item-width="min(82%, 560px)">
-                <li v-for="(image, i) in gallery" :key="image.src" class="b-gal__item" :class="{ 'b-gal__item--tall': i % 3 === 1 }">
-                    <button type="button" class="b-gal__btn" :aria-label="`${L.openGallery}: ${image.alt}`" @click="lightbox = i">
-                        <img v-defer loading="lazy" decoding="async" v-bind="responsiveImage(image.src, '(min-width: 1024px) 40vw, 82vw')" :alt="image.alt" width="800" height="600">
-                        <span class="b-gal__zoom"><Icon name="expand" /></span>
+            <Rail :label="`${room.name} · ${s.gallery}`">
+                <li v-for="(image, i) in gallery" :key="image" class="b-photo">
+                    <button type="button" class="b-photo__btn" :aria-label="`${s.openPhoto} ${i + 1}`" @click="lightbox = i">
+                        <img v-defer :src="asset(image)" :alt="`${room.name} · ${s.photo} ${i + 1}`" width="1500" height="1000" loading="lazy" decoding="async">
                     </button>
                 </li>
             </Rail>
+            <Lightbox v-model:index="lightbox" :images="lightboxImages" />
         </section>
 
         <!-- Amenities -->
-        <section v-if="room.amenities?.length" class="b-section b-tone-bone">
-            <div class="b-wrap">
-                <SectionHead :title="amenitiesTitle" />
-                <ol class="b-amen">
-                    <li v-for="(a, i) in room.amenities" :key="a" v-reveal :style="{ '--d': i % 4 }">
-                        <Icon name="check" class="b-amen__icon" />
-                        <span>{{ amenityLabel(a) }}</span>
-                    </li>
-                </ol>
+        <section v-if="amenities.length" class="b-section b-section--coal" aria-labelledby="b-room-amenities">
+            <div class="b-container">
+                <SectionTitle id="b-room-amenities" :label="copy.amenitiesLabel" :title="copy.amenitiesTitle" />
+                <ul v-reveal class="b-amenities b-stagger">
+                    <li v-for="item in amenities" :key="item">{{ item }}</li>
+                </ul>
             </div>
         </section>
 
-        <!-- Book this room -->
-        <section class="b-cta b-tone-sun" aria-labelledby="b-room-cta">
-            <div class="b-wrap b-cta__inner">
-                <div class="b-cq">
-                    <h2 id="b-room-cta" v-reveal class="b-cta__title" :style="{ '--word': longestWord(room.name) }">{{ room.name }}</h2>
-                    <p v-if="price" class="b-room-cta__price">{{ L.from }} {{ price }} {{ L.perNight }}</p>
+        <!-- Book -->
+        <ClosingCall :image="closingImage" :alt="room.name" :label="copy.reserve" :title="room.name" :text="copy.bookText" :contacts="!onlineBooking">
+            <div class="b-actions b-actions--center">
+                <Button v-if="onlineBooking" :href="bookingHref" native variant="sand">{{ s.bookRoom }}</Button>
+                <Button v-else href="/contacts" variant="sand">{{ s.sendEnquiry }}</Button>
+                <Button href="/rooms" variant="link">{{ t('home.view_all_rooms') }}</Button>
+            </div>
+        </ClosingCall>
+
+        <!-- Other rooms -->
+        <section v-if="related.length" class="b-section" aria-labelledby="b-room-other">
+            <div class="b-container">
+                <div class="b-actions" style="justify-content: space-between; align-items: flex-end; margin-bottom: clamp(40px, 5vw, 72px)">
+                    <SectionTitle id="b-room-other" :label="copy.otherLabel" :title="copy.otherTitle" :rule="false" />
+                    <Button href="/rooms" variant="link">{{ s.viewAll }}</Button>
                 </div>
-                <div class="b-cta__side">
-                    <p v-if="!onlineBooking" class="b-cta__facts" style="max-width: 40ch">{{ comingSoon.text }}</p>
-                    <div class="b-cta__actions">
-                        <Btn v-if="onlineBooking" :href="bookingHref" external size="lg" :label="ml({ en: 'Book This Room', mk: 'Резервирај', sr: 'Rezerviši Ovu Sobu', tr: 'Bu Odayı Rezerve Et', sq: 'Rezervo Këtë Dhomë' })" />
-                        <Btn v-else-if="site.contact?.phone_href" :href="site.contact.phone_href" icon="phone" size="lg" :label="site.contact.phone" :aria-label="`${L.call}: ${site.contact.phone}`" />
-                        <Btn v-if="onlineBooking && site.contact?.phone_href" :href="site.contact.phone_href" variant="ghost" icon="phone" size="lg" :label="site.contact.phone" />
-                        <Btn v-if="!onlineBooking" href="/contacts" variant="ghost" size="lg" :label="L.enquire" />
+                <div class="b-cards">
+                    <div v-for="(r, i) in related" :key="r.id" v-reveal="{ delay: i * 120 }" class="b-reveal">
+                        <RoomCard :room="r" />
                     </div>
                 </div>
             </div>
         </section>
-
-        <!-- Other rooms -->
-        <section v-if="relatedRooms.length" class="b-section b-tone-night">
-            <div class="b-wrap">
-                <SectionHead :title="ml({ en: 'Other Rooms & Suites', mk: 'Други Соби и Апартмани', sr: 'Druge Sobe i Apartmani', tr: 'Diğer Oda ve Süitler', sq: 'Dhoma dhe Suita të Tjera' })">
-                    <template #aside><Link href="/rooms" class="b-textlink"><span>{{ t('home.view_all_rooms') }}</span><Icon name="arrow-right" /></Link></template>
-                </SectionHead>
-            </div>
-            <Rail :label="ml({ en: 'Other Rooms & Suites', mk: 'Други Соби и Апартмани', sr: 'Druge Sobe i Apartmani', tr: 'Diğer Oda ve Süitler', sq: 'Dhoma dhe Suita të Tjera' })" item-width="min(80%, 400px)">
-                <li v-for="(related, i) in relatedRooms" :key="related.id"><RoomCard :room="related" :index="i + 1" /></li>
-            </Rail>
-        </section>
-
-        <Lightbox v-model="lightbox" :images="gallery" />
     </Layout>
 </template>
-
-<style>
-.b-room-over { row-gap: clamp(32px, 5vw, 56px); }
-.b-room-over__aside { display: grid; gap: 22px; justify-items: start; align-content: start; }
-.b-room-over__price { display: grid; gap: 6px; }
-.b-room-over__price .b-num { font-family: var(--b-font-display); font-size: clamp(2.6rem, 4.6vw, 4.6rem); font-weight: 400; letter-spacing: -0.05em; line-height: 0.9; color: var(--b-fg); }
-.b-room-over__back { font-size: 0.9375rem; color: var(--b-fg-muted); }
-.b-room-cta__price { margin-top: 14px; font-size: 1.0625rem; color: var(--b-fg-soft); }
-.b-amen__icon { width: 20px; height: 20px; color: var(--b-ink-muted); }
-@media (min-width: 1024px) {
-    .b-room-over__aside { grid-column: 1 / span 4; position: sticky; top: calc(var(--b-header-h) + 32px); align-self: start; }
-    .b-room-over__main { grid-column: 6 / -1; }
-}
-.b-gal__btn { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--b-r); background: var(--b-concrete); cursor: zoom-in; }
-.b-gal__item--tall .b-gal__btn { aspect-ratio: 4 / 3; }
-@media (min-width: 1024px) { .b-gal__item--tall .b-gal__btn { aspect-ratio: 3 / 3.4; } .b-gal__item--tall { flex-basis: min(60%, 420px) !important; } }
-.b-gal__btn img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out); }
-.b-gal__zoom { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--b-bone); color: var(--b-night); transition: background-color var(--b-dur) var(--b-ease), transform var(--b-dur) var(--b-ease); }
-.b-gal__zoom svg { width: 18px; height: 18px; }
-@media (hover: hover) {
-    .b-gal__btn:hover img { transform: scale(1.05); }
-    .b-gal__btn:hover .b-gal__zoom { background: var(--b-sun); transform: scale(1.08); }
-}
-.b-rail > .b-gal__item { align-self: end; }
-
-.b-amen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--b-line); }
-@media (min-width: 768px) { .b-amen { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1280px) { .b-amen { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.b-amen li { display: grid; gap: 14px; align-content: space-between; min-height: clamp(110px, 10vw, 150px); padding: 18px 16px 20px 0; border-bottom: 1px solid var(--b-line); font-family: var(--b-font-display); font-size: clamp(1rem, 1.4vw, 1.3rem); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
-</style>

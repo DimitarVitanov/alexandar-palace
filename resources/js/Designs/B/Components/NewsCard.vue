@@ -1,97 +1,87 @@
 <script setup>
-// News post card (News/Index grid, related posts on News/Show). The whole card is one link.
-// `feature` = the large lead story layout (photo beside the text from 1024px).
-//   <NewsCard :post="post" :index="2" />
-//   <NewsCard :post="first" feature title-tag="h2" />
+// News card (News index, related news): photo 3:2, date · category, title, excerpt, "Read more".
+// A record still pointing to a theme demo file gets a library photo instead (media.js).
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { responsiveImage } from '@/composables/useResponsiveImage';
-import { useB } from '../composables/useB';
-import { formatDate, isoDate } from '../composables/dates';
-import { vReveal } from '../directives';
-import Icon from './Icon.vue';
-import SunMark from './SunMark.vue';
+import Frame from './Frame.vue';
+import { useB } from '../lib';
+import { photoOr, formatDate, isoDate, localized } from '../media';
 
 const props = defineProps({
     post: { type: Object, required: true },
-    index: { type: Number, default: 0 },
-    feature: { type: Boolean, default: false },
-    titleTag: { type: String, default: 'h3' },
-    delay: { type: Number, default: 0 },
+    level: { type: Number, default: 3 },
 });
-
-const { locale, L } = useB();
-const text = (value) => (value && typeof value === 'object' ? value[locale.value] || value.en || '' : value || '');
-const title = computed(() => text(props.post.title));
-const excerpt = computed(() => text(props.post.excerpt));
-const date = computed(() => formatDate(props.post.published_at, locale.value));
-const sizes = computed(() => (props.feature ? '(min-width: 1024px) 58vw, 100vw' : '(min-width: 1024px) 31vw, (min-width: 768px) 46vw, 100vw'));
-const image = computed(() => {
-    const p = String(props.post.featured_image || '');
-    if (!p) return null;
-    return /^(https?:)?\/\//.test(p) ? { src: p } : responsiveImage(p, sizes.value);
-});
+const { t, locale } = useB();
+const title = computed(() => localized(props.post.title, locale.value));
+const excerpt = computed(() => localized(props.post.excerpt, locale.value));
 </script>
 
 <template>
-    <article v-reveal :style="{ '--d': delay }" class="b-news" :class="{ 'b-news--feature': feature }">
-        <Link :href="`/news/${post.slug}`" class="b-news__link">
-            <span class="b-news__media">
-                <img v-if="image" v-defer loading="lazy" decoding="async" v-bind="image" alt="" width="800" height="533">
-                <SunMark v-else class="b-news__ph" />
-                <span v-if="post.category" class="b-chip b-chip--glass b-news__cat">{{ post.category }}</span>
-            </span>
-            <span class="b-news__body">
-                <span class="b-news__meta b-label">
-                    <time v-if="date" :datetime="isoDate(post.published_at)">{{ date }}</time>
-                </span>
-                <component :is="titleTag" class="b-news__title">{{ title }}</component>
-                <span v-if="excerpt" class="b-news__excerpt">{{ excerpt }}</span>
-                <span class="b-more">{{ L.readMore }} <Icon name="arrow-right" class="b-more__icon" /></span>
-            </span>
-        </Link>
-    </article>
+    <Link :href="`/news/${post.slug}`" class="b-newscard">
+        <Frame :src="photoOr(post.featured_image, post.id)" alt="" ratio="3 / 2" sizes="(min-width: 768px) 32vw, 100vw" />
+        <div class="b-newscard__body">
+            <p class="b-label">
+                <time v-if="post.published_at" :datetime="isoDate(post.published_at)">{{ formatDate(post.published_at, locale) }}</time>
+                <template v-if="post.category"><span v-if="post.published_at" aria-hidden="true"> · </span>{{ post.category }}</template>
+            </p>
+            <component :is="`h${level}`" class="b-newscard__title">{{ title }}</component>
+            <p v-if="excerpt" class="b-newscard__excerpt">{{ excerpt }}</p>
+            <span class="b-link b-newscard__more" aria-hidden="true">{{ t('home.read_more') }}</span>
+        </div>
+    </Link>
 </template>
 
 <style>
-/* Grid of cards (News/Index, related posts): 1 → 2 → 3 columns, the middle column dropped */
-.b-news-grid { display: grid; gap: clamp(48px, 6vw, 72px) var(--b-gap); }
-@media (min-width: 768px) { .b-news-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(20px, 2.4vw, 36px); } }
-@media (min-width: 1024px) {
-    .b-news-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .b-news-grid > :nth-child(3n + 2) { margin-top: clamp(40px, 5vw, 88px); }
-    /* exactly two cards: two wide columns */
-    .b-news-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 4vw, 72px); }
+.b-site .b-newscard {
+    display: block;
 }
-
-.b-news__link { display: grid; gap: clamp(16px, 1.8vw, 24px); align-content: start; height: 100%; }
-.b-news__media { position: relative; display: block; aspect-ratio: 3 / 2; overflow: hidden; border-radius: var(--b-r); background: var(--b-surface); }
-.b-news__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out); }
-.b-news__ph { position: absolute; inset: 50% auto auto 50%; width: 64px; translate: -50% -50%; color: var(--b-line-strong); }
-.b-news__cat { position: absolute; left: 12px; top: 12px; }
-.b-news__body { display: grid; gap: 12px; justify-items: start; align-content: start; }
-.b-news__meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--b-fg-muted); }
-.b-news__title {
-    font-family: var(--b-font-display);
-    font-size: clamp(1.25rem, 1.8vw, 1.7rem);
-    font-weight: 500;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
+.b-site .b-newscard .b-frame img {
+    transition: transform 1.6s var(--b-ease);
+}
+.b-site .b-newscard:hover .b-frame img {
+    transform: scale(1.04);
+}
+.b-site .b-newscard__body {
+    padding-top: 24px;
+}
+.b-site .b-newscard__title {
+    margin: 12px 0 10px;
+    font-size: var(--b-fs-h3);
+    font-weight: 300;
+    line-height: 1.35;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     text-wrap: balance;
-    transition: color var(--b-dur-fast) var(--b-ease);
+    transition: color var(--b-t1) var(--b-ease);
 }
-.b-news__excerpt { max-width: 46ch; color: var(--b-fg-soft); font-size: 0.9375rem; line-height: 1.55; }
-.b-news .b-more { margin-top: 6px; }
-@media (hover: hover) {
-    .b-news__link:hover .b-news__media img { transform: scale(1.05); }
-    .b-news__link:hover .b-more__icon { background: var(--b-accent); color: var(--b-on-accent); border-color: var(--b-accent); transform: rotate(-45deg); }
+.b-site .b-newscard:hover .b-newscard__title {
+    color: var(--b-sand);
 }
-
-/* Lead story */
-@media (min-width: 1024px) {
-    .b-news--feature .b-news__link { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(32px, 4vw, 72px); align-items: end; }
+.b-site .b-newscard__excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--b-ink-2);
 }
-.b-news--feature .b-news__media { aspect-ratio: 16 / 10; border-radius: var(--b-r-lg); }
-.b-news--feature .b-news__title { font-size: var(--b-fs-h2); line-height: 1.02; letter-spacing: -0.04em; }
-.b-news--feature .b-news__excerpt { font-size: var(--b-fs-lead); line-height: 1.5; }
+.b-site .b-newscard__more {
+    margin-top: 14px;
+}
+.b-site .b-newscard:hover .b-newscard__more {
+    color: var(--b-sand);
+}
+.b-site .b-newscard:hover .b-newscard__more::after {
+    width: 64px;
+}
+.b-site .b-newsgrid {
+    margin-top: clamp(40px, 5vw, 72px);
+}
+@media (min-width: 768px) {
+    .b-site .b-newsgrid--2 {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 56px clamp(24px, 3vw, 48px);
+    }
+}
 </style>

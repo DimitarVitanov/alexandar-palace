@@ -1,27 +1,30 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+// Celebrations · full-screen hero (the banquet hall set for a wedding), a short statement, a full-bleed
+// wall of celebrations (400px originals, never enlarged), what every wedding package includes in a
+// framed card, three short promises and the enquiry form (POST /celebrations/contact, same fields and
+// honeypot as classic).
+import { ref, computed } from 'vue';
+import { useForm, usePage } from '@inertiajs/vue3';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
 import Layout from '../Layout.vue';
-import { useB } from '../composables/useB';
-import { vReveal, vCount } from '../directives';
 import PageHero from '../Components/PageHero.vue';
-import SectionHead from '../Components/SectionHead.vue';
-import RevealText from '../Components/RevealText.vue';
-import VenueGallery from '../Components/VenueGallery.vue';
-import EnquiryBand from '../Components/EnquiryBand.vue';
+import SectionTitle from '../Components/SectionTitle.vue';
+import PhotoStrip from '../Components/PhotoStrip.vue';
 import Field from '../Components/Field.vue';
-import Btn from '../Components/Btn.vue';
-import Icon from '../Components/Icon.vue';
+import Button from '../Components/Button.vue';
+import { useHero } from '@/composables/useResponsiveImage';
+import { vReveal } from '../reveal';
+import { useB, asset } from '../lib';
 
 defineProps({
     seo: { type: Object, default: () => ({}) },
 });
 
-const { t, ml, page, site, L } = useB();
-const c = (key) => t(`celebrations.${key}`);
+const inertiaPage = usePage();
+const heroImg = useHero();
+const { t, ml, s, site } = useB();
 
-// Same route, fields and honeypot as classic
+// Enquiry: same route, fields and honeypot as classic
 const form = useForm({
     website: '', // honeypot (see Honeypot.vue)
     name: '',
@@ -32,252 +35,265 @@ const form = useForm({
     event_type: '',
     message: '',
 });
-const showSuccess = ref(false);
-const successMessage = ref('');
+const sent = ref('');
 const submit = () => {
     form.post('/celebrations/contact', {
         preserveScroll: true,
         onSuccess: () => {
             form.reset();
-            showSuccess.value = true;
-            successMessage.value = page.props.flash?.success || c('success_message');
-            setTimeout(() => { showSuccess.value = false; }, 10000);
+            sent.value = inertiaPage.props.flash?.success || t('celebrations.success_message');
+            setTimeout(() => { sent.value = ''; }, 10000);
         },
     });
 };
+const err = (key) => form.errors[key] || '';
 
 const eventTypes = [
-    { value: 'wedding', key: 'wedding' },
-    { value: 'anniversary', key: 'anniversary' },
-    { value: 'birthday', key: 'birthday' },
-    { value: 'corporate', key: 'corporate_event' },
-    { value: 'other', key: 'other' },
+    { value: 'wedding', labelKey: 'wedding' },
+    { value: 'anniversary', labelKey: 'anniversary' },
+    { value: 'birthday', labelKey: 'birthday' },
+    { value: 'corporate', labelKey: 'corporate_event' },
+    { value: 'other', labelKey: 'other' },
 ];
 
-// Classic's included services, with line glyphs
-const included = computed(() => [
-    { key: 'sparkling_wine', glyph: '<path d="M6.8 3h4.4l-.5 4.8a1.7 1.7 0 0 1-3.4 0z"/><path d="M9 9.6V19M6.5 19h5"/><path d="M13.3 3h4.4l-.5 4.8a1.7 1.7 0 0 1-3.4 0z"/><path d="M15.5 9.6V19M13 19h5"/><path d="M12.2 1.6l.3.9M10.4 2.2l.5.6M14 2.2l-.5.6"/>' },
-    { key: 'flower_arrangements', glyph: '<circle cx="12" cy="8" r="2.1"/><path d="M12 5.9c0-2 1.3-3 2.5-2.6 1.3.5 1.2 2.3-.6 3.1M12 5.9c0-2-1.3-3-2.5-2.6-1.3.5-1.2 2.3.6 3.1M14 8.6c1.9.6 2.5 2 1.8 3.1-.8 1-2.5.6-2.9-1.2M10 8.6c-1.9.6-2.5 2-1.8 3.1.8 1 2.5.6 2.9-1.2"/><path d="M12 10.1V21M12 17.2c-2.4 0-3.9-1.4-4.4-3.4M12 15.6c2 0 3.4-1 3.9-2.7"/>' },
-    { key: 'brides_cake', glyph: '<path d="M5 20.5v-7h14v7M3.5 20.5h17"/><path d="M5 16.2c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M8 13.5V9.6h8v3.9M12 9.6V6.8"/><path d="M12 3.2c.9 1 .9 2.1 0 3.2-.9-1.1-.9-2.2 0-3.2z"/>' },
-    { key: 'chair_covers', glyph: '<path d="M7.6 3h8.8l-.5 8.6H8.1z"/><path d="M6 11.6h12v3.2H6zM7.4 14.8l-1 6.2M16.6 14.8l1 6.2"/><path d="M12 7.2l-2.3-1.4v2.8zM12 7.2l2.3-1.4v2.8z"/>' },
-    { key: 'candles', glyph: '<path d="M7.6 21v-9.6h3.2V21M13.2 21V8.4h3.2V21M5.5 21h13"/><path d="M9.2 9.6c-.8-.8-.8-1.7 0-2.7.8 1 .8 1.9 0 2.7zM14.8 6.6c-.8-.8-.8-1.7 0-2.7.8 1 .8 1.9 0 2.7z"/>' },
+const copy = computed(() => ({
+    heroLabel: ml({ en: 'Banquet hall', mk: 'Банкетна сала', sr: 'Banket sala', tr: 'Balo salonu', sq: 'Salla e banketeve' }),
+    heroTitle: ml({ en: 'Weddings & Celebrations', mk: 'Свадби и прослави', sr: 'Venčanja i proslave', tr: 'Düğünler ve Kutlamalar', sq: 'Dasma dhe festime' }),
+    heroText: ml({
+        en: 'A banquet hall for up to 750 guests, prepared for your day.',
+        mk: 'Банкетна сала за до 750 гости, подготвена за вашиот ден.',
+        sr: 'Banket sala za do 750 gostiju, pripremljena za vaš dan.',
+        tr: '750 misafire kadar, sizin gününüz için hazırlanan bir balo salonu.',
+        sq: 'Një sallë banketesh për deri në 750 të ftuar, e përgatitur për ditën tuaj.',
+    }),
+    heroAlt: ml({ en: 'The banquet hall set for a wedding, with round tables and evening light', mk: 'Банкетната сала подготвена за свадба, со тркалезни маси и вечерно светло', sr: 'Banket sala postavljena za venčanje, sa okruglim stolovima i večernjim svetlom', tr: 'Yuvarlak masalar ve akşam ışığıyla düğüne hazırlanmış balo salonu', sq: 'Salla e banketeve e shtruar për një dasmë, me tryeza të rrumbullakëta dhe dritë mbrëmjeje' }),
+    introLabel: ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' }),
+    statement: [
+        ml({ en: 'Celebrate', mk: 'Прославете', sr: 'Proslavite', tr: 'Şehir Parkı’nın yanında', sq: 'Festoni' }),
+        ml({ en: 'beside the city park', mk: 'покрај Градскиот парк', sr: 'pored Gradskog parka', tr: 'kutlayın', sq: 'pranë Parkut të Qytetit' }),
+    ],
+    intro: ml({
+        en: 'Weddings, anniversaries, birthdays and company events for up to 750 guests. Our events team plans the hall, the menu and the details with you.',
+        mk: 'Свадби, годишнини, родендени и корпоративни настани за до 750 гости. Нашиот тим за настани заедно со вас ги планира салата, менито и деталите.',
+        sr: 'Venčanja, godišnjice, rođendani i korporativni događaji za do 750 gostiju. Naš tim za događaje sa vama planira salu, meni i detalje.',
+        tr: '750 misafire kadar düğünler, yıl dönümleri, doğum günleri ve şirket etkinlikleri. Etkinlik ekibimiz salonu, menüyü ve ayrıntıları sizinle birlikte planlar.',
+        sq: 'Dasma, përvjetorë, ditëlindje dhe evente të kompanive për deri në 750 të ftuar. Ekipi ynë i eventeve planifikon me ju sallën, menynë dhe detajet.',
+    }),
+    includedLabel: ml({ en: 'Weddings', mk: 'Свадби', sr: 'Venčanja', tr: 'Düğünler', sq: 'Dasma' }),
+    includedTitle: ml({ en: 'In every wedding package', mk: 'Во секој свадбен пакет', sr: 'U svakom svadbenom paketu', tr: 'Her düğün paketinde', sq: 'Në çdo paketë dasme' }),
+    included: [
+        ml({ en: 'Sparkling wine for the opening toast', mk: 'Пенливо вино за свечениот почеток', sr: 'Penušavo vino za svečanu zdravicu', tr: 'Açılış kadehi için köpüklü şarap', sq: 'Verë e gazuar për dollinë e hapjes' }),
+        ml({ en: 'Flowers on the bride and groom’s table', mk: 'Цвеќе на масата на младенците', sr: 'Cveće na stolu mladenaca', tr: 'Gelin ve damadın masasında çiçekler', sq: 'Lule në tryezën e nuses dhe dhëndrit' }),
+        ml({ en: 'The wedding cake', mk: 'Свадбена торта', sr: 'Svadbena torta', tr: 'Düğün pastası', sq: 'Torta e dasmës' }),
+        ml({ en: 'Covers for every chair', mk: 'Навлаки за сите столови', sr: 'Navlake za sve stolice', tr: 'Tüm sandalyeler için örtüler', sq: 'Mbulesa për çdo karrige' }),
+        ml({ en: 'Candles on every table', mk: 'Свеќи на секоја маса', sr: 'Sveće na svakom stolu', tr: 'Her masada mumlar', sq: 'Qirinj në çdo tryezë' }),
+    ],
+    includedText: ml({
+        en: 'Whatever the size of the wedding, these are always part of the day.',
+        mk: 'Без разлика колку е голема свадбата, ова секогаш е дел од денот.',
+        sr: 'Bez obzira na veličinu svadbe, ovo je uvek deo tog dana.',
+        tr: 'Düğün ne büyüklükte olursa olsun, bunlar her zaman günün bir parçasıdır.',
+        sq: 'Sido që të jetë madhësia e dasmës, këto janë gjithmonë pjesë e ditës.',
+    }),
+    includedCard: ml({ en: 'Included', mk: 'Вклучено', sr: 'Uključeno', tr: 'Dahil', sq: 'Të përfshira' }),
+    galleryLabel: ml({ en: 'Gallery', mk: 'Галерија', sr: 'Galerija', tr: 'Galeri', sq: 'Galeria' }),
+    galleryTitle: ml({ en: 'Celebrations at the hotel', mk: 'Прослави во хотелот', sr: 'Proslave u hotelu', tr: 'Otelde kutlamalar', sq: 'Festime në hotel' }),
+    photoAlt: ml({ en: 'Celebration at Alexandar Palace', mk: 'Прослава во Александар Палас', sr: 'Proslava u Alexandar Palace', tr: 'Alexandar Palace’ta kutlama', sq: 'Festim në Alexandar Palace' }),
+    promisesLabel: ml({ en: 'With us', mk: 'Со нас', sr: 'Sa nama', tr: 'Bizimle', sq: 'Me ne' }),
+    promisesTitle: ml({ en: 'Planned together, down to the details', mk: 'Заедно испланирано, до детали', sr: 'Zajedno isplanirano, do detalja', tr: 'Birlikte, en ince ayrıntısına kadar', sq: 'Planifikuar së bashku, deri në detaje' }),
+    formLabel: ml({ en: 'Enquiries', mk: 'Барања', sr: 'Upiti', tr: 'Talepler', sq: 'Kërkesa' }),
+    formTitle: t('celebrations.plan_your_event'),
+    formText: ml({
+        en: 'Tell us the date, the number of guests and the kind of celebration, and our events team will get back to you with availability and an offer.',
+        mk: 'Кажете ни го датумот, бројот на гости и видот на прославата, а нашиот тим за настани ќе ви одговори со достапност и понуда.',
+        sr: 'Recite nam datum, broj gostiju i vrstu proslave, a naš tim za događaje će vam odgovoriti sa dostupnošću i ponudom.',
+        tr: 'Tarihi, misafir sayısını ve kutlamanın türünü bize bildirin; etkinlik ekibimiz müsaitlik ve bir teklifle size dönsün.',
+        sq: 'Na tregoni datën, numrin e të ftuarve dhe llojin e festimit, dhe ekipi ynë i eventeve do t’ju përgjigjet me disponueshmërinë dhe një ofertë.',
+    }),
+    sales: ml({ en: 'Sales & events', mk: 'Продажба и настани', sr: 'Prodaja i događaji', tr: 'Satış ve etkinlikler', sq: 'Shitje dhe evente' }),
+    optional: ml({ en: 'optional', mk: 'опционално', sr: 'opciono', tr: 'isteğe bağlı', sq: 'opsionale' }),
+}));
+
+const promises = computed(() => [
+    {
+        label: ml({ en: 'The hall', mk: 'Салата', sr: 'Sala', tr: 'Salon', sq: 'Salla' }),
+        title: ml({ en: 'Space and light', mk: 'Простор и светло', sr: 'Prostor i svetlo', tr: 'Ferahlık ve ışık', sq: 'Hapësirë dhe dritë' }),
+        text: ml({ en: 'A banquet hall and foyer for receptions, ceremonies and dinners of up to 750 guests.', mk: 'Банкетна сала и фоаје за коктели, церемонии и вечери до 750 гости.', sr: 'Banket sala i foaje za koktele, ceremonije i večere do 750 gostiju.', tr: '750 misafire kadar resepsiyon, tören ve akşam yemekleri için balo salonu ve fuaye.', sq: 'Një sallë banketesh dhe hollë për pritje, ceremoni dhe darka deri në 750 të ftuar.' }),
+    },
+    {
+        label: ml({ en: 'The team', mk: 'Тимот', sr: 'Tim', tr: 'Ekip', sq: 'Ekipi' }),
+        title: ml({ en: 'One team for the day', mk: 'Еден тим за целиот ден', sr: 'Jedan tim za ceo dan', tr: 'Gün boyunca tek ekip', sq: 'Një ekip për gjithë ditën' }),
+        text: ml({ en: 'Our events staff prepare the hall and look after your guests from the first toast to the last dance.', mk: 'Нашиот тим ја подготвува салата и се грижи за вашите гости од првата здравица до последниот танц.', sr: 'Naš tim priprema salu i brine o vašim gostima od prve zdravice do poslednjeg plesa.', tr: 'Etkinlik ekibimiz salonu hazırlar ve ilk kadehten son dansa kadar misafirlerinizle ilgilenir.', sq: 'Stafi ynë i eventeve përgatit sallën dhe kujdeset për të ftuarit nga dollia e parë deri te vallja e fundit.' }),
+    },
+    {
+        label: ml({ en: 'Your package', mk: 'Вашиот пакет', sr: 'Vaš paket', tr: 'Paketiniz', sq: 'Paketa juaj' }),
+        title: ml({ en: 'Made to measure', mk: 'По ваша мерка', sr: 'Po vašoj meri', tr: 'Size özel', sq: 'Sipas masës suaj' }),
+        text: ml({ en: 'Menus and packages put together around your plans and your budget.', mk: 'Менија и пакети составени според вашите планови и буџет.', sr: 'Meniji i paketi sastavljeni prema vašim planovima i budžetu.', tr: 'Planlarınıza ve bütçenize göre hazırlanan menüler ve paketler.', sq: 'Menu dhe paketa të përgatitura sipas planeve dhe buxhetit tuaj.' }),
+    },
 ]);
 
-
-const gallery = computed(() => [
-    'celebrations/svadba-1-400x340.jpg',
-    'celebrations/svadba2-400x340.jpeg',
-    'celebrations/svadba-3-400x340.jpeg',
-    'celebrations/svadba4-pozadina-1-400x340.jpg',
-    'celebrations/foaje-400x340.jpg',
-    'celebrations/foajematicno4-400x340.jpg',
-    'celebrations/foajematicno5-400x340.jpg',
-    'celebrations/IMG_9336-400x340.jpeg',
-].map((file, i) => ({ src: `img/${file}`, alt: `${ml({ en: 'Celebration', mk: 'Прослава', sr: 'Proslava', tr: 'Kutlama', sq: 'Festim' })} ${i + 1}` })));
-
-const C = computed(() => ({
-    lead: ml({
-        en: 'Weddings, anniversaries and family celebrations for up to 750 guests.',
-        mk: 'Свадби, годишнини и семејни прослави за до 750 гости.',
-        sr: 'Venčanja, godišnjice i porodične proslave za do 750 gostiju.',
-        tr: '750 misafire kadar düğün, yıl dönümü ve aile kutlamaları.',
-        sq: 'Dasma, përvjetore dhe festa familjare deri në 750 të ftuar.',
-    }),
-    statement: ml({ en: 'A banquet hall that seats 750.', mk: 'Банкет сала за 750 гости.', sr: 'Banket sala za 750 gostiju.', tr: '750 kişilik bir ziyafet salonu.', sq: 'Një sallë banketi për 750 të ftuar.' }),
-    intro: ml({
-        en: 'Weddings, anniversaries, birthdays and corporate dinners, prepared by the hotel’s own kitchen and banquet team.',
-        mk: 'Свадби, годишнини, родендени и корпоративни вечери, подготвени од кујната и банкет тимот на хотелот.',
-        sr: 'Venčanja, godišnjice, rođendani i korporativne večere, koje pripremaju kuhinja i banket tim hotela.',
-        tr: 'Düğünler, yıl dönümleri, doğum günleri ve kurumsal yemekler; otelin kendi mutfağı ve ziyafet ekibi tarafından hazırlanır.',
-        sq: 'Dasma, përvjetore, ditëlindje dhe darka korporative, të përgatitura nga kuzhina dhe ekipi i banketeve të hotelit.',
-    }),
-    included: ml({ en: 'Included in every wedding package', mk: 'Вклучено во секој свадбен пакет', sr: 'Uključeno u svaki svadbeni paket', tr: 'Her düğün paketine dahil', sq: 'Të përfshira në çdo paketë dasme' }),
-    gallery: ml({ en: 'Gallery', mk: 'Галерија', sr: 'Galerija', tr: 'Galeri', sq: 'Galeria' }),
-    orCall: ml({ en: 'or call', mk: 'или јавете се на', sr: 'ili pozovite', tr: 'veya arayın', sq: 'ose telefononi' }),
-}));
-const salesEmail = computed(() => site.value.contact?.email_sales || site.value.contact?.email || '');
-const required = computed(() => ml({ en: '* required', mk: '* задолжително', sr: '* obavezno', tr: '* zorunlu', sq: '* e detyrueshme' }));
+const galleryImages = computed(() => [
+    'img/celebrations/svadba-1-400x340.jpg',
+    'img/celebrations/svadba4-pozadina-1-400x340.jpg',
+    'img/celebrations/foajematicno4-400x340.jpg',
+    'img/celebrations/svadba2-400x340.jpeg',
+    'img/celebrations/foaje-400x340.jpg',
+    'img/celebrations/svadba-3-400x340.jpeg',
+    'img/celebrations/foajematicno5-400x340.jpg',
+    'img/celebrations/IMG_9336-400x340.jpeg',
+].map((src, i) => ({ src, alt: `${copy.value.photoAlt} ${i + 1}` })));
 </script>
 
 <template>
     <Layout
-        :title="seo?.title || c('page_title')"
-        :description="seo?.description"
-        :keywords="seo?.keywords"
-        :image="seo?.image"
-        :canonical="seo?.canonical"
-        :schema="seo?.schema"
-        :alternateUrls="seo?.alternateUrls"
-        :hideBookingSection="true"
+        :title="seo?.title || t('celebrations.page_title')" :description="seo?.description" :keywords="seo?.keywords" :image="seo?.image"
+        :canonical="seo?.canonical" :schema="seo?.schema" :alternate-urls="seo?.alternateUrls"
+        hide-booking-section
     >
-        <PageHero
-            image="img/celebrations/celebrations-banner.webp"
-            :alt="ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' })"
-            pos="50% 60%"
-            pos-mobile="55% 60%"
-            :eyebrow="site.site_name || ''"
-            :title="c('hero_title')"
-            :lead="C.lead"
-            size="tall"
-        >
-            <div class="b-hero__actions">
-                <Btn href="#contact-form" size="lg" :label="c('plan_your_event')" icon="arrow-down" />
-                <a v-if="site.contact?.phone_href" :href="site.contact.phone_href" class="b-textlink">{{ C.orCall }}&nbsp;<span>{{ site.contact.phone }}</span></a>
-            </div>
+        <PageHero :image="heroImg(asset('img/celebrations/celebrations-banner.webp'))" :alt="copy.heroAlt"
+                  :label="copy.heroLabel" :title="copy.heroTitle" :text="copy.heroText"
+                  position="50% 55%" mobile-position="42% 50%">
+            <Button href="#b-celebrations-form" native variant="sand">{{ s.sendEnquiry }}</Button>
         </PageHero>
 
-        <!-- ============ INTRO + 750 ============ -->
-        <section class="b-section b-tone-night b-ce-intro">
-            <div class="b-wrap b-grid">
-                <div class="b-ce-intro__text">
-                    <RevealText tag="h2" class="b-h2" :text="C.statement" />
-                    <p v-reveal class="b-ce-intro__lead">{{ C.intro }}</p>
-                </div>
-                <div class="b-ce-intro__num" aria-hidden="true">
-                    <span v-count="750" class="b-ce-750__value">750</span>
-                    <p class="b-ce-750__label">{{ c('guests') }}</p>
+        <!-- Statement -->
+        <section class="b-intro" aria-labelledby="b-cel-intro">
+            <div v-reveal class="b-container b-container--narrow b-stagger">
+                <p class="b-label">{{ copy.introLabel }}</p>
+                <h2 id="b-cel-intro" class="b-intro__statement" style="margin-top: 26px">
+                    <span v-for="line in copy.statement" :key="line">{{ line }}</span>
+                </h2>
+                <span class="b-rule b-rule--center" aria-hidden="true" style="margin-block: 40px"></span>
+                <p class="b-lead">{{ copy.intro }}</p>
+            </div>
+        </section>
+
+        <!-- Gallery: a full-bleed wall of the celebration photos -->
+        <section class="b-section b-section--top-0" aria-labelledby="b-cel-gallery">
+            <div class="b-container" style="margin-bottom: clamp(36px, 4.4vw, 64px)">
+                <SectionTitle id="b-cel-gallery" :label="copy.galleryLabel" :title="copy.galleryTitle" :rule="false" />
+            </div>
+            <PhotoStrip :label="copy.galleryTitle" :images="galleryImages" :width="400" :height="340" layout="wall" :columns="4" />
+        </section>
+
+        <!-- Wedding packages -->
+        <section class="b-section b-section--coal" aria-labelledby="b-cel-included">
+            <div class="b-container b-cel-package">
+                <SectionTitle id="b-cel-included" :label="copy.includedLabel" :title="copy.includedTitle" :text="copy.includedText">
+                    <div class="b-actions" style="margin-top: 36px">
+                        <Button href="#b-celebrations-form" native>{{ s.sendEnquiry }}</Button>
+                    </div>
+                </SectionTitle>
+                <div v-reveal="{ delay: 150 }" class="b-card-frame b-reveal">
+                    <p class="b-label b-center" style="margin-bottom: 26px">{{ copy.includedCard }}</p>
+                    <ul class="b-cel-list">
+                        <li v-for="item in copy.included" :key="item">{{ item }}</li>
+                    </ul>
                 </div>
             </div>
         </section>
 
-        <!-- ============ 02 · WHAT'S INCLUDED (programme) ============ -->
-        <section class="b-section b-tone-bone b-ce-inc" style="padding-top: clamp(56px, 7vw, 110px)">
-            <div class="b-wrap">
-                <SectionHead :title="C.included" />
-                <ol class="b-ce-prog">
-                    <li v-for="(item, i) in included" :key="item.key" v-reveal class="b-ce-prog__item" :style="{ '--d': i }">
-                        <span class="b-ce-prog__node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" v-html="item.glyph"></svg></span>
-                        <p class="b-ce-prog__text">{{ c(item.key) }}</p>
-                    </li>
-                </ol>
+        <!-- Promises -->
+        <section class="b-section" aria-labelledby="b-cel-promises">
+            <div class="b-container">
+                <SectionTitle id="b-cel-promises" :label="copy.promisesLabel" :title="copy.promisesTitle" />
+                <div v-reveal class="b-trio b-stagger" style="margin-top: clamp(40px, 5vw, 72px)">
+                    <article v-for="item in promises" :key="item.label">
+                        <p class="b-label">{{ item.label }}</p>
+                        <h3 class="b-h3">{{ item.title }}</h3>
+                        <p>{{ item.text }}</p>
+                    </article>
+                </div>
             </div>
         </section>
 
-        <!-- ============ 03 · GALLERY ============ -->
-        <section class="b-section b-tone-night">
-            <div class="b-wrap">
-                <SectionHead :title="C.gallery" />
+        <!-- Enquiry -->
+        <section id="b-celebrations-form" class="b-section b-section--coal b-anchor" aria-labelledby="b-cel-form-title">
+            <div class="b-container b-contact">
+                <div>
+                    <SectionTitle id="b-cel-form-title" :label="copy.formLabel" :title="copy.formTitle" :text="copy.formText" />
+                    <dl v-reveal class="b-contact__list b-stagger" style="margin-top: 40px">
+                        <div v-if="site.contact?.email_sales || site.contact?.email">
+                            <dt class="b-label">{{ copy.sales }}</dt>
+                            <dd><a :href="`mailto:${site.contact.email_sales || site.contact.email}`" class="b-underline">{{ site.contact.email_sales || site.contact.email }}</a></dd>
+                        </div>
+                        <div v-if="site.contact?.phone">
+                            <dt class="b-label">{{ s.phone }}</dt>
+                            <dd><a :href="site.contact.phone_href" class="b-contact__phone b-underline">{{ site.contact.phone }}</a></dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <div v-reveal="{ delay: 150 }" class="b-reveal">
+                    <p v-if="sent" class="b-note b-note--success" role="status" style="margin-bottom: 32px">{{ sent }}</p>
+                    <form class="b-form b-form--2" novalidate @submit.prevent="submit">
+                        <Honeypot v-model="form.website" />
+                        <Field id="cel_name" :label="t('celebrations.your_name')" :error="err('name')" v-slot="f">
+                            <input id="cel_name" v-model="form.name" type="text" class="b-input" autocomplete="name" required :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="cel_email" :label="t('celebrations.your_email')" :error="err('email')" v-slot="f">
+                            <input id="cel_email" v-model="form.email" type="email" class="b-input" autocomplete="email" required :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="cel_phone" :label="t('celebrations.phone')" :optional="copy.optional" :error="err('phone')" v-slot="f">
+                            <input id="cel_phone" v-model="form.phone" type="tel" class="b-input" autocomplete="tel" :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="cel_event_type" :label="t('celebrations.event_type')" :optional="copy.optional" :error="err('event_type')" v-slot="f">
+                            <select id="cel_event_type" v-model="form.event_type" class="b-input" :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                                <option value="">{{ t('celebrations.select_event_type') }}</option>
+                                <option v-for="type in eventTypes" :key="type.value" :value="type.value">{{ t(`celebrations.${type.labelKey}`) }}</option>
+                            </select>
+                        </Field>
+                        <Field id="cel_event_date" :label="t('celebrations.event_date')" :optional="copy.optional" :error="err('event_date')" v-slot="f">
+                            <input id="cel_event_date" v-model="form.event_date" type="date" class="b-input" :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="cel_guests" :label="t('celebrations.number_of_guests')" :optional="copy.optional" :error="err('guests')" v-slot="f">
+                            <input id="cel_guests" v-model="form.guests" type="number" min="1" max="750" inputmode="numeric" class="b-input" :aria-invalid="f.invalid" :aria-describedby="f.errorId">
+                        </Field>
+                        <Field id="cel_message" :label="t('celebrations.your_message')" :error="err('message')" span v-slot="f">
+                            <textarea id="cel_message" v-model="form.message" class="b-input" rows="5" required :aria-invalid="f.invalid" :aria-describedby="f.errorId"></textarea>
+                        </Field>
+                        <div class="b-span-2" style="margin-top: 8px">
+                            <Button type="submit" variant="sand" :disabled="form.processing">{{ form.processing ? t('celebrations.sending') : t('celebrations.send_inquiry') }}</Button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <VenueGallery :images="gallery" layout="rail" :label="C.gallery" sizes="(min-width: 1024px) 340px, 76vw" />
         </section>
-
-        <!-- ============ 05 · ENQUIRY ============ -->
-        <EnquiryBand id="contact-form" :title="c('plan_your_event')" :text="c('form_intro')">
-            <template #aside>
-                <div class="b-enq__lines">
-                    <a v-if="site.contact?.phone_href" :href="site.contact.phone_href"><span class="b-label">{{ t('contact.phone') }}</span><span>{{ site.contact.phone }}</span></a>
-                    <a v-if="salesEmail" :href="`mailto:${salesEmail}`"><span class="b-label">{{ t('contact.email_label') }}</span><span>{{ salesEmail }}</span></a>
-                </div>
-            </template>
-
-            <p v-if="showSuccess" class="b-alert b-alert--ok" role="status"><Icon name="check" />{{ successMessage }}</p>
-            <form class="b-form" @submit.prevent="submit">
-                <Honeypot v-model="form.website" />
-                <div class="b-form__row b-form__row--2">
-                    <Field id="ce_name" :label="`${c('your_name')} *`" :error="form.errors.name" v-slot="f">
-                        <input id="ce_name" v-model="form.name" type="text" class="b-input" autocomplete="name" required v-bind="f.attrs">
-                    </Field>
-                    <Field id="ce_email" :label="`${c('your_email')} *`" :error="form.errors.email" v-slot="f">
-                        <input id="ce_email" v-model="form.email" type="email" class="b-input" autocomplete="email" required v-bind="f.attrs">
-                    </Field>
-                    <Field id="ce_phone" :label="c('phone')" :error="form.errors.phone" v-slot="f">
-                        <input id="ce_phone" v-model="form.phone" type="tel" class="b-input" autocomplete="tel" v-bind="f.attrs">
-                    </Field>
-                    <Field id="ce_type" :label="c('event_type')" :error="form.errors.event_type" v-slot="f">
-                        <select id="ce_type" v-model="form.event_type" class="b-input" v-bind="f.attrs">
-                            <option value="">{{ c('select_event_type') }}</option>
-                            <option v-for="type in eventTypes" :key="type.value" :value="type.value">{{ c(type.key) }}</option>
-                        </select>
-                    </Field>
-                    <Field id="ce_date" :label="c('event_date')" :error="form.errors.event_date" v-slot="f">
-                        <input id="ce_date" v-model="form.event_date" type="date" class="b-input" v-bind="f.attrs">
-                    </Field>
-                    <Field id="ce_guests" :label="c('number_of_guests')" :error="form.errors.guests" v-slot="f">
-                        <input id="ce_guests" v-model="form.guests" type="number" min="1" max="750" inputmode="numeric" class="b-input" v-bind="f.attrs">
-                    </Field>
-                </div>
-                <Field id="ce_message" :label="`${c('your_message')} *`" :error="form.errors.message" v-slot="f">
-                    <textarea id="ce_message" v-model="form.message" class="b-input" rows="6" required v-bind="f.attrs"></textarea>
-                </Field>
-                <p v-if="form.errors.website" class="b-field__error" role="alert"><Icon name="alert" />{{ form.errors.website }}</p>
-                <div class="b-enq__foot">
-                    <Btn type="submit" size="lg" :label="form.processing ? c('sending') : c('send_inquiry')" :disabled="form.processing" />
-                    <span class="b-label b-enq__req">{{ required }}</span>
-                </div>
-            </form>
-        </EnquiryBand>
     </Layout>
 </template>
 
 <style>
-/* Celebrations — page layout */
-.b-ce-intro .b-grid { row-gap: clamp(40px, 6vw, 72px); align-items: end; }
-.b-ce-intro__text { display: grid; gap: clamp(18px, 2.4vw, 30px); align-content: start; }
-.b-ce-intro__lead { max-width: 48ch; font-size: var(--b-fs-lead); line-height: 1.5; color: var(--b-fg-soft); }
-.b-ce-intro__num { display: grid; justify-items: stretch; gap: 14px; container-type: inline-size; }
-.b-ce-750 { position: relative; transform-origin: 100% 100%; }
-.b-ce-750__value {
-    position: relative;
-    display: block;
-    text-align: right;
-    font-family: var(--b-font-display);
-    font-size: min(36cqi, 16rem);
-    font-weight: 300;
-    line-height: 0.8;
-    letter-spacing: -0.07em;
-    color: var(--b-bone);
-    font-variant-numeric: tabular-nums;
-}
-.b-ce-750__sun { position: absolute; z-index: 0; left: 0; top: -30%; width: 38%; color: var(--b-bone); opacity: 0.08; }
-.b-ce-750__label { text-align: right; color: var(--b-fg-muted); font-size: 1rem; }
-@media (min-width: 1024px) {
-    .b-ce-intro__text { grid-column: 1 / span 6; }
-    .b-ce-intro__num { grid-column: 7 / -1; }
-}
-
-
-/* Programme (included services) */
-.b-ce-prog { position: relative; display: grid; gap: 0; }
-.b-ce-prog::before { content: ''; position: absolute; left: 28px; top: 28px; bottom: 28px; width: 1px; background: var(--b-line-strong); }
-.b-ce-prog__item { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: 'node text' 'node text'; column-gap: 20px; row-gap: 6px; padding: 14px 0 22px; }
-.b-ce-prog__node {
-    grid-area: node;
-    position: relative;
-    z-index: 1;
+/* Celebrations (page-specific) */
+.b-site .b-cel-package {
     display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--b-sun);
-    color: var(--b-night);
-    box-shadow: 0 0 0 8px var(--b-bone);
-    transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease);
+    gap: 56px;
 }
-.b-ce-prog__node svg { width: 50%; height: 50%; }
-.b-ce-prog__item .b-index { grid-area: idx; align-self: end; }
-.b-ce-prog__text { grid-area: text; max-width: 26ch; font-family: var(--b-font-display); font-size: clamp(1.05rem, 1.5vw, 1.4rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.2; }
 @media (min-width: 1024px) {
-    .b-ce-prog { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); }
-    .b-ce-prog::before { left: 0; right: 0; top: 40px; bottom: auto; width: auto; height: 1px; }
-    .b-ce-prog__item { grid-template-columns: none; grid-template-areas: 'node' 'text'; row-gap: 22px; padding: 12px 0 0; align-content: start; }
-    .b-ce-prog__node { width: clamp(56px, 4.6vw, 72px); height: clamp(56px, 4.6vw, 72px); }
-    .b-ce-prog__item .b-index { margin-top: 10px; }
+    .b-site .b-cel-package {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        gap: clamp(64px, 8vw, 140px);
+        align-items: center;
+    }
 }
-@media (hover: hover) {
-    .b-ce-prog__item:hover .b-ce-prog__node { background: var(--b-night); color: var(--b-sun); transform: rotate(-10deg) scale(1.06); }
+.b-site .b-cel-list {
+    border-top: 1px solid var(--b-line);
 }
-
-/* Why us */
-.b-ce-why { display: grid; border-top: 1px solid var(--b-line-strong); }
-@media (min-width: 900px) { .b-ce-why { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.b-ce-why__item { position: relative; display: grid; gap: 14px; align-content: start; padding: clamp(24px, 3vw, 40px) clamp(0px, 2vw, 32px) clamp(28px, 3vw, 44px) 0; border-bottom: 1px solid var(--b-line); }
-@media (min-width: 900px) { .b-ce-why__item + .b-ce-why__item { padding-left: clamp(16px, 2vw, 32px); border-left: 1px solid var(--b-line); } }
-.b-ce-why__item::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 3px; background: var(--b-night); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--b-dur-slow) var(--b-ease); }
-.b-ce-why__num { font-family: var(--b-font-display); font-size: clamp(4rem, 8vw, 7.5rem); font-weight: 200; line-height: 0.8; letter-spacing: -0.07em; margin-bottom: clamp(12px, 3vw, 40px); }
-.b-ce-why__title { font-size: clamp(1.3rem, 2vw, 1.9rem); font-weight: 500; letter-spacing: -0.03em; }
-.b-ce-why__text { max-width: 38ch; color: var(--b-fg-soft); }
-@media (hover: hover) { .b-ce-why__item:hover::before { transform: none; } }
-
-@media (max-width: 639px) { .b-ce-hero-call, .b-ce-hero-sub { display: none !important; } }
+.b-site .b-cel-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    padding: 17px 0;
+    border-bottom: 1px solid var(--b-line);
+    font-size: 16.5px;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+}
+.b-site .b-cel-list li::before {
+    content: '';
+    flex: none;
+    width: 14px;
+    height: 1px;
+    background: var(--b-sand);
+    transform: translateY(-5px);
+}
 </style>

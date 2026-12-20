@@ -1,114 +1,109 @@
 <script setup>
-// Full-screen menu on a modal <dialog>: Esc closes it, focus stays inside, the page behind is
-// inert. Opens with a clip-path wipe (@starting-style); links stagger in. Desktop hover shows
-// a photo of the section. Contacts, socials and all languages sit beside the links.
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
-import { responsiveUrl } from '@/composables/useResponsiveImage';
-import { useB } from '../composables/useB';
-import SunMark from './SunMark.vue';
-import Icon from './Icon.vue';
-import Btn from './Btn.vue';
-import LangSwitch from './LangSwitch.vue';
+// Full-screen menu: large thin links; on desktop, hovering a link crossfades a full-screen photo
+// behind the menu (photos load only once the menu is about to open). Esc closes; the rest of the
+// page is made inert by the Layout while it is open.
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { Link } from '@inertiajs/vue3';
+import { responsiveImage } from '@/composables/useResponsiveImage';
+import { useB, LOCALES } from '../lib';
 
-const props = defineProps({ open: { type: Boolean, default: false } });
-const emit = defineEmits(['update:open']);
+const props = defineProps({
+    open: { type: Boolean, default: false },
+    warm: { type: Boolean, default: false }, // pointer is on the MENU button: start loading the photos
+});
+const emit = defineEmits(['close']);
 
-const { t, site, L, nav, isCurrent, bookCta } = useB();
-const dialog = ref(null);
+const { s, nav, site, locale, isCurrent } = useB();
+
+const current = computed(() => Math.max(0, nav.value.findIndex((item) => isCurrent(item.href))));
 const active = ref(0);
-const loaded = ref(false);
+const photos = ref(false);
+const root = ref(null);
 
-const words = computed(() => {
-    const parts = String(site.value.site_name || 'Alexandar Palace').split(/\s+/);
-    return [parts[0], parts.slice(1).join(' ')];
+let desktop = null;
+onMounted(() => {
+    desktop = window.matchMedia('(min-width: 1024px) and (hover: hover)');
 });
 
-const close = () => emit('update:open', false);
+watch(
+    () => [props.open, props.warm],
+    ([open, warm]) => {
+        if ((open || warm) && desktop?.matches) photos.value = true;
+    },
+);
 
-watch(() => props.open, async (open) => {
-    await nextTick();
-    const el = dialog.value;
-    if (!el) return;
-    if (open && !el.open) {
-        loaded.value = true;
-        active.value = Math.max(0, nav.value.findIndex((item) => isCurrent(item.href)));
-        el.showModal();
-    } else if (!open && el.open) {
-        el.close();
-    }
+const onKey = (e) => {
+    if (e.key === 'Escape') emit('close');
+};
+
+watch(
+    () => props.open,
+    async (open) => {
+        active.value = current.value;
+        document.documentElement.classList.toggle('b-lock', open);
+        if (open) {
+            document.addEventListener('keydown', onKey);
+            await nextTick();
+            setTimeout(() => root.value?.querySelector('.b-menu__link')?.focus({ preventScroll: true }), 350);
+        } else {
+            document.removeEventListener('keydown', onKey);
+        }
+    },
+);
+
+onUnmounted(() => {
+    document.documentElement.classList.remove('b-lock');
+    document.removeEventListener('keydown', onKey);
 });
-
-// Close as soon as a visit starts (link clicks inside the menu)
-const off = router.on('start', () => { if (props.open) close(); });
-onUnmounted(off);
 </script>
 
 <template>
-    <dialog id="b-menu" ref="dialog" class="b-menu b-tone-night" :aria-label="L.menu" @close="open && close()">
-        <div class="b-menu__bar">
-            <div class="b-wrap b-header__inner">
-                <Link href="/" class="b-brand" :aria-label="site.site_name || 'Alexandar Palace'" @click="close">
-                    <SunMark class="b-brand__mark" />
-                    <span class="b-brand__word" aria-hidden="true"><span>{{ words[0] }}</span><span>{{ words[1] }}</span></span>
-                </Link>
-                <button type="button" class="b-menu-btn" autofocus @click="close">
-                    <span>{{ L.close }}</span>
-                    <span class="b-menu-btn__bars"><Icon name="close" /></span>
-                </button>
-            </div>
+    <div id="b-menu" ref="root" class="b-menu" :class="{ 'is-open': open }" role="dialog" aria-modal="true" :aria-label="s.menu" :aria-hidden="open ? 'false' : 'true'" :inert="!open">
+        <div class="b-menu__bg" aria-hidden="true">
+            <template v-if="photos">
+                <img v-for="(item, i) in nav" :key="item.href" v-bind="responsiveImage(item.image, '100vw')" alt="" decoding="async"
+                     class="b-menu__img" :class="{ 'is-active': i === active }" :style="item.position ? { objectPosition: item.position } : null">
+            </template>
         </div>
 
-        <div class="b-wrap b-menu__body">
-            <nav :aria-label="L.menu">
-                <ol class="b-menu__list">
-                    <li v-for="(item, i) in nav" :key="item.href" class="b-menu__item" :style="{ '--i': i }">
-                        <Link
-                            :href="item.href"
-                            class="b-menu__link"
-                            :aria-current="isCurrent(item.href) ? 'page' : undefined"
-                            @mouseenter="active = i"
-                            @focus="active = i"
-                        >
-                            <span class="b-menu__text">{{ item.label }}</span>
-                        </Link>
+        <div class="b-menu__inner">
+            <nav :aria-label="s.menu">
+                <ul class="b-menu__list" @mouseleave="active = current">
+                    <li v-for="(item, i) in nav" :key="item.href" :style="{ '--i': i }">
+                        <Link :href="item.href" class="b-menu__link" :class="{ 'is-current': isCurrent(item.href) }"
+                              :aria-current="isCurrent(item.href) ? 'page' : undefined"
+                              @mouseenter="active = i" @focus="active = i" @click="emit('close')">{{ item.label }}</Link>
                     </li>
-                </ol>
+                </ul>
             </nav>
 
-            <div class="b-menu__aside">
-                <div class="b-menu__preview" aria-hidden="true">
-                    <template v-if="loaded">
-                        <img v-for="(item, i) in nav" :key="item.href" :src="responsiveUrl(item.image, 768)" :class="{ 'is-active': active === i }" alt="" loading="lazy" decoding="async" width="768" height="576">
-                    </template>
+            <div class="b-menu__foot">
+                <div>
+                    <p class="b-label">{{ s.address }}</p>
+                    <p><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></p>
                 </div>
-
-                <div class="b-menu__cols">
-                    <div>
-                        <h2>{{ L.address }}</h2>
-                        <p><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></p>
-                        <p v-if="site.contact?.map_url" style="margin-top: 0.6rem"><a :href="site.contact.map_url" target="_blank" rel="noopener" class="b-link b-link--accent">{{ L.directions }}</a></p>
-                    </div>
-                    <div>
-                        <h2>{{ t('footer.contacts') }}</h2>
-                        <ul>
-                            <li v-if="site.contact?.phone"><a :href="site.contact.phone_href" class="b-link">{{ site.contact.phone }}</a></li>
-                            <li v-if="site.contact?.email"><a :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a></li>
-                            <li v-if="site.contact?.email_sales"><a :href="`mailto:${site.contact.email_sales}`">{{ site.contact.email_sales }}</a></li>
-                        </ul>
-                        <div class="b-menu__social">
-                            <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" class="b-icon-btn" aria-label="Instagram"><Icon name="instagram" /></a>
-                            <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" class="b-icon-btn" aria-label="Facebook"><Icon name="facebook" /></a>
-                        </div>
-                    </div>
-                    <div style="grid-column: 1 / -1">
-                        <h2>{{ L.language }}</h2>
-                        <LangSwitch />
+                <div>
+                    <p class="b-label">{{ s.reception247 }}</p>
+                    <p>
+                        <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="b-underline">{{ site.contact.phone }}</a><br>
+                        <a v-if="site.contact?.email" :href="`mailto:${site.contact.email}`" class="b-underline">{{ site.contact.email }}</a>
+                    </p>
+                </div>
+                <div>
+                    <p class="b-label">{{ s.languages }}</p>
+                    <div class="b-langs">
+                        <a v-for="lang in LOCALES" :key="lang.code" :href="`/locale/${lang.code}`" :lang="lang.code" :title="lang.name"
+                           :aria-label="lang.name" :aria-current="lang.code === locale ? 'true' : undefined">{{ lang.short }}</a>
                     </div>
                 </div>
-
-                <Btn :href="bookCta.href" :label="bookCta.label" size="lg" block />
+                <div>
+                    <p class="b-label">{{ s.follow }}</p>
+                    <div class="b-social">
+                        <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" class="b-underline">Instagram</a>
+                        <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" class="b-underline">Facebook</a>
+                    </div>
+                </div>
             </div>
         </div>
-    </dialog>
+    </div>
 </template>
