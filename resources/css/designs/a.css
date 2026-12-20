@@ -660,6 +660,24 @@ select.a-input {
     .a-hero__grid { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--a-gap); }
     .a-hero__aside { justify-items: end; text-align: right; }
 }
+/* Stacked hero (PageHero layout="stacked"): a title page on paper, the photograph beneath */
+.a-hero-s { padding-top: calc(var(--a-header-h) + clamp(44px, 6.5vw, 112px)); }
+.a-hero-s__head { display: grid; gap: 28px; padding-bottom: clamp(32px, 4vw, 64px); }
+.a-hero-s__caption { display: grid; gap: 22px; justify-items: start; }
+.a-hero-s__title { max-width: 11em; }
+.a-hero-s__lead { max-width: 26em; color: var(--a-fg-muted); }
+.a-hero-s__side { display: grid; gap: 20px; justify-items: start; }
+.a-hero-s__actions { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; }
+.a-hero-s__media { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: var(--a-placeholder); }
+.a-hero-s__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--pos, 50% 50%); }
+.a-hero-s__media.is-framed { width: min(calc(100% - 2 * var(--a-gutter)), var(--media-max)); margin-left: var(--a-edge); aspect-ratio: 3 / 2; }
+@media (min-width: 900px) {
+    .a-hero-s__head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--a-gap); }
+    .a-hero-s__side { justify-items: end; text-align: right; }
+    .a-hero-s__media { aspect-ratio: 21 / 9; max-height: calc(100svh - var(--a-header-h)); width: 100%; }
+    .a-hero-s__media.is-framed { aspect-ratio: 3 / 2; width: min(calc(100% - 2 * var(--a-gutter)), var(--media-max)); }
+}
+
 .a-scroll-cue { display: inline-flex; align-items: center; gap: 14px; color: inherit; }
 .a-scroll-cue__line { position: relative; width: 1px; height: 44px; overflow: hidden; background: rgba(245, 241, 234, .28); }
 .a-scroll-cue__line::after { content: ''; position: absolute; inset: 0; background: var(--a-paper); transform: translateY(-100%); animation: a-cue 2.4s var(--a-ease-in-out) infinite 1.4s; }
@@ -803,13 +821,7 @@ select.a-input {
 .a-footer { padding-top: var(--a-section); padding-bottom: calc(28px + var(--a-bar-space, 0px)); }
 .a-footer a { color: inherit; }
 .a-footer__top { row-gap: 56px; }
-.a-footer__address {
-    font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300;
-    font-size: clamp(2rem, 1.4rem + 2.6vw, 4.25rem); line-height: 1.04; letter-spacing: -.012em;
-    font-style: normal; text-wrap: balance;
-}
-.a-footer__address a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .8s var(--a-ease); }
-.a-footer__address a:hover { background-size: 100% 1px; }
+.a-footer__address { font-style: normal; line-height: 1.6; }
 .a-footer__cols { margin-top: clamp(64px, 7vw, 120px); padding-top: 40px; border-top: 1px solid var(--a-rule); row-gap: 40px; }
 .a-footer__cols .a-label { margin-bottom: 14px; }
 .a-footer__list a, .a-footer__list span { display: inline-block; padding-block: 3px; opacity: .92; transition: opacity .3s, color .3s; }

@@ -2,13 +2,12 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Layout from '../Layout.vue';
-import { useB, pad } from '../composables/useB';
+import { useB } from '../composables/useB';
 import { vReveal } from '../directives';
 import { HISTORY, LOCAL_AMENITIES, FACILITIES, FAQ } from '../data/about';
 import PageHero from '../Components/PageHero.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import RevealText from '../Components/RevealText.vue';
-import Marquee from '../Components/Marquee.vue';
 import Frame from '../Components/Frame.vue';
 import Stat from '../Components/Stat.vue';
 import Icon from '../Components/Icon.vue';
@@ -38,21 +37,7 @@ const placeImages = computed(() => amenities.value?.data?.images || ['img/about/
 const facilityList = computed(() => facilities.value?.data?.items || FACILITIES[locale.value] || FACILITIES.en);
 const faqList = computed(() => faq.value?.data?.items || FAQ[locale.value] || FAQ.en);
 
-const coords = computed(() => {
-    const lat = Number(site.value.contact?.latitude);
-    const lng = Number(site.value.contact?.longitude);
-    return lat && lng ? `${lat.toFixed(4)}° N · ${lng.toFixed(4)}° E` : '';
-});
 const reception = computed(() => (/24\s*\/\s*7/.test(String(site.value.contact?.reception_hours || '')) ? '24/7' : ''));
-
-// Places around Skopje named in the page texts
-const marquee = computed(() => [
-    ml({ en: 'Matka Canyon', mk: 'Кањон Матка', sr: 'Kanjon Matka', tr: 'Matka Kanyonu', sq: 'Kanioni Matka' }),
-    ml({ en: 'Vodno', mk: 'Водно', sr: 'Vodno', tr: 'Vodno', sq: 'Vodno' }),
-    ml({ en: 'Old Bazaar', mk: 'Стара чаршија', sr: 'Stara čaršija', tr: 'Eski Çarşı', sq: 'Çarshia e Vjetër' }),
-    ml({ en: 'Kale Fortress', mk: 'Тврдина Кале', sr: 'Tvrđava Kale', tr: 'Kale Kalesi', sq: 'Kalaja e Shkupit' }),
-    ml({ en: 'Vardar', mk: 'Вардар', sr: 'Vardar', tr: 'Vardar', sq: 'Vardari' }),
-]);
 
 // Line icons for the classic facility icon keys (unknown keys get the sun)
 const GLYPHS = {
@@ -78,29 +63,31 @@ const GLYPHS = {
             :alt="site.site_name || 'Hotel Aleksandar Palace'"
             pos="62% 62%"
             pos-mobile="36% 62%"
-            :title="hero?.title || ml({ en: 'About Alexandar Palace', mk: 'За Александар Палас', sr: 'O Alexandar Palace', tr: 'Alexandar Palace Hakkında', sq: 'Rreth Alexandar Palace' })"
-            :eyebrow="hero?.subtitle || ml({ en: 'Luxury Hotel Experience', mk: 'Луксузно Хотелско Искуство', sr: 'Luksuzno Hotelsko Iskustvo', tr: 'Lüks Otel Deneyimi', sq: 'Përvojë Hoteliere Luksoze' })"
+            :eyebrow="hotelName"
+            :title="ml({ en: 'About the hotel', mk: 'За хотелот', sr: 'O hotelu', tr: 'Otel hakkında', sq: 'Rreth hotelit' })"
+            :lead="ml({
+                en: 'Rooms and suites, a spa, sports courts and halls for meetings and celebrations, all on one site in Skopje.',
+                mk: 'Соби и апартмани, спа, спортски терени и сали за средби и прослави, сè на едно место во Скопје.',
+                sr: 'Sobe i apartmani, spa, sportski tereni i sale za sastanke i proslave, sve na jednom mestu u Skoplju.',
+                tr: 'Odalar ve süitler, spa, spor sahaları, toplantı ve kutlama salonları; hepsi Üsküp’te tek bir yerde.',
+                sq: 'Dhoma dhe suita, spa, fusha sportive dhe salla për takime e festime, të gjitha në një vend në Shkup.',
+            })"
             size="tall"
-            max="12.5rem"
-            :min-chars-wide="16"
-        >
-            <template #top>(02) &nbsp;{{ L.city }}</template>
-            <template #meta><span class="b-num">{{ coords }}</span></template>
-        </PageHero>
+        />
 
         <!-- ============ 01 · HISTORY ============ -->
         <section class="b-section b-section--after-hero b-tone-night b-ab-story" aria-labelledby="b-ab-story-title">
             <div class="b-wrap b-grid b-ab-story__grid">
-                <p class="b-label b-ab-story__label"><span class="b-index">(01)</span>&nbsp; {{ history?.subtitle || hotelName }}</p>
+                <p class="b-kicker b-ab-story__label">{{ hotelName }}</p>
                 <div class="b-ab-story__title">
                     <RevealText id="b-ab-story-title" tag="h2" class="b-h2" :text="history?.title || ml({ en: 'Our History', mk: 'Нашата Историја', sr: 'Naša Istorija', tr: 'Tarihimiz', sq: 'Historia Jonë' })" />
                 </div>
                 <p v-if="!history?.content" v-reveal class="b-ab-story__lead">{{ story.lead }}</p>
                 <div class="b-ab-story__a">
-                    <Frame :src="history?.data?.image1 || 'img/about-1.webp'" :alt="hotelName" ratio="3 / 2" sizes="(min-width: 1024px) 62vw, 100vw" reveal parallax caption="01" />
+                    <Frame :src="history?.data?.image1 || 'img/about-1.webp'" :alt="hotelName" ratio="3 / 2" sizes="(min-width: 1024px) 62vw, 100vw" reveal parallax />
                 </div>
                 <div class="b-ab-story__b">
-                    <Frame :src="history?.data?.image2 || 'img/about-us-two.webp'" :alt="hotelName" ratio="3 / 4" sizes="(min-width: 1024px) 24vw, 60vw" reveal caption="02" :delay="2" />
+                    <Frame :src="history?.data?.image2 || 'img/about-us-two.webp'" :alt="hotelName" ratio="3 / 4" sizes="(min-width: 1024px) 24vw, 60vw" reveal :delay="2" />
                 </div>
                 <div class="b-ab-story__text">
                     <div v-if="history?.content" v-reveal class="b-prose" v-html="history.content"></div>
@@ -121,18 +108,13 @@ const GLYPHS = {
             </div>
         </section>
 
-        <div class="b-ab-band">
-            <Marquee :items="marquee" tone="sun" tilt />
-        </div>
-
         <!-- ============ 02 · LOCAL AMENITIES ============ -->
         <section class="b-section b-tone-bone b-ab-places">
             <div class="b-wrap b-grid">
                 <div class="b-ab-places__head">
-                    <SectionHead index="02" :eyebrow="amenities?.subtitle || hotelName" :title="amenities?.title || ml({ en: 'Local Amenities', mk: 'Локални Погодности', sr: 'Lokalne Pogodnosti', tr: 'Yerel Olanaklar', sq: 'Lehtësi Lokale' })">
+                    <SectionHead :title="amenities?.title || ml({ en: 'Local Amenities', mk: 'Локални Погодности', sr: 'Lokalne Pogodnosti', tr: 'Yerel Olanaklar', sq: 'Lehtësi Lokale' })">
                         <div v-if="amenities?.content" class="b-head__lead" v-html="amenities.content"></div>
                         <p v-else class="b-head__lead">{{ t('about.local_amenities_text') }}</p>
-                        <p class="b-label b-muted b-ab-places__where"><SunMark class="b-ab-places__sun" />{{ L.city }} · {{ coords }}</p>
                     </SectionHead>
                 </div>
                 <div class="b-ab-places__list">
@@ -148,7 +130,6 @@ const GLYPHS = {
                             round
                         />
                         <div class="b-ab-place__body">
-                            <span class="b-ab-place__num" aria-hidden="true">{{ pad(i + 1) }}</span>
                             <div class="b-stack-y" style="--gap: 14px">
                                 <h3 class="b-h3">{{ item.title }}</h3>
                                 <p class="b-ab-place__text">{{ item.description }}</p>
@@ -171,7 +152,7 @@ const GLYPHS = {
         <!-- ============ 03 · FACILITIES ============ -->
         <section class="b-section b-tone-night">
             <div class="b-wrap">
-                <SectionHead index="03" :eyebrow="facilities?.subtitle || hotelName" :title="facilities?.title || ml({ en: 'Main Facilities', mk: 'Главни Капацитети', sr: 'Glavni Sadržaji', tr: 'Ana Olanaklar', sq: 'Lehtësitë Kryesore' })" />
+                <SectionHead :title="facilities?.title || ml({ en: 'Main Facilities', mk: 'Главни Капацитети', sr: 'Glavni Sadržaji', tr: 'Ana Olanaklar', sq: 'Lehtësitë Kryesore' })" />
                 <ol class="b-ab-fac">
                     <li v-for="(item, i) in facilityList" :key="i" v-reveal class="b-ab-fac__item" :style="{ '--d': i }">
                         <div class="b-ab-fac__top">
@@ -179,7 +160,6 @@ const GLYPHS = {
                                 <svg v-if="GLYPHS[item.icon]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" v-html="GLYPHS[item.icon]"></svg>
                                 <SunMark v-else />
                             </span>
-                            <span class="b-index">{{ pad(i + 1) }}</span>
                         </div>
                         <h3 class="b-ab-fac__title">{{ item.title }}</h3>
                         <p class="b-ab-fac__text">{{ item.description }}</p>
@@ -192,7 +172,6 @@ const GLYPHS = {
         <section class="b-section b-tone-bone" aria-labelledby="b-ab-faq-title">
             <div class="b-wrap b-grid b-ab-faq">
                 <div class="b-ab-faq__head">
-                    <p class="b-head__top b-label"><span class="b-head__index">(04)</span><span>{{ faq?.subtitle || ml({ en: 'Alexandar Palace Hotel FAQ', mk: 'Александар Палас Хотел', sr: 'Alexandar Palace Hotel FAQ', tr: 'Alexandar Palace Otel SSS', sq: 'Pyetjet e Shpeshta të Hotelit Alexandar Palace' }) }}</span></p>
                     <RevealText id="b-ab-faq-title" tag="h2" class="b-h2" :text="faq?.title || ml({ en: 'Frequently Asked Questions', mk: 'Често Поставувани Прашања', sr: 'Često Postavljana Pitanja', tr: 'Sıkça Sorulan Sorular', sq: 'Pyetjet e Bëra Shpesh' })" />
                     <div v-if="faq?.content" class="b-soft b-ab-faq__lead" v-html="faq.content"></div>
                     <p v-else class="b-soft b-ab-faq__lead">{{ ml({ en: "Can't find your question in the list? Let us know your questions.", mk: 'Не го најдовте вашето прашање? Контактирајте нè.', sr: 'Ne pronalazite svoje pitanje na listi? Javite nam vaša pitanja.', tr: 'Sorunuzu listede bulamadınız mı? Sorularınızı bize iletin.', sq: 'Nuk e gjetët pyetjen tuaj në listë? Na tregoni pyetjet tuaja.' }) }}</p>
@@ -201,7 +180,6 @@ const GLYPHS = {
                 <div class="b-faq">
                     <details v-for="(item, i) in faqList" :key="i" v-reveal class="b-faq__item" name="b-ab-faq" :style="{ '--d': i }">
                         <summary class="b-faq__q">
-                            <span class="b-index">{{ pad(i + 1) }}</span>
                             <span class="b-faq__qt">{{ item.question }}</span>
                             <span class="b-faq__icon" aria-hidden="true"><Icon name="plus" /></span>
                         </summary>
@@ -218,12 +196,10 @@ const GLYPHS = {
 .b-ab-story__grid { row-gap: clamp(28px, 4vw, 56px); }
 .b-ab-story__label { color: var(--b-fg-muted); }
 .b-ab-story__lead {
-    max-width: 30ch;
-    font-family: var(--b-font-display);
-    font-size: clamp(1.12rem, 0.7rem + 1.6vw, 2.2rem);
-    font-weight: 400;
-    line-height: 1.22;
-    letter-spacing: -0.03em;
+    max-width: 52ch;
+    font-size: var(--b-fs-lead);
+    line-height: 1.55;
+    color: var(--b-fg);
     text-wrap: pretty;
 }
 .b-ab-story__b { width: 64%; margin: calc(-1 * clamp(80px, 22vw, 160px)) 0 0 auto; position: relative; z-index: 1; }
@@ -233,7 +209,7 @@ const GLYPHS = {
 @media (min-width: 1024px) {
     .b-ab-story__label { grid-column: 1 / span 3; padding-top: 0.9rem; }
     .b-ab-story__title { grid-column: 4 / -1; }
-    .b-ab-story__lead { grid-column: 4 / -1; max-width: 38ch; }
+    .b-ab-story__lead { grid-column: 4 / -1; max-width: 60ch; }
     .b-ab-story__a { grid-column: 1 / span 8; margin-top: clamp(24px, 4vw, 72px); }
     .b-ab-story__b { grid-column: 10 / -1; width: auto; margin: 0; align-self: end; translate: 0 clamp(40px, 6vw, 110px); }
     .b-ab-story__b .b-frame { outline: 0; box-shadow: none; }
@@ -249,7 +225,7 @@ const GLYPHS = {
 .b-ab-places__sun { width: 18px; height: 18px; color: var(--b-night); }
 .b-ab-places__list { display: grid; gap: clamp(64px, 9vw, 140px); }
 .b-ab-place { display: grid; gap: clamp(20px, 2.4vw, 32px); }
-.b-ab-place__body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(16px, 2.4vw, 40px); align-items: start; }
+.b-ab-place__body { display: grid; gap: clamp(16px, 2.4vw, 40px); align-items: start; }
 .b-ab-place__num {
     font-family: var(--b-font-display);
     font-size: clamp(2.8rem, 6vw, 5.5rem);
@@ -267,11 +243,8 @@ const GLYPHS = {
     padding: 0 0.85em 0 0.75em;
     border: 1px solid var(--b-line-strong);
     border-radius: var(--b-r-pill);
-    font-family: var(--b-font-mono);
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     transition: background-color var(--b-dur) var(--b-ease), color var(--b-dur) var(--b-ease), border-color var(--b-dur) var(--b-ease);
 }
 .b-ab-pin svg { width: 15px; height: 15px; flex: none; }
@@ -344,7 +317,7 @@ const GLYPHS = {
 .b-faq__item { border-bottom: 1px solid var(--b-line-strong); }
 .b-faq__q {
     display: grid;
-    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px;
     padding: clamp(20px, 2.2vw, 30px) 0;
@@ -372,7 +345,7 @@ const GLYPHS = {
 }
 .b-faq__icon svg { width: 18px; height: 18px; }
 .b-faq__item[open] .b-faq__icon { transform: rotate(135deg); background: var(--b-night); border-color: var(--b-night); color: var(--b-sun); }
-.b-faq__a { padding: 0 clamp(0px, 4vw, 56px) clamp(22px, 2.4vw, 32px) calc(2.6rem + 14px); }
+.b-faq__a { padding: 0 clamp(0px, 4vw, 56px) clamp(22px, 2.4vw, 32px) 0; }
 .b-faq__a p { max-width: 58ch; color: var(--b-fg-soft); }
 @media (hover: hover) {
     .b-faq__q:hover .b-faq__qt { transform: translateX(0.3em); }

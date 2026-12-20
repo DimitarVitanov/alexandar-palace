@@ -5,7 +5,7 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { responsiveUrl } from '@/composables/useResponsiveImage';
-import { useB, pad } from '../composables/useB';
+import { useB } from '../composables/useB';
 import SunMark from './SunMark.vue';
 import Icon from './Icon.vue';
 import Btn from './Btn.vue';
@@ -70,7 +70,6 @@ onUnmounted(off);
                             @mouseenter="active = i"
                             @focus="active = i"
                         >
-                            <span class="b-menu__num" aria-hidden="true">{{ pad(i + 1) }}</span>
                             <span class="b-menu__text">{{ item.label }}</span>
                         </Link>
                     </li>

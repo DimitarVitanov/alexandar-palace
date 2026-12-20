@@ -2,7 +2,7 @@
 // Generic CMS page (Admin → Pages): title, rich-text content and optional sections.
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import Layout from '../Layout.vue';
-import { useB, pad, plain } from '../composables/useB';
+import { useB, plain } from '../composables/useB';
 import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
 import Frame from '../Components/Frame.vue';
@@ -58,9 +58,7 @@ const T = computed(() => ({
         :alternateUrls="seo?.alternateUrls"
         :noIndex="!!page?.noindex"
     >
-        <PageHero image="img/contact_hero.webp" :alt="title" :title="title" :eyebrow="site.site_name || ''" size="short" pos="50% 40%" max="12rem" :min-chars="Math.min(12, Math.max(8, Math.ceil(title.length / 2)))" :min-chars-wide="10">
-            <template #top>{{ L.city }}</template>
-        </PageHero>
+        <PageHero image="img/library/bedroom-light.webp" :alt="title" :title="title" :eyebrow="site.site_name || ''" size="short" pos="50% 50%" />
 
         <section class="b-section b-section--after-hero b-tone-night b-pg">
             <div class="b-wrap b-grid">
@@ -69,11 +67,11 @@ const T = computed(() => ({
                         <p class="b-label b-muted">{{ T.contents }}</p>
                         <ol>
                             <li v-for="(h, i) in toc" :key="h.id" :class="{ 'is-sub': h.level === 3 }">
-                                <a :href="`#${h.id}`"><span class="b-index">{{ pad(i + 1) }}</span><span>{{ h.text }}</span></a>
+                                <a :href="`#${h.id}`"><span>{{ h.text }}</span></a>
                             </li>
                         </ol>
                     </nav>
-                    <p v-else class="b-label b-muted"><span class="b-index">(✺)</span>&nbsp; {{ site.site_name }}</p>
+                    <p v-else class="b-kicker">{{ site.site_name }}</p>
                 </aside>
                 <div class="b-pg__main">
                     <div v-if="content" ref="prose" class="b-prose b-pg__prose" v-html="content"></div>
@@ -87,10 +85,9 @@ const T = computed(() => ({
                     <article v-for="(section, i) in list" :key="section.id || i" class="b-feature" :class="{ 'b-feature--flip': i % 2, 'b-pg-sec--text': !section.image }">
                         <div v-if="section.image" class="b-feature__media">
                             <Frame :src="section.image" :alt="text(section.title) || title" ratio="4 / 3" sizes="(min-width: 1024px) 58vw, 100vw" reveal parallax round />
-                            <span class="b-pg-sec__num" aria-hidden="true">{{ pad(i + 1) }}</span>
                         </div>
                         <div class="b-feature__body">
-                            <p v-if="text(section.subtitle)" class="b-label b-muted"><span class="b-index">{{ pad(i + 1) }}</span>&nbsp; {{ text(section.subtitle) }}</p>
+                            <p v-if="text(section.subtitle)" class="b-kicker">{{ text(section.subtitle) }}</p>
                             <h2 v-if="text(section.title)" v-reveal class="b-feature__title">{{ text(section.title) }}</h2>
                             <div v-if="text(section.content)" v-reveal class="b-prose" style="--d: 1" v-html="text(section.content)"></div>
                         </div>

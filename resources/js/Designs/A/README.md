@@ -5,7 +5,14 @@ Photography leads and type frames it. Motion is slow and there is only one effec
 
 - Stylesheet: `resources/css/designs/a.css`. It holds every token and shared class and is imported once by `Layout.vue`.
 - Components: `Components/`. Helpers: `lib/`. Pages: `Pages/` (file names mirror classic `resources/js/Pages`).
-- Built in wave 1: Home, Rooms/Index, Rooms/Show, Booking, Contact. Every other page falls back to classic until its file exists here.
+- Every public page has its Design A version (AmenitiesQR stays classic).
+
+### Art direction (Dec 2026 pass)
+- **Display copy is Design A's own**, in all five locales: hero headlines, section titles and big statements never render weak CMS titles. CMS/i18n texts stay as body copy where they read well. No clichés, no unverifiable claims (awards, "best", star ratings, "city centre").
+- **No template tics**: no "01 / 02" numbering, scroll cues, coordinates, counters ("06 rooms"), star rows or label-over-every-heading. A section gets a small label only when it adds information.
+- **Photography**: prefer `img/library/*` (2400px). Never show a photo larger than its own width (400px thumbnails only in ≤400px frames; the Gallery grid and News/Show guard against it at runtime). No stock food or drone footage at large sizes.
+- **Home** (its own structure): hero (presidential living room, one headline, one link) → statement + 4 facts → rooms spread (tall photo + list of room types; hover swaps the photo) → full-bleed spa pause → three chapters (spa, sport, dining) → meetings & celebrations (1,500 / 750) → arrival (address, check-in/out, phone, map, booking or enquiry).
+- **Venue pages** (Restaurant, Tennis Restaurant, Congress, Celebrations) open with a title page on paper (`PageHero layout="stacked"` or a type-led hero) rather than the full-bleed overlay.
 
 Preview: `http://127.0.0.1:8000/<path>?design=a&locale=en`. Always check `locale=mk` (Cyrillic) too.
 If the dev server doesn't pick up a **new** page file (the `import.meta.glob` in app.js is stale), run `touch resources/js/app.js`. That only changes the mtime; the contents stay the same.
@@ -21,7 +28,7 @@ If the dev server doesn't pick up a **new** page file (the `import.meta.glob` in
 | `--a-ink` | #1E1C19 | text, solid buttons |
 | `--a-muted` | #6B6358 | secondary text on paper (AA) |
 | `--a-cypress` | #2F3A2F | dark sections, footer, menu |
-| `--a-bronze` | #8A5A2E | sparingly: index numbers, small accents |
+| `--a-bronze` | #8A5A2E | sparingly: links, small accents |
 | `--a-serif` | Noto Serif Display (wdth 87, weight 300–400) | headings, leads, numbers |
 | `--a-sans` | Ysabeau Office | body, labels, UI |
 | `--a-fs-display` / `-h1` / `-h2` / `-h3` / `-h4` / `-lead` | fluid clamp() sizes | see the type classes below |
@@ -54,7 +61,7 @@ The typical editorial composition puts the image on 7 columns and the text on 4 
 
 ## 3. Type classes
 
-`a-display` (hero H1) · `a-h1` · `a-h2` · `a-h3` · `a-h4` (serif, light, balanced) · `a-lead` (serif standfirst) · `a-label` (12px caps, 0.14em tracking, muted) · `a-label--fg` · `a-muted` · `a-small` · `a-num` (serif tabular numerals) · `a-index` (small bronze "01") · `a-prose` (CMS HTML: spacing, `.lead`, lists, links) · `a-measure` (max 34em) · `a-sr` (visually hidden).
+`a-display` (hero H1) · `a-h1` · `a-h2` · `a-h3` · `a-h4` (serif, light, balanced) · `a-lead` (serif standfirst) · `a-label` (12px caps, 0.14em tracking, muted) · `a-label--fg` · `a-muted` · `a-small` · `a-num` (serif tabular numerals) · `a-prose` (CMS HTML: spacing, `.lead`, lists, links) · `a-measure` (max 34em) · `a-sr` (visually hidden).
 
 One H1 per page: it comes from `PageHero`. Section titles are H2 (through `Heading`/`SectionHead`) and items inside sections are H3.
 
@@ -69,7 +76,7 @@ One H1 per page: it comes from `PageHero`. Section titles are H2 (through `Headi
 
 | Component | Props | Notes |
 |---|---|---|
-| `PageHero` | `src` (fallback path), `alt`, `label`, `title` (may contain `<br>`), `lead`, `size` `full`\|`tall`\|`medium`, `position`, `video`, `vt` · slots `aside`, `actions` | The page H1 and the LCP image (see §7) |
+| `PageHero` | `src` (fallback path), `alt`, `label`, `title` (may contain `<br>`), `lead`, `size` `full`\|`tall`\|`medium`, `position`, `video`, `vt`, `layout` (`overlay` \| `stacked`: title page on paper, photo full width beneath — use with `solid-header`), `media-max` (stacked: frame a small photo at its own width) · slots `aside`, `actions` | The page H1 and the LCP image (see §7) |
 | `Heading` | `as` (h2), `text`, `size` (`display`/`h1`/`h2`/`h3`/`h4`), `reveal` (`true` on scroll · `'load'` · `false`), `delay` | Line-by-line reveal. Pass `id` and `class` through |
 | `SectionHead` | `label`, `title`, `lead`, `as`, `size`, `align` (`start`/`center`), `headingId`, `reveal` · slots `default`, `aside` | Label + heading. The aside sits right from 900px |
 | `ImageFrame` | `src`, `alt`, `ratio` ("4/5", "3/2" …), `sizes`, `position`, `reveal` (`'clip'`/`'fade'`/false), `parallax`, `vt`, `eager` · slot `caption` | Below-the-fold photo: lazy + `v-defer`, fixed ratio (no CLS) |

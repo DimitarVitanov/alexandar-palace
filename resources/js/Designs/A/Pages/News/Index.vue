@@ -11,7 +11,6 @@ import ALink from '../../Components/ALink.vue';
 import Icon from '../../Components/Icon.vue';
 import NewsCard from '../../Components/NewsCard.vue';
 import TextLink from '../../Components/TextLink.vue';
-import { indexLabel } from '../../lib/format';
 import { vReveal } from '../../lib/motion';
 import { S } from '../../lib/strings';
 
@@ -37,7 +36,7 @@ const pageHref = (n) => (n <= 1 ? '/news' : `/news?page=${n}`);
 const pages = computed(() => Array.from({ length: last.value }, (_, i) => i + 1));
 
 const L = computed(() => ({
-    empty: ml({ en: 'No news found.', mk: 'Не се пронајдени новости.', sr: 'Нема пронађених вести.', tr: 'Haber bulunamadı.', sq: 'Nuk u gjetën lajme.' }),
+    empty: ml({ en: 'No news found.', mk: 'Не се пронајдени новости.', sr: 'Nema pronađenih vesti.', tr: 'Haber bulunamadı.', sq: 'Nuk u gjetën lajme.' }),
     latest: ml({ en: 'Latest', mk: 'Најново', sr: 'Najnovije', tr: 'En yeni', sq: 'Më të rejat' }),
     stories: ml({ en: 'stories', mk: 'објави', sr: 'objava', tr: 'yazı', sq: 'artikuj' }),
     pages: ml({ en: 'Pages', mk: 'Страници', sr: 'Stranice', tr: 'Sayfalar', sq: 'Faqet' }),
@@ -57,17 +56,13 @@ const L = computed(() => ({
         :alternate-urls="seo?.alternateUrls"
     >
         <PageHero
-            src="img/contact_hero.webp"
-            alt="Hotel Aleksandar Palace"
-            :label="site.site_name || 'Alexandar Palace'"
+            src="img/library/suite-presidential-study.webp"
+            :alt="ml({ en: 'A writing desk and sofas in the Presidential Suite', mk: 'Работна маса и фотелји во Претседателскиот апартман', sr: 'Radni sto i sofe u Predsedničkom apartmanu', tr: 'Başkanlık Süiti’nde bir çalışma masası ve kanepeler', sq: 'Një tavolinë pune dhe divanë në Suitën Presidenciale' })"
+            :label="ml({ en: 'From the hotel', mk: 'Од хотелот', sr: 'Iz hotela', tr: 'Otelden', sq: 'Nga hoteli' })"
             :title="t('home.news_title')"
             size="medium"
             position="50% 60%"
-        >
-            <template v-if="total" #aside>
-                <p class="news-count"><span class="a-num">{{ indexLabel(total) }}</span><span class="a-label">{{ L.stories }}</span></p>
-            </template>
-        </PageHero>
+        />
 
         <!-- Lead story -->
         <section v-if="lead" class="a-section a-tone-paper news-lead" aria-labelledby="news-lead-label">
@@ -96,7 +91,7 @@ const L = computed(() => ({
                 <span v-else class="a-round-btn is-off" aria-hidden="true"><Icon name="arrow-left" /></span>
                 <ol class="news-pages__list">
                     <li v-for="n in pages" :key="n">
-                        <ALink :href="pageHref(n)" class="news-pages__n a-num" :aria-current="n === current ? 'page' : null" :aria-label="`${L.page} ${n}`">{{ indexLabel(n) }}</ALink>
+                        <ALink :href="pageHref(n)" class="news-pages__n a-num" :aria-current="n === current ? 'page' : null" :aria-label="`${L.page} ${n}`">{{ n }}</ALink>
                     </li>
                 </ol>
                 <ALink v-if="current < last" :href="pageHref(current + 1)" class="a-round-btn" :aria-label="ml(S.next)"><Icon name="arrow" /></ALink>
@@ -115,9 +110,6 @@ const L = computed(() => ({
 </template>
 
 <style scoped>
-.news-count { display: grid; justify-items: inherit; gap: 6px; }
-.news-count .a-num { font-size: clamp(3rem, 2rem + 3vw, 5.5rem); line-height: .8; }
-.news-count .a-label { color: rgba(245, 241, 234, .82); }
 
 .news-kicker { margin-bottom: clamp(28px, 3vw, 48px); }
 .news-kicker--rule { padding-top: 22px; border-top: 1px solid var(--a-rule); }

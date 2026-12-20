@@ -11,8 +11,8 @@ import Icon from '../../Components/Icon.vue';
 import ImageFrame from '../../Components/ImageFrame.vue';
 import StaySearch from '../../Components/StaySearch.vue';
 import TextLink from '../../Components/TextLink.vue';
-import { formatDay, indexLabel } from '../../lib/format';
-import { amenityLabel, bedLabel, fromPrice, guestsLabel, shortDescription, viewLabel } from '../../lib/rooms';
+import { formatDay } from '../../lib/format';
+import { amenityLabel, bedLabel, fromPrice, guestsLabel, roomLead, viewLabel } from '../../lib/rooms';
 import { warmImage } from '../../lib/media';
 import { vReveal } from '../../lib/motion';
 import { S } from '../../lib/strings';
@@ -63,7 +63,6 @@ const facts = (room) => [
 ].filter(Boolean);
 
 const highlights = (room) => (room.amenities || []).slice(0, 3).map((a) => amenityLabel(a, ml));
-const total = computed(() => props.searchParams?.total_rooms || props.rooms.length);
 </script>
 
 <template>
@@ -77,16 +76,13 @@ const total = computed(() => props.searchParams?.total_rooms || props.rooms.leng
         :alternate-urls="seo.alternateUrls"
     >
         <PageHero
-            :src="featuredImage || 'img/contact_hero.webp'"
-            :alt="t('home.rooms_title')"
-            :label="ml({ en: 'Luxury Hotel Experience', mk: 'Луксузно Хотелско Искуство', sr: 'Luksuzno Hotelsko Iskustvo', tr: 'Lüks Otel Deneyimi', sq: 'Përvojë Hoteli Luksoze' })"
+            src="img/library/bedroom-window.webp"
+            :alt="ml({ en: 'Bedroom with a tufted headboard, a velvet armchair and soft window light', mk: 'Спална со тапациран узглавник, кадифена фотелја и мека светлина од прозорецот', sr: 'Spavaća soba s tapaciranim uzglavljem, somotskom foteljom i mekom svetlošću s prozora', tr: 'Kapitone yatak başlığı, kadife koltuk ve yumuşak pencere ışığıyla bir yatak odası', sq: 'Dhomë gjumi me kokë shtrati të kapitonuar, kolltuk kadifeje dhe dritë të butë nga dritarja' })"
+            :label="ml({ en: 'Stay', mk: 'Сместување', sr: 'Smeštaj', tr: 'Konaklama', sq: 'Akomodimi' })"
             :title="t('home.rooms_title')"
             size="tall"
-        >
-            <template #aside>
-                <p class="rooms-count"><span class="a-num">{{ indexLabel(total) }}</span><span class="a-label">{{ ml(S.roomsAndSuites) }}</span></p>
-            </template>
-        </PageHero>
+            position="60% 55%"
+        />
 
         <!-- Search -->
         <section v-if="onlineBooking || searched" class="a-section--tight a-tone-paper rooms-search" :aria-label="ml(S.checkAvailability)">
@@ -163,9 +159,8 @@ const total = computed(() => props.searchParams?.total_rooms || props.rooms.leng
                         </ALink>
                     </div>
                     <div class="a-col rooms-row__text">
-                        <p v-reveal class="a-index">{{ indexLabel(i + 1) }} <span class="a-muted">/ {{ indexLabel(rooms.length) }}</span></p>
                         <Heading :id="`room-${room.id}`" :text="room.name" size="h2" />
-                        <p v-if="shortDescription(room, locale)" v-reveal="100" class="a-muted rooms-row__desc">{{ shortDescription(room, locale) }}</p>
+                        <p v-if="roomLead(room, locale, ml)" v-reveal="100" class="a-muted rooms-row__desc">{{ roomLead(room, locale, ml) }}</p>
                         <dl v-reveal="160" class="rooms-row__facts">
                             <div v-for="fact in facts(room)" :key="fact.label">
                                 <dt class="a-label">{{ fact.label }}</dt>
@@ -190,10 +185,6 @@ const total = computed(() => props.searchParams?.total_rooms || props.rooms.leng
 </template>
 
 <style scoped>
-.rooms-count { display: grid; justify-items: inherit; gap: 6px; }
-.rooms-count .a-num { font-size: clamp(3rem, 2rem + 3vw, 5.5rem); line-height: .8; }
-.rooms-count .a-label { color: rgba(245, 241, 234, .82); }
-
 .rooms-search { padding-bottom: 0; }
 .rooms-results { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px 40px; padding-bottom: 28px; border-bottom: 1px solid var(--a-rule); }
 .rooms-results__title { margin: 10px 0 6px; }

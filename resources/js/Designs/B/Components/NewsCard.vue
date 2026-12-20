@@ -6,7 +6,7 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { responsiveImage } from '@/composables/useResponsiveImage';
-import { useB, pad } from '../composables/useB';
+import { useB } from '../composables/useB';
 import { formatDate, isoDate } from '../composables/dates';
 import { vReveal } from '../directives';
 import Icon from './Icon.vue';
@@ -43,7 +43,6 @@ const image = computed(() => {
             </span>
             <span class="b-news__body">
                 <span class="b-news__meta b-label">
-                    <span v-if="index" class="b-index">{{ pad(index) }}</span>
                     <time v-if="date" :datetime="isoDate(post.published_at)">{{ date }}</time>
                 </span>
                 <component :is="titleTag" class="b-news__title">{{ title }}</component>

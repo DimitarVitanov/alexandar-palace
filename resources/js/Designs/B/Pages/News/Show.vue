@@ -81,12 +81,8 @@ const share = async () => {
             <div class="b-phero__media" style="--pos: 50% 50%">
                 <img v-bind="heroImg(heroSrc)" :alt="title">
             </div>
-            <div class="b-phero__top b-wrap b-label">
-                <span><Link href="/news" class="b-link">← {{ t('home.news_title') }}</Link></span>
-                <span><time v-if="date" :datetime="isoDate(news.published_at)">{{ date }}</time></span>
-            </div>
-            <div class="b-wrap b-nshero__body">
-                <p v-if="news.category" class="b-phero__eyebrow b-label"><span class="b-dot"></span>{{ news.category }}</p>
+            <div class="b-wrap b-phero__inner b-nshero__body">
+                <p class="b-phero__eyebrow b-kicker"><Link href="/news" class="b-nshero__back">{{ t('home.news_title') }}</Link><template v-if="date"> · <time :datetime="isoDate(news.published_at)">{{ date }}</time></template><template v-if="news.category"> · {{ news.category }}</template></p>
                 <h1 id="b-ns-title" class="b-nshero__title" :class="titleSize">{{ title }}</h1>
             </div>
         </section>
@@ -118,11 +114,11 @@ const share = async () => {
         <!-- Related -->
         <section v-if="related?.length" class="b-section b-tone-bone">
             <div class="b-wrap">
-                <SectionHead index="02" :eyebrow="t('home.news_title')" :title="T.related">
+                <SectionHead :title="T.related">
                     <template #aside><Btn href="/news" variant="ghost" :label="t('home.view_all_news')" /></template>
                 </SectionHead>
                 <div class="b-news-grid">
-                    <NewsCard v-for="(post, i) in related" :key="post.id" :post="post" :index="i + 1" :delay="i % 3" />
+                    <NewsCard v-for="(post, i) in related" :key="post.id" :post="post" :delay="i % 3" />
                 </div>
             </div>
         </section>
@@ -131,12 +127,13 @@ const share = async () => {
 
 <style>
 .b-nshero { min-height: max(540px, 84svh); }
-.b-nshero__body { padding-bottom: clamp(28px, 4vw, 56px); }
+.b-nshero__back { text-decoration: underline; text-decoration-color: rgba(238, 233, 223, 0.4); text-underline-offset: 0.25em; }
+.b-nshero__back:hover { color: var(--b-sun); }
 .b-nshero__title {
     max-width: 20ch;
     font-family: var(--b-font-display);
-    font-size: clamp(2rem, 6vw, 6.2rem);
-    font-weight: 700;
+    font-size: clamp(2rem, 5.4vw, 5.6rem);
+    font-weight: 600;
     line-height: 0.95;
     letter-spacing: -0.045em;
     text-transform: uppercase;

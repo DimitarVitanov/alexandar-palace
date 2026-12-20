@@ -76,4 +76,19 @@ class DesignPreviewTest extends AdminTestCase
 
         $this->assertSame('resources/js/Pages/AmenitiesQR.vue', Design::pagePath('AmenitiesQR'));
     }
+
+    public function test_each_design_preloads_its_own_hero_photo(): void
+    {
+        config(['designs.preview' => true, 'designs.designs.b.heroes.Home' => 'img/library/hotel-twilight.webp']);
+
+        $this->assertStringContainsString('hero-video-poster', $this->preloadedHero('/?design=classic'));
+        $this->assertStringContainsString('library/hotel-twilight', $this->preloadedHero('/?design=b'));
+    }
+
+    private function preloadedHero(string $url): string
+    {
+        preg_match('#<link rel="preload" as="image" fetchpriority="high" href="([^"]+)"#', $this->get($url)->getContent(), $match);
+
+        return $match[1] ?? '';
+    }
 }

@@ -16,7 +16,6 @@ import Hours from '../Components/Hours.vue';
 import Icon from '../Components/Icon.vue';
 import ImageFrame from '../Components/ImageFrame.vue';
 import TextLink from '../Components/TextLink.vue';
-import { indexLabel } from '../lib/format';
 import { vReveal } from '../lib/motion';
 import { S } from '../lib/strings';
 
@@ -41,12 +40,12 @@ const address = computed(() => site.value.contact?.address_lines?.join(', ') || 
 const website = computed(() => props.contact?.website || 'www.alexandarpalace.com.mk');
 const websiteHref = computed(() => (/^https?:\/\//.test(website.value) ? website.value : `https://${website.value}`));
 
-const stars = computed(() => '★'.repeat(Math.min(5, Math.max(0, Number(site.value.hotel?.star_rating || 5)))));
 
 const T = computed(() => ({
     amenities: ml({ en: 'Amenities', mk: 'Удобности', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Pajisje' }),
-    welcome: ml({ en: 'Welcome to Alexandar Palace', mk: 'Добредојдовте во Alexandar Palace', sr: 'Dobrodošli u Alexandar Palace', tr: 'Alexandar Palace\'e Hoş Geldiniz', sq: 'Mirë se vini në Alexandar Palace' }),
-    tagline: ml({ en: 'Discover Our World-Class Amenities', mk: 'Откријте ги нашите врвни услови и содржини', sr: 'Otkrijte naše vrhunske sadržaje', tr: 'Dünya standartlarındaki olanaklarımızı keşfedin', sq: 'Zbuloni ambientet tona të klasit botëror' }),
+    guide: ml({ en: 'Guest guide', mk: 'Водич за гостите', sr: 'Vodič za goste', tr: 'Misafir rehberi', sq: 'Udhëzues për mysafirët' }),
+    welcome: ml({ en: 'Everything at the hotel, in one place.', mk: 'Сè во хотелот, на едно место.', sr: 'Sve u hotelu, na jednom mestu.', tr: 'Oteldeki her şey, tek bir yerde.', sq: 'Gjithçka në hotel, në një vend.' }),
+    heroAlt: ml({ en: 'The indoor pool under warm wall lights', mk: 'Затворениот базен под топли ѕидни светла', sr: 'Zatvoreni bazen pod toplim zidnim svetlima', tr: 'Sıcak duvar ışıkları altında kapalı havuz', sq: 'Pishina e brendshme nën drita të ngrohta muri' }),
     daily: ml({ en: 'Daily', mk: 'Секој ден', sr: 'Svakog dana', tr: 'Her gün', sq: 'Çdo ditë' }),
     contents: ml({ en: 'On this page', mk: 'На оваа страница', sr: 'Na ovoj stranici', tr: 'Bu sayfada', sq: 'Në këtë faqe' }),
 }));
@@ -60,14 +59,14 @@ const quick = computed(() => [
 ]);
 
 const chapters = computed(() => [
-    { id: 'spa', label: ml({ en: 'Relax & Rejuvenate', mk: 'Релаксирајте и Подмладете се', sr: 'Opustite se i Podmladite', tr: 'Rahatlayın ve Kendinizi Yenileyin', sq: 'Relaksohuni dhe Rinovohuni' }), title: ml({ en: 'SPA & Wellness', mk: 'СПА и Велнес', sr: 'SPA i Wellness', tr: 'SPA ve Wellness', sq: 'SPA dhe Wellness' }) },
-    { id: 'sport', label: ml({ en: 'Stay Active', mk: 'Останете Активни', sr: 'Ostanite Aktivni', tr: 'Aktif Kalın', sq: 'Qëndroni Aktivë' }), title: ml({ en: 'Sport & Recreation', mk: 'Спорт и Рекреација', sr: 'Sport i Rekreacija', tr: 'Spor ve Rekreasyon', sq: 'Sport dhe Argëtim' }) },
-    { id: 'dining', label: ml({ en: 'Culinary Excellence', mk: 'Кулинарска Извонредност', sr: 'Kulinarska Izvrsnost', tr: 'Mutfak Mükemmelliği', sq: 'Përsosmëri Kulinare' }), title: ml({ en: 'Dining & Restaurants', mk: 'Ресторани и Храна', sr: 'Restorani i Hrana', tr: 'Yemek ve Restoranlar', sq: 'Restorante dhe Ushqim' }) },
-    { id: 'rooms', label: ml({ en: 'Luxurious Comfort', mk: 'Луксузна Удобност', sr: 'Luksuzna Udobnost', tr: 'Lüks Konfor', sq: 'Rehati Luksoze' }), title: ml({ en: 'Rooms & Suites', mk: 'Соби и Апартмани', sr: 'Sobe i Apartmani', tr: 'Odalar ve Süitler', sq: 'Dhoma dhe Suita' }) },
-    { id: 'events', label: ml({ en: 'Celebrate With Us', mk: 'Прославете со Нас', sr: 'Proslavite sa Nama', tr: 'Bizimle Kutlayın', sq: 'Festojani me Ne' }), title: ml({ en: 'Events & Conferences', mk: 'Настани и Конференции', sr: 'Događaji i Konferencije', tr: 'Etkinlikler ve Konferanslar', sq: 'Evente dhe Konferenca' }) },
-    { id: 'assistance', label: ml({ en: '24/7 Service', mk: 'Услуга 24/7', sr: 'Usluga 24/7', tr: '7/24 Hizmet', sq: 'Shërbim 24/7' }), title: ml({ en: 'Need Assistance?', mk: 'Ви Треба Помош?', sr: 'Da li Vam je Potrebna Pomoć?', tr: 'Yardıma mı İhtiyacınız Var?', sq: 'Keni Nevojë për Ndihmë?' }) },
+    { id: 'spa', title: ml({ en: 'Spa & wellness', mk: 'Спа и велнес', sr: 'Spa i wellness', tr: 'Spa ve wellness', sq: 'Spa dhe mirëqenie' }) },
+    { id: 'sport', title: ml({ en: 'Sport & recreation', mk: 'Спорт и рекреација', sr: 'Sport i rekreacija', tr: 'Spor ve rekreasyon', sq: 'Sport dhe rekreacion' }) },
+    { id: 'dining', title: ml({ en: 'Restaurants', mk: 'Ресторани', sr: 'Restorani', tr: 'Restoranlar', sq: 'Restorantet' }) },
+    { id: 'rooms', title: ml({ en: 'Rooms & suites', mk: 'Соби и апартмани', sr: 'Sobe i apartmani', tr: 'Odalar ve süitler', sq: 'Dhoma dhe suita' }) },
+    { id: 'events', title: ml({ en: 'Meetings & celebrations', mk: 'Конференции и прослави', sr: 'Konferencije i proslave', tr: 'Toplantılar ve kutlamalar', sq: 'Takime dhe festime' }) },
+    { id: 'assistance', title: ml({ en: 'Reception, day and night', mk: 'Рецепција, дење и ноќе', sr: 'Recepcija, danju i noću', tr: 'Resepsiyon, gece gündüz', sq: 'Recepsioni, ditë e natë' }) },
 ]);
-const ch = computed(() => Object.fromEntries(chapters.value.map((c, i) => [c.id, { ...c, n: indexLabel(i + 1) }])));
+const ch = computed(() => Object.fromEntries(chapters.value.map((c) => [c.id, c])));
 
 // 01 Spa
 const spaFeatures = computed(() => [
@@ -144,13 +143,13 @@ const roomAmenities = computed(() => [
 const venues = computed(() => [
     {
         name: ml({ en: 'Congress Center', mk: 'Конгресен Центар', sr: 'Kongresni Centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' }),
-        text: ml({ en: 'State-of-the-art facilities for conferences, seminars, and business meetings', mk: 'Врвни капацитети за конференции, семинари и деловни состаноци', sr: 'Vrhunski kapaciteti za konferencije, seminare i poslovne sastanke', tr: 'Konferanslar, seminerler ve iş toplantıları için son teknoloji tesisler', sq: 'Ambiente moderne për konferenca, seminare dhe takime biznesi' }),
-        image: 'img/congress/kongres-sala-banner.webp',
+        text: ml({ en: 'A main hall for up to 1,500 people that divides into four, and four meeting rooms for 10 to 60.', mk: 'Главна сала за до 1.500 луѓе што се дели на четири, и четири сали за состаноци за 10 до 60 луѓе.', sr: 'Glavna sala za do 1.500 ljudi koja se deli na četiri, i četiri sale za sastanke za 10 do 60 ljudi.', tr: '1.500 kişiye kadar dörde bölünebilen bir ana salon ve 10–60 kişilik dört toplantı odası.', sq: 'Një sallë kryesore deri në 1.500 veta që ndahet në katër, dhe katër salla takimesh për 10 deri në 60 veta.' }),
+        image: 'img/library/congress-hall.webp',
         href: '/congress-center',
     },
     {
         name: ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' }),
-        text: ml({ en: 'Perfect venue for weddings, anniversaries, and special occasions', mk: 'Совршено место за свадби, годишнини и специјални прилики', sr: 'Savršeno mesto za venčanja, godišnjice i posebne prilike', tr: 'Düğünler, yıldönümleri ve özel günler için mükemmel mekan', sq: 'Vendi perfekt për dasma, përvjetorë dhe raste të veçanta' }),
+        text: ml({ en: 'Weddings, anniversaries and family celebrations for up to 750 guests.', mk: 'Свадби, годишнини и семејни прослави за до 750 гости.', sr: 'Venčanja, godišnjice i porodične proslave za do 750 gostiju.', tr: '750 kişiye kadar düğünler, yıl dönümleri ve aile kutlamaları.', sq: 'Dasma, përvjetorë dhe festa familjare deri në 750 të ftuar.' }),
         image: 'img/celebrations/celebrations-banner.webp',
         href: '/celebrations',
     },
@@ -183,22 +182,13 @@ const A = computed(() => ({
         :hide-booking-section="true"
     >
         <PageHero
-            src="img/spa/DSC_4700-scaled.webp"
-            :alt="ch.spa.title"
-            :label="T.amenities"
+            src="img/library/spa-pool-lights.webp"
+            :alt="T.heroAlt"
+            :label="T.guide"
             :title="T.welcome"
-            :lead="T.tagline"
             size="tall"
             position="50% 62%"
-        >
-            <template #aside>
-                <p class="am-stars" :aria-label="`${stars.length} ★`">{{ stars }}</p>
-                <a href="#am-index" class="a-scroll-cue a-label">
-                    <span class="a-scroll-cue__line" aria-hidden="true"></span>
-                    {{ ml(S.discover) }}
-                </a>
-            </template>
-        </PageHero>
+        />
 
         <!-- Quick services + contents -->
         <section id="am-index" class="a-section a-section--tight a-tone-paper am-top" :aria-label="T.amenities">
@@ -218,8 +208,8 @@ const A = computed(() => ({
                 <nav class="am-index" :aria-label="T.contents">
                     <p class="a-label">{{ T.contents }}</p>
                     <ol>
-                        <li v-for="(chapter, i) in chapters" :key="chapter.id">
-                            <a :href="`#am-${chapter.id}`"><span class="a-index">{{ indexLabel(i + 1) }}</span> {{ chapter.title }}</a>
+                        <li v-for="chapter in chapters" :key="chapter.id">
+                            <a :href="`#am-${chapter.id}`">{{ chapter.title }}</a>
                         </li>
                     </ol>
                 </nav>
@@ -230,7 +220,6 @@ const A = computed(() => ({
         <section id="am-spa" class="a-section a-tone-paper am-ch am-spa" aria-labelledby="am-spa-title">
             <div class="a-wrap a-grid am-spa__grid">
                 <div class="a-col am-spa__text">
-                    <p v-reveal class="am-ch__kicker"><span class="a-index">{{ ch.spa.n }}</span> <span class="a-label">{{ ch.spa.label }}</span></p>
                     <Heading id="am-spa-title" :text="ch.spa.title" class="am-ch__title" />
                     <ul v-reveal:stagger class="am-list">
                         <li v-for="item in spaFeatures" :key="item">{{ item }}</li>
@@ -245,7 +234,7 @@ const A = computed(() => ({
                     <ImageFrame src="img/spa/26991eb2-5b77-4586-8283-1e6d42e61df8-scaled.webp" :alt="ml({ en: 'Indoor Pool', mk: 'Затворен Базен', sr: 'Zatvoreni Bazen', tr: 'Kapalı Havuz', sq: 'Pishinë e Mbyllur' })" ratio="5/4" sizes="(min-width: 900px) 52vw, 100vw" parallax />
                     <div class="am-spa__pair">
                         <ImageFrame src="img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp" :alt="ml({ en: 'Sauna & Hammam', mk: 'Сауна и Хамам', sr: 'Sauna i Hamam', tr: 'Sauna ve Hamam', sq: 'Sauna dhe Hamam' })" ratio="4/5" position="40% 50%" sizes="(min-width: 900px) 24vw, 50vw" />
-                        <ImageFrame src="img/spa/spa_3.webp" :alt="ml({ en: 'Massages', mk: 'Масажи', sr: 'Masaže', tr: 'Masajlar', sq: 'Masazhe' })" ratio="4/5" sizes="(min-width: 900px) 24vw, 50vw" />
+                        <ImageFrame src="img/library/spa-relax.webp" :alt="ml({ en: 'Massages', mk: 'Масажи', sr: 'Masaže', tr: 'Masajlar', sq: 'Masazhe' })" ratio="4/5" sizes="(min-width: 900px) 24vw, 50vw" />
                     </div>
                 </div>
             </div>
@@ -256,7 +245,6 @@ const A = computed(() => ({
             <div class="a-wrap">
                 <div class="a-grid am-head">
                     <div class="a-col am-head__main">
-                        <p v-reveal class="am-ch__kicker"><span class="a-index">{{ ch.sport.n }}</span> <span class="a-label">{{ ch.sport.label }}</span></p>
                         <Heading id="am-sport-title" :text="ch.sport.title" class="am-ch__title" />
                     </div>
                     <div v-reveal="120" class="a-col am-head__aside">
@@ -265,9 +253,9 @@ const A = computed(() => ({
                     </div>
                 </div>
                 <ul class="am-sport__images">
-                    <li v-for="(image, i) in sportImages" :key="image.src">
+                    <li v-for="image in sportImages" :key="image.src">
                         <ImageFrame :src="image.src" :alt="image.label" ratio="4/5" sizes="(min-width: 900px) 30vw, 100vw">
-                            <template #caption><span class="a-index">{{ indexLabel(i + 1) }}</span> <span class="am-cap">{{ image.label }}</span></template>
+                            <template #caption><span class="am-cap">{{ image.label }}</span></template>
                         </ImageFrame>
                     </li>
                 </ul>
@@ -282,7 +270,6 @@ const A = computed(() => ({
             <div class="a-wrap">
                 <div class="a-grid am-head">
                     <div class="a-col am-head__main">
-                        <p v-reveal class="am-ch__kicker"><span class="a-index">{{ ch.dining.n }}</span> <span class="a-label">{{ ch.dining.label }}</span></p>
                         <Heading id="am-dining-title" :text="ch.dining.title" class="am-ch__title" />
                     </div>
                 </div>
@@ -315,7 +302,6 @@ const A = computed(() => ({
             <div class="a-wrap">
                 <div class="a-grid am-head">
                     <div class="a-col am-head__main">
-                        <p v-reveal class="am-ch__kicker"><span class="a-index">{{ ch.rooms.n }}</span> <span class="a-label">{{ ch.rooms.label }}</span></p>
                         <Heading id="am-rooms-title" :text="ch.rooms.title" class="am-ch__title" />
                     </div>
                     <div v-reveal="120" class="a-col am-head__aside">
@@ -323,9 +309,9 @@ const A = computed(() => ({
                     </div>
                 </div>
                 <ul class="am-rooms__cards">
-                    <li v-for="(room, i) in roomCards" :key="room.image" class="am-room">
+                    <li v-for="room in roomCards" :key="room.image" class="am-room">
                         <ImageFrame :src="room.image" :alt="room.name" ratio="3/4" sizes="(min-width: 900px) 30vw, 80vw" />
-                        <p class="am-room__name"><span class="a-index">{{ indexLabel(i + 1) }}</span> <span class="a-h4">{{ room.name }}</span></p>
+                        <p class="am-room__name"><span class="a-h4">{{ room.name }}</span></p>
                     </li>
                 </ul>
                 <ul v-reveal:stagger class="am-tags" :aria-label="ch.rooms.title">
@@ -339,7 +325,6 @@ const A = computed(() => ({
             <div class="a-wrap">
                 <div class="a-grid am-head">
                     <div class="a-col am-head__main">
-                        <p v-reveal class="am-ch__kicker"><span class="a-index">{{ ch.events.n }}</span> <span class="a-label">{{ ch.events.label }}</span></p>
                         <Heading id="am-events-title" :text="ch.events.title" class="am-ch__title" />
                     </div>
                 </div>
@@ -365,7 +350,6 @@ const A = computed(() => ({
         <section id="am-assistance" class="a-section a-tone-paper am-help" aria-labelledby="am-help-title">
             <div class="a-wrap a-grid am-help__grid">
                 <div class="a-col am-help__head">
-                    <p v-reveal class="am-ch__kicker"><span class="a-index">{{ ch.assistance.n }}</span> <span class="a-label">{{ ch.assistance.label }}</span></p>
                     <Heading id="am-help-title" :text="ch.assistance.title" size="h1" class="am-ch__title" />
                     <p v-reveal="120" class="a-lead a-muted">{{ A.text }}</p>
                 </div>
@@ -403,8 +387,6 @@ const A = computed(() => ({
 </template>
 
 <style scoped>
-.am-stars { letter-spacing: .3em; font-size: .875rem; color: var(--a-bronze-light); }
-@media (max-width: 899px) { .am-stars, .a-scroll-cue { display: none; } }
 
 /* Quick services + index */
 .am-top { padding-bottom: 0; }
@@ -498,8 +480,8 @@ const A = computed(() => ({
 .am-place__time .a-num { font-size: 1.375rem; }
 @media (min-width: 900px) {
     .am-dining__cards { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-    .am-place:nth-child(1) { grid-column: 1 / span 6; }
-    .am-place:nth-child(2) { grid-column: 8 / span 5; margin-top: clamp(96px, 12vw, 200px); }
+    .am-place:nth-child(1) { grid-column: 2 / span 4; }
+    .am-place:nth-child(2) { grid-column: 7 / span 5; margin-top: clamp(64px, 8vw, 140px); }
 }
 .am-food { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-gap); margin-top: clamp(64px, 7vw, 120px); }
 @media (min-width: 900px) {

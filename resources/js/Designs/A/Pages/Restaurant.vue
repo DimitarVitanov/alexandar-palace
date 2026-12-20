@@ -1,18 +1,21 @@
 <script setup>
-// Restaurant À La Carte: classic's texts (intro, "Enjoy…the Chef"), opening hours and the
-// reservation phones from Admin → Settings, a still life from the kitchen and the next venue.
+// Restaurant À La Carte. There are no photographs of the room itself, so the page is type-led:
+// a title page with one small still life (the preloaded hero image), a statement, opening hours
+// and reservation phones from Admin → Settings, the menu of the day and the next venue.
 // The à la carte menu stays hidden, exactly like classic (showMenu = false there), so
 // `menuCategories` is accepted but not rendered.
 import { computed } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
+import { useHero } from '@/composables/useResponsiveImage';
 import { useLocale } from '@/composables/useLocale';
 import { useSite } from '@/composables/useSite';
 import Layout from '../Layout.vue';
-import PageHero from '../Components/PageHero.vue';
 import Heading from '../Components/Heading.vue';
 import Icon from '../Components/Icon.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
+import TextLink from '../Components/TextLink.vue';
 import VenueNext from '../Components/VenueNext.vue';
+import { media } from '../lib/media';
 import { vReveal } from '../lib/motion';
 import { S } from '../lib/strings';
 import { V } from '../lib/venues';
@@ -27,13 +30,35 @@ defineProps({
 const { t } = useI18n();
 const { ml } = useLocale();
 const site = useSite();
+const inertia = usePage();
+const hero = useHero();
 
 const pageTitle = () => ml({ en: 'Restaurant À La Carte', mk: 'Ресторан À La Carte', sr: 'Restoran À La Carte', tr: 'À La Carte Restoran', sq: 'Restorant À La Carte' });
-const hotelLabel = { en: 'Alexandar Palace Hotel', mk: 'Хотел Александар Палас', sr: 'Hotel Alexandar Palace', tr: 'Alexandar Palace Otel', sq: 'Hoteli Alexandar Palace' };
 
-const lead = { en: 'Experience culinary excellence at our award-winning restaurant, where traditional Macedonian flavors meet contemporary cuisine.', mk: 'Доживејте кулинарска извонредност во нашиот награден ресторан, каде традиционалните македонски вкусови се среќаваат со современата кујна.', sr: 'Doživite kulinarsku izvrsnost u našem nagrađivanom restoranu, gde se tradicionalni makedonski ukusi susreću sa savremenom kuhinjom.', tr: 'Geleneksel Makedon lezzetlerinin çağdaş mutfakla buluştuğu ödüllü restoranımızda mutfak mükemmelliğini yaşayın.', sq: 'Përjetoni përsosmërinë kulinare në restorantin tonë të vlerësuar, ku shijet tradicionale maqedonase takohen me kuzhinën bashkëkohore.' };
-const body = { en: 'Our talented chefs craft each dish with passion, using locally sourced ingredients and time-honored recipes passed down through generations. Whether you\'re enjoying a leisurely breakfast, a business lunch, or an intimate dinner, our restaurant offers an unforgettable dining experience.', mk: 'Нашите талентирани готвачи со страст го подготвуваат секое јадење, користејќи локално набавени состојки и рецепти пренесувани низ генерации. Без разлика дали уживате во опуштен појадок, деловен ручек или интимна вечера, нашиот ресторан нуди незаборавно кулинарско искуство.', sr: 'Naši talentovani kuvari sa strašću pripremaju svako jelo, koristeći lokalno nabavljene sastojke i recepte koji se prenose kroz generacije. Bilo da uživate u opuštenom doručku, poslovnom ručku ili intimnoj večeri, naš restoran nudi nezaboravno kulinarsko iskustvo.', tr: 'Yetenekli şeflerimiz, yerel olarak temin edilen malzemeler ve nesillerden nesillere aktarılan tarifler kullanarak her yemeği tutkuyla hazırlar. İster keyifli bir kahvaltının, ister iş yemeğinin, isterse samimi bir akşam yemeğinin tadını çıkarın, restoranımız unutulmaz bir yemek deneyimi sunar.', sq: 'Kuzhinierët tanë të talentuar përgatisin çdo pjatë me pasion, duke përdorur përbërës vendas dhe receta të trashëguara nga breza në breza. Qoftë duke shijuar një mëngjes të qetë, një drekë pune apo një darkë intime, restoranti ynë ofron një përvojë kulinare të paharrueshme.' };
-const signature = computed(() => ml({ en: 'Enjoy...the Chef', mk: 'Уживајте...со Шефот', sr: 'Uživajte...sa Šefom', tr: 'Afiyet olsun...Şef ile', sq: 'Shijoni...me Shefin' }).replace('...', '…<br>'));
+// The server preloads this image (App\Support\HeroImage); reuse exactly its src/srcset
+const heroImg = computed(() => (inertia.props.lcp ? hero('img/restaurant/restaurant_hero.webp') : { ...media('img/restaurant/restaurant_hero.webp', '100vw'), fetchpriority: 'high' }));
+
+const copy = {
+    label: { en: 'Dining at the hotel', mk: 'Ресторан во хотелот', sr: 'Restoran u hotelu', tr: 'Otelde yemek', sq: 'Ushqimi në hotel' },
+    lead: { en: 'From breakfast to a late dinner.', mk: 'Од појадок до доцна вечера.', sr: 'Od doručka do kasne večere.', tr: 'Kahvaltıdan geç akşam yemeğine.', sq: 'Nga mëngjesi deri në darkën e vonë.' },
+    alt: { en: 'Cheese, figs and red wine on a wooden board', mk: 'Сирења, смокви и црвено вино на дрвена даска', sr: 'Sirevi, smokve i crno vino na drvenoj dasci', tr: 'Ahşap tahta üzerinde peynir, incir ve kırmızı şarap', sq: 'Djathë, fiq dhe verë e kuqe mbi një dërrasë druri' },
+    statement: {
+        en: 'Traditional Macedonian recipes and contemporary dishes, made with local produce: an easy breakfast, a business lunch or a long dinner.',
+        mk: 'Традиционални македонски рецепти и современи јадења, подготвени со локални намирници: лежерен појадок, деловен ручек или долга вечера.',
+        sr: 'Tradicionalni makedonski recepti i savremena jela, pripremljena od lokalnih namirnica: opušten doručak, poslovni ručak ili duga večera.',
+        tr: 'Yerel malzemelerle hazırlanan geleneksel Makedon tarifleri ve çağdaş yemekler: keyifli bir kahvaltı, bir iş yemeği ya da uzun bir akşam yemeği.',
+        sq: 'Receta tradicionale maqedonase dhe pjata bashkëkohore, të gatuara me produkte vendase: një mëngjes i qetë, një drekë pune ose një darkë e gjatë.',
+    },
+    dayTitle: { en: 'Menu of the day', mk: 'Мени на денот', sr: 'Meni dana', tr: 'Günün menüsü', sq: 'Menuja e ditës' },
+    dayText: {
+        en: 'A short menu that changes every day: a few starters, main dishes and desserts from the kitchen.',
+        mk: 'Кратко мени што се менува секој ден: неколку предјадења, главни јадења и десерти од кујната.',
+        sr: 'Kratak meni koji se menja svakog dana: nekoliko predjela, glavnih jela i deserta iz kuhinje.',
+        tr: 'Her gün değişen kısa bir menü: mutfaktan birkaç başlangıç, ana yemek ve tatlı.',
+        sq: 'Një menu e shkurtër që ndryshon çdo ditë: disa antipasta, pjata kryesore dhe ëmbëlsira nga kuzhina.',
+    },
+    dayLink: { en: 'Today’s menu', mk: 'Денешното мени', sr: 'Današnji meni', tr: 'Bugünün menüsü', sq: 'Menuja e sotme' },
+};
 
 const hours = computed(() => [
     { label: ml({ en: 'Breakfast', mk: 'Појадок', sr: 'Doručak', tr: 'Kahvaltı', sq: 'Mëngjesi' }), value: site.value.hours?.breakfast || '06:30 – 10:00' },
@@ -52,36 +77,26 @@ const phones = computed(() => site.value.contact?.restaurant_phones || []);
         :canonical="seo?.canonical"
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
+        solid-header
     >
-        <PageHero
-            src="img/restaurant/restaurant_hero.webp"
-            :alt="pageTitle()"
-            :label="ml(hotelLabel)"
-            :title="pageTitle()"
-            size="tall"
-            position="64% 50%"
-        >
-            <template #aside>
-                <p v-if="site.hours?.restaurant" class="rest-hero__hours">
-                    <span class="a-label">{{ ml(V.openingHours) }}</span>
-                    <span class="a-num">{{ site.hours.restaurant }}</span>
-                </p>
-            </template>
-        </PageHero>
+        <!-- Title page -->
+        <section class="a-tone-paper rest-hero" aria-labelledby="rest-title">
+            <div class="a-wrap a-grid rest-hero__grid">
+                <div class="rest-hero__text">
+                    <p class="a-label">{{ ml(copy.label) }}</p>
+                    <Heading id="rest-title" as="h1" size="display" class="rest-hero__title" :text="pageTitle()" reveal="load" />
+                    <p class="a-lead rest-hero__lead">{{ ml(copy.lead) }}</p>
+                </div>
+                <figure class="rest-hero__media">
+                    <img v-bind="heroImg" :alt="ml(copy.alt)" width="1600" height="1000">
+                </figure>
+            </div>
+        </section>
 
-        <!-- Intro -->
-        <section id="first_section" class="a-section a-tone-paper rest-intro" aria-labelledby="rest-intro-title">
-            <div class="a-wrap a-grid rest-intro__grid">
-                <div class="a-col rest-intro__text">
-                    <p v-reveal class="a-label">{{ ml(hotelLabel) }}</p>
-                    <Heading id="rest-intro-title" size="display" class="rest-intro__title" text="À La Carte" />
-                    <p v-reveal class="a-lead rest-intro__lead">{{ ml(lead) }}</p>
-                    <p v-reveal="120" class="a-muted rest-intro__body">{{ ml(body) }}</p>
-                </div>
-                <div class="a-col rest-intro__media">
-                    <ImageFrame src="img/daymenu/img-2.jpg" :alt="pageTitle()" ratio="4/5" position="58% 50%" sizes="(min-width: 900px) 40vw, 100vw" parallax />
-                    <ImageFrame class="rest-intro__inset" src="img/daymenu/img-4.jpg" alt="" ratio="1/1" position="30% 50%" sizes="(min-width: 900px) 20vw, 52vw" />
-                </div>
+        <!-- Statement -->
+        <section class="a-section a-tone-paper rest-intro" :aria-label="pageTitle()">
+            <div class="a-wrap">
+                <p v-reveal class="rest-intro__text">{{ ml(copy.statement) }}</p>
             </div>
         </section>
 
@@ -89,13 +104,12 @@ const phones = computed(() => site.value.contact?.restaurant_phones || []);
         <section class="a-section a-tone-cypress rest-hours" aria-labelledby="rest-hours-title">
             <div class="a-wrap a-grid">
                 <div class="a-col rest-hours__head">
-                    <p v-reveal class="a-label">{{ ml(V.openingHours) }}</p>
                     <Heading id="rest-hours-title" :text="ml(V.hoursAndTables)" />
                 </div>
                 <div class="a-col rest-hours__body">
                     <dl v-reveal:stagger class="rest-hours__list">
                         <div v-for="row in hours" :key="row.label" class="rest-hours__row">
-                            <dt class="a-label">{{ row.label }}</dt>
+                            <dt>{{ row.label }}</dt>
                             <dd class="a-num">{{ row.value }}</dd>
                         </div>
                     </dl>
@@ -109,48 +123,61 @@ const phones = computed(() => site.value.contact?.restaurant_phones || []);
             </div>
         </section>
 
-        <!-- Still life + signature -->
-        <section class="a-section a-tone-paper rest-still" :aria-label="ml(V.fromKitchen)">
-            <div class="a-wrap a-grid rest-still__grid">
-                <ImageFrame class="a-col rest-still__a" src="img/daymenu/img-1.jpg" alt="" ratio="4/5" position="40% 50%" sizes="(min-width: 900px) 26vw, 46vw" />
-                <div class="a-col rest-still__quote">
-                    <p v-reveal class="a-label">{{ ml(V.fromKitchen) }}</p>
-                    <Heading as="p" size="h1" class="rest-still__sign" :text="signature" />
-                    <span class="rest-still__rule" aria-hidden="true"></span>
+        <!-- Menu of the day -->
+        <section class="a-section a-tone-paper rest-day" aria-labelledby="rest-day-title">
+            <div class="a-wrap a-grid">
+                <div class="a-col rest-day__head">
+                    <Heading id="rest-day-title" :text="ml(copy.dayTitle)" />
                 </div>
-                <ImageFrame class="a-col rest-still__b" src="img/daymenu/img-3.jpg" alt="" ratio="3/4" position="46% 50%" sizes="(min-width: 900px) 22vw, 46vw" />
+                <div class="a-col rest-day__body">
+                    <p v-reveal class="a-muted">{{ ml(copy.dayText) }}</p>
+                    <div v-reveal="120"><TextLink href="/restaurant-menu">{{ ml(copy.dayLink) }}</TextLink></div>
+                </div>
             </div>
         </section>
 
         <VenueNext
             href="/tennis-restaurant"
             :title="t('nav.tennis_restaurant')"
-            :text="t('tennisRestaurant.intro_text')"
-            image="img/tennis-restaurant/IMG_2602-1536x2048.webp"
+            :text="ml({ en: 'Coffee, cocktails and long afternoons on the terrace beside the tennis courts.', mk: 'Кафе, коктели и долги попладниња на терасата покрај тениските терени.', sr: 'Kafa, kokteli i duga popodneva na terasi pored teniskih terena.', tr: 'Tenis kortlarının yanındaki terasta kahve, kokteyller ve uzun öğleden sonralar.', sq: 'Kafe, koktej dhe pasdite të gjata në tarracën pranë fushave të tenisit.' })"
+            image="img/library/terrace-cocktail.webp"
             position="50% 62%"
-            class="a-section--flush-top"
         />
     </Layout>
 </template>
 
 <style scoped>
-.rest-hero__hours { display: grid; gap: 8px; }
-.rest-hero__hours .a-num { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.25rem); line-height: 1; color: var(--a-paper); }
-@media (max-width: 899px) { .rest-hero__hours { display: none; } }
-
-/* Intro */
-.rest-intro__grid { row-gap: 56px; }
-.rest-intro__text { display: grid; gap: 22px; align-content: start; justify-items: start; }
-.rest-intro__title { margin: 4px 0 10px; }
-.rest-intro__lead { max-width: 22em; }
-.rest-intro__body { max-width: 32em; }
-.rest-intro__media { position: relative; padding-bottom: 14%; }
-.rest-intro__inset { position: absolute; left: -2%; bottom: 0; width: 44%; border: 8px solid var(--a-paper); background: var(--a-paper); }
+/* Title page */
+.rest-hero { padding-top: calc(var(--a-header-h) + clamp(48px, 7vw, 120px)); padding-bottom: clamp(48px, 6vw, 96px); }
+.rest-hero__grid { row-gap: 40px; align-items: end; }
+.rest-hero__text, .rest-hero__media { grid-column: 1 / -1; min-width: 0; }
+.rest-hero__text { display: grid; gap: 24px; justify-items: start; }
+.rest-hero__title { max-width: 8em; }
+.rest-hero__lead { color: var(--a-fg-muted); }
+.rest-hero__media { margin: 0; aspect-ratio: 4 / 5; overflow: hidden; background: var(--a-placeholder); }
+.rest-hero__media img { width: 100%; height: 100%; object-fit: cover; object-position: 66% 50%; animation: a-hero-settle 2.4s var(--a-ease) both; }
+@media (max-width: 899px) {
+    .rest-hero__media { aspect-ratio: 3 / 2; }
+}
 @media (min-width: 900px) {
-    .rest-intro__grid { align-items: center; }
-    .rest-intro__text { grid-column: 1 / span 5; padding-bottom: 6%; }
-    .rest-intro__media { grid-column: 7 / span 6; padding: 0 0 0 16%; }
-    .rest-intro__inset { left: 0; bottom: -12%; width: 40%; border-width: 12px; }
+    .rest-hero__text { grid-column: 1 / span 7; padding-bottom: 8px; }
+    .rest-hero__media { grid-column: 9 / span 4; }
+}
+
+/* Statement */
+.rest-intro { padding-top: clamp(40px, 5vw, 96px); }
+.rest-intro__text {
+    max-width: 22em;
+    font-family: var(--a-serif);
+    font-stretch: var(--a-wdth);
+    font-weight: 300;
+    font-size: clamp(1.625rem, 1.05rem + 2.25vw, 3.125rem);
+    line-height: 1.2;
+    letter-spacing: -.012em;
+    text-wrap: pretty;
+}
+@media (min-width: 900px) {
+    .rest-intro__text { margin-left: calc((100% - 11 * var(--a-gap)) / 12 * 3 + var(--a-gap) * 3); }
 }
 
 /* Hours */
@@ -159,6 +186,7 @@ const phones = computed(() => site.value.contact?.restaurant_phones || []);
 .rest-hours__body { display: grid; gap: 48px; }
 .rest-hours__list { border-top: 1px solid var(--a-rule-strong); }
 .rest-hours__row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 20px 0 18px; border-bottom: 1px solid var(--a-rule); }
+.rest-hours__row dt { color: var(--a-fg-muted); }
 .rest-hours__row dd { font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.5rem); line-height: 1.05; white-space: nowrap; }
 .rest-hours__phones { display: grid; gap: 10px; justify-items: start; }
 .rest-hours__phones .a-label { margin-bottom: 6px; }
@@ -173,20 +201,12 @@ const phones = computed(() => site.value.contact?.restaurant_phones || []);
     .rest-hours__phones .a-label { grid-column: 1 / -1; }
 }
 
-/* Still life */
-.rest-still__grid { row-gap: 32px; align-items: start; }
-.rest-still__quote { display: grid; gap: 22px; justify-items: center; text-align: center; padding-block: 8px 24px; }
-.rest-still__sign { max-width: 9em; }
-.rest-still__rule { width: 1px; height: 56px; background: var(--a-rule-strong); }
-.rest-still__a { --s: 1; --w: 3; }
-.rest-still__b { --s: 4; --w: 3; margin-top: 56px; }
-@media (max-width: 899px) {
-    .rest-still__quote { grid-row: 1; grid-column: 1 / -1; }
-}
+/* Menu of the day */
+.rest-day .a-grid { row-gap: 24px; }
+.rest-day__body { display: grid; gap: 24px; justify-items: start; align-content: end; }
+.rest-day__body p { max-width: 30em; }
 @media (min-width: 900px) {
-    .rest-still__grid { align-items: center; }
-    .rest-still__a { grid-column: 1 / span 4; margin-top: -4%; }
-    .rest-still__quote { grid-column: 5 / span 4; }
-    .rest-still__b { grid-column: 10 / span 3; margin-top: 22%; }
+    .rest-day__head { grid-column: 1 / span 6; }
+    .rest-day__body { grid-column: 7 / span 5; }
 }
 </style>

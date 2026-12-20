@@ -6,7 +6,7 @@
 //   <VenueGallery :images="[{ src: 'img/congress/…jpg', alt: '…' }]" cols="4" />
 import { ref } from 'vue';
 import { responsiveImage } from '@/composables/useResponsiveImage';
-import { useB, pad } from '../composables/useB';
+import { useB } from '../composables/useB';
 import { vReveal } from '../directives';
 import Rail from './Rail.vue';
 import Lightbox from './Lightbox.vue';
@@ -32,7 +32,6 @@ const open = ref(null);
             <li v-for="(image, i) in images" :key="image.src" v-reveal="'clip'" :style="{ '--d': i % 4 }">
                 <button type="button" class="b-vgal__btn" :aria-label="`${L.openGallery}: ${image.alt}`" @click="open = i">
                     <img v-defer loading="lazy" decoding="async" v-bind="responsiveImage(image.src, sizes)" :alt="image.alt" width="400" height="300">
-                    <span class="b-chip b-chip--glass">{{ pad(i + 1) }}</span>
                     <span class="b-vgal__zoom"><Icon name="expand" /></span>
                 </button>
             </li>
@@ -41,7 +40,6 @@ const open = ref(null);
             <li v-for="(image, i) in images" :key="image.src" class="b-vgal__item">
                 <button type="button" class="b-vgal__btn" :aria-label="`${L.openGallery}: ${image.alt}`" @click="open = i">
                     <img v-defer loading="lazy" decoding="async" v-bind="responsiveImage(image.src, sizes)" :alt="image.alt" width="400" height="340">
-                    <span class="b-chip b-chip--glass">{{ pad(i + 1) }} / {{ pad(images.length) }}</span>
                     <span class="b-vgal__zoom"><Icon name="expand" /></span>
                 </button>
             </li>

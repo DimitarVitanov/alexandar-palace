@@ -16,8 +16,8 @@ import Rail from '../../Components/Rail.vue';
 import RoomCard from '../../Components/RoomCard.vue';
 import SectionHead from '../../Components/SectionHead.vue';
 import TextLink from '../../Components/TextLink.vue';
-import { formatPrice, indexLabel } from '../../lib/format';
-import { amenityLabel, bedLabel, guestsLabel, hasPrice, shortDescription, viewLabel } from '../../lib/rooms';
+import { formatPrice } from '../../lib/format';
+import { amenityLabel, bedLabel, guestsLabel, hasPrice, roomLead, viewLabel } from '../../lib/rooms';
 import { effectivePrice } from '@/utils/roomPrice';
 import { vReveal } from '../../lib/motion';
 import { S } from '../../lib/strings';
@@ -43,7 +43,7 @@ const bookingHref = computed(() => {
 });
 
 const price = computed(() => (hasPrice(props.room) ? formatPrice(effectivePrice(props.room)) : ''));
-const short = computed(() => shortDescription(props.room, locale.value));
+const short = computed(() => roomLead(props.room, locale.value, ml));
 const heroLabel = computed(() => [props.room.bed_type ? bedLabel(props.room.bed_type, ml) : '', props.room.view_type ? viewLabel(props.room.view_type, ml) : ''].filter(Boolean).join(' · '));
 
 const facts = computed(() => [
@@ -141,8 +141,7 @@ const priceLine = (p) => ml({ en: `From €${p} / night`, mk: `Од €${p} / н
                     <SectionHead :label="room.name" :title="ml({ en: 'Amenities', mk: 'Удобности', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Pajisje' })" heading-id="amenities-title" />
                 </div>
                 <ul v-reveal:stagger class="a-col show-amenities__list" style="--S: 6; --W: 7">
-                    <li v-for="(label, i) in amenities" :key="label">
-                        <span class="a-index">{{ indexLabel(i + 1) }}</span>
+                    <li v-for="label in amenities" :key="label">
                         <span>{{ label }}</span>
                     </li>
                 </ul>
@@ -173,8 +172,7 @@ const priceLine = (p) => ml({ en: `From €${p} / night`, mk: `Од €${p} / н
         <section v-if="relatedRooms.length" class="a-section a-tone-paper show-related" aria-labelledby="related-title">
             <div class="a-wrap">
                 <SectionHead
-                    :label="ml({ en: 'More Options', mk: 'Повеќе Опции', sr: 'Više Opcija', tr: 'Diğer Seçenekler', sq: 'Më Shumë Opsione' })"
-                    :title="ml({ en: 'Other Rooms & Suites', mk: 'Други Соби и Апартмани', sr: 'Druge Sobe i Apartmani', tr: 'Diğer Oda ve Süitler', sq: 'Dhoma dhe Suita të Tjera' })"
+                    :title="ml({ en: 'Other rooms & suites', mk: 'Други соби и апартмани', sr: 'Druge sobe i apartmani', tr: 'Diğer oda ve süitler', sq: 'Dhoma dhe suita të tjera' })"
                     heading-id="related-title"
                 >
                     <template #aside><TextLink href="/rooms">{{ t('home.view_all_rooms') }}</TextLink></template>

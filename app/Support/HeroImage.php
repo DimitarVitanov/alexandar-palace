@@ -16,6 +16,12 @@ class HeroImage
 
     public static function forPage(string $component, array $props): ?array
     {
+        // A redesign's own hero photo for this page (config/designs.php)
+        $designed = config('designs.designs.'.Design::current().'.heroes.'.$component);
+        if ($designed) {
+            return ResponsiveImages::attributes($designed, self::SIZES);
+        }
+
         $path = match ($component) {
             'Home' => 'img/hero-video-poster.webp',
             'About' => Arr::get($props, 'sections.hero.image') ?: 'img/about-us-modified.webp',

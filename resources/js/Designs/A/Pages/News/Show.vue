@@ -11,6 +11,7 @@ import Heading from '../../Components/Heading.vue';
 import NewsCard from '../../Components/NewsCard.vue';
 import TextLink from '../../Components/TextLink.vue';
 import { formatDay, plainText } from '../../lib/format';
+import { media } from '../../lib/media';
 import { vReveal } from '../../lib/motion';
 
 const props = defineProps({
@@ -28,6 +29,11 @@ const date = computed(() => (iso.value ? formatDay(iso.value, locale.value, { da
 const label = computed(() => [props.news.category, date.value].filter(Boolean).join(' · '));
 const excerpt = computed(() => plainText(props.news.excerpt || ''));
 const hasImage = computed(() => Boolean(props.news.featured_image));
+// Full-bleed only when the photo has a wide responsive variant; smaller photos are framed at their
+// own size on a paper title page (never upscaled). Unknown files are assumed to be 800px wide.
+const largest = computed(() => Math.max(0, ...String(media(props.news.featured_image || '').srcset || '').split(',').map((part) => parseInt(part.trim().split(' ')[1], 10) || 0)));
+const wide = computed(() => largest.value >= 1600);
+const framedWidth = computed(() => largest.value || 800);
 const relatedPosts = computed(() => (props.related || []).filter(Boolean).slice(0, 3));
 
 const L = computed(() => ({
@@ -51,7 +57,7 @@ const L = computed(() => ({
         :modified-time="seo?.modifiedTime"
         :section="seo?.section"
         :tags="seo?.tags || []"
-        :solid-header="!hasImage"
+        :solid-header="!hasImage || !wide"
     >
         <PageHero
             v-if="hasImage"
@@ -61,6 +67,8 @@ const L = computed(() => ({
             :label="label"
             :title="title"
             size="medium"
+            :layout="wide ? 'overlay' : 'stacked'"
+            :media-max="wide ? 0 : framedWidth"
         />
 
         <!-- Title page when the post has no photo -->

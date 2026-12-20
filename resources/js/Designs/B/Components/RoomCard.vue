@@ -1,13 +1,12 @@
 <script setup>
-// Dark room card: photo with "01" index + sun price chip (only when the room has a price),
-// name, mono specs (m² · guests · bed) and a details link. Use inside a Rail or a grid.
+// Dark room card: photo, name, size · guests and the price (only when the room has one).
+// Use inside a Rail or a grid.
 //   <RoomCard :room="room" :index="i + 1" />
 //   <RoomCard :room="room" :index="2" :href="`/rooms/${room.slug}?${query}`" sizes="(min-width: 1024px) 30vw, 80vw" />
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { responsiveImage } from '@/composables/useResponsiveImage';
-import { useB, pad } from '../composables/useB';
-import Icon from './Icon.vue';
+import { useB } from '../composables/useB';
 
 const props = defineProps({
     room: { type: Object, required: true },
@@ -26,21 +25,13 @@ const image = computed(() => responsiveImage(props.room.featured_image, props.si
     <Link :href="href || `/rooms/${room.slug}`" class="b-room">
         <div class="b-room__media">
             <img v-defer loading="lazy" decoding="async" v-bind="image" :alt="room.name" width="600" height="660">
-            <div class="b-room__chips">
-                <span class="b-chip b-chip--glass">{{ pad(index) }}</span>
-                <span v-if="price" class="b-chip b-chip--sun">{{ L.from }} {{ price }}</span>
-            </div>
         </div>
         <div class="b-room__body">
             <component :is="tag" class="b-room__name">{{ room.name }}</component>
-            <ul class="b-room__specs b-label">
-                <li v-for="spec in roomSpecs(room)" :key="spec.icon"><Icon :name="spec.icon" /><span class="b-sr">{{ spec.label }}: </span>{{ spec.text }}</li>
-            </ul>
-            <div class="b-room__foot">
-                <span v-if="price" class="b-label b-muted">{{ price }} {{ L.perNight }}</span>
-                <span v-else></span>
-                <span class="b-more">{{ L.details }} <Icon name="arrow-right" class="b-more__icon" /></span>
-            </div>
+            <p class="b-room__specs">
+                <template v-for="(spec, i) in roomSpecs(room).slice(0, 2)" :key="spec.icon"><span v-if="i" aria-hidden="true"> · </span><span class="b-sr">{{ spec.label }}: </span>{{ spec.text }}</template>
+            </p>
+            <p v-if="price" class="b-room__price">{{ L.from }} {{ price }} <span>{{ L.perNight }}</span></p>
         </div>
     </Link>
 </template>

@@ -3,13 +3,14 @@ import { computed } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { effectivePrice } from '@/utils/roomPrice';
 import Layout from '../../Layout.vue';
-import { useB, pad, formatPrice } from '../../composables/useB';
+import { useB, pad } from '../../composables/useB';
 import { vReveal } from '../../directives';
 import PageHero from '../../Components/PageHero.vue';
 import BookingCapsule from '../../Components/BookingCapsule.vue';
 import Frame from '../../Components/Frame.vue';
 import Btn from '../../Components/Btn.vue';
 import SunMark from '../../Components/SunMark.vue';
+import Icon from '../../Components/Icon.vue';
 
 const props = defineProps({
     rooms: { type: Array, default: () => [] },
@@ -18,7 +19,8 @@ const props = defineProps({
     featuredImage: String,
 });
 
-const { t, ml, locale, onlineBooking, L, roomPrice, amenityLabel } = useB();
+const { t, ml, locale, site, onlineBooking, L, roomPrice, amenityLabel } = useB();
+const orCall = computed(() => ml({ en: 'or call', mk: 'или јавете се на', sr: 'ili pozovite', tr: 'veya arayın', sq: 'ose telefononi' }));
 
 const dateLocales = { en: 'en-GB', mk: 'mk-MK', sr: 'sr-Latn-RS', tr: 'tr-TR', sq: 'sq-AL' };
 const formatDate = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString(dateLocales[locale.value] || 'en-GB', { day: '2-digit', month: 'short' }) : '');
@@ -73,16 +75,25 @@ const shortDescription = (room) => (typeof room.short_description === 'object' &
         :alternateUrls="seo.alternateUrls"
     >
         <PageHero
-            :image="featuredImage || 'img/contact_hero.webp'"
+            :image="featuredImage || 'img/library/bedroom-lamp.webp'"
             :alt="t('home.rooms_title')"
             :title="t('home.rooms_title')"
-            :eyebrow="ml({ en: 'Luxury Hotel Experience', mk: 'Луксузно Хотелско Искуство', sr: 'Luksuzno Hotelsko Iskustvo', tr: 'Lüks Otel Deneyimi', sq: 'Përvojë Hoteli Luksoz' })"
-            index="03"
+            :lead="ml({
+                en: 'From single rooms to the Presidential Suite.',
+                mk: 'Од еднокреветни соби до Претседателскиот апартман.',
+                sr: 'Od jednokrevetnih soba do Predsedničkog apartmana.',
+                tr: 'Tek kişilik odalardan Başkanlık Süiti’ne.',
+                sq: 'Nga dhomat teke deri te Suita Presidenciale.',
+            })"
             size="tall"
-            pos="50% 40%"
+            pos="50% 50%"
+            pos-mobile="30% 50%"
         >
-            <template #meta><span v-if="minPrice">{{ L.from }} €{{ formatPrice(minPrice) }} {{ L.perNight }}</span></template>
-            <BookingCapsule :defaults="searchParams || {}" />
+            <BookingCapsule v-if="onlineBooking" :defaults="searchParams || {}" />
+            <div v-else class="b-hero__actions">
+                <Btn href="/contacts" :label="L.enquire" size="lg" />
+                <a v-if="site.contact?.phone_href" :href="site.contact.phone_href" class="b-textlink">{{ orCall }}&nbsp;<span>{{ site.contact.phone }}</span></a>
+            </div>
         </PageHero>
 
         <section class="b-section b-section--after-hero b-tone-night" aria-labelledby="b-rooms-list">
@@ -120,13 +131,9 @@ const shortDescription = (room) => (typeof room.short_description === 'object' &
                     <article v-for="(room, i) in rooms" :key="room.id" class="b-feature" :class="{ 'b-feature--flip': i % 2 }" :aria-labelledby="`room-${room.id}`">
                         <Link :href="roomHref(room)" class="b-feature__media" tabindex="-1" aria-hidden="true">
                             <Frame :src="room.featured_image" :alt="room.name" ratio="4 / 3" sizes="(min-width: 1024px) 58vw, 100vw" reveal parallax round />
-                            <span class="b-feature__num">{{ pad(i + 1) }}</span>
                         </Link>
                         <div class="b-feature__body">
-                            <div class="b-chips">
-                                <span v-if="roomPrice(room)" class="b-chip b-chip--sun b-chip--lg">{{ L.from }} {{ roomPrice(room) }} {{ L.perNight }}</span>
-                                <span v-if="room.view_type" class="b-chip b-chip--lg">{{ room.view_type }}</span>
-                            </div>
+                            <p v-if="roomPrice(room)" class="b-rm-price">{{ L.from }} <strong>{{ roomPrice(room) }}</strong> {{ L.perNight }}</p>
                             <h3 :id="`room-${room.id}`" v-reveal class="b-feature__title"><Link :href="roomHref(room)">{{ room.name }}</Link></h3>
                             <p v-if="shortDescription(room)" v-reveal class="b-soft" style="--d: 1; max-width: 46ch">{{ shortDescription(room) }}</p>
                             <dl class="b-specs b-specs--3">
@@ -134,14 +141,11 @@ const shortDescription = (room) => (typeof room.short_description === 'object' &
                                 <div v-if="room.max_guests"><dt class="b-label">{{ L.guests }}</dt><dd>{{ room.max_guests }}</dd></div>
                                 <div v-if="room.bed_type"><dt class="b-label">{{ L.bed }}</dt><dd>{{ room.bed_type }}</dd></div>
                             </dl>
-                            <ul v-if="room.amenities?.length" class="b-chips" :aria-label="ml({ en: 'Amenities', mk: 'Удобности', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Pajisje' })">
-                                <li v-for="a in room.amenities.slice(0, 5)" :key="a" class="b-chip">{{ amenityLabel(a) }}</li>
-                                <li v-if="room.amenities.length > 5" class="b-chip">+{{ room.amenities.length - 5 }}</li>
-                            </ul>
+                            <p v-if="room.amenities?.length" class="b-rm-amen">{{ room.amenities.slice(0, 4).map(amenityLabel).join(' · ') }}</p>
                             <div class="b-feature__actions">
                                 <Btn v-if="onlineBooking" :href="bookingHref(room)" external :label="ml({ en: 'Book Now', mk: 'Резервирај', sr: 'Rezerviši Sada', tr: 'Hemen Rezervasyon Yap', sq: 'Rezervo Tani' })" />
                                 <Btn v-else href="/contacts" :label="L.enquire" />
-                                <Btn :href="roomHref(room)" variant="ghost" :label="L.details" icon="arrow-up-right" />
+                                <Link :href="roomHref(room)" class="b-textlink"><span>{{ L.details }}</span><Icon name="arrow-right" /></Link>
                             </div>
                         </div>
                     </article>
@@ -152,6 +156,9 @@ const shortDescription = (room) => (typeof room.short_description === 'object' &
 </template>
 
 <style>
+.b-rm-price { font-size: 1rem; color: var(--b-fg-muted); }
+.b-rm-price strong { font-family: var(--b-font-display); font-size: 1.5rem; font-weight: 500; letter-spacing: -0.03em; color: var(--b-fg); }
+.b-rm-amen { font-size: 0.9375rem; color: var(--b-fg-muted); }
 .b-results {
     display: flex;
     flex-wrap: wrap;

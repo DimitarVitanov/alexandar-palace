@@ -12,7 +12,6 @@ import ALink from '../Components/ALink.vue';
 import Icon from '../Components/Icon.vue';
 import ImageFrame from '../Components/ImageFrame.vue';
 import Lightbox from '../Components/Lightbox.vue';
-import { indexLabel } from '../lib/format';
 import { vReveal } from '../lib/motion';
 
 const props = defineProps({
@@ -70,6 +69,12 @@ const choose = (key) => {
     gridKey.value += 1; // re-hang the grid so the frames reveal again
 };
 
+// Never upscale: a photo smaller than its tile is shown at its own size on the placeholder tone
+const fitSmall = (event) => {
+    const img = event.target;
+    if (img?.tagName === 'IMG' && img.naturalWidth && img.naturalWidth < img.clientWidth * 0.9) img.classList.add('is-small');
+};
+
 // A missing file leaves the quiet placeholder tone instead of a broken-image icon
 const hideBroken = (event) => {
     if (event.target?.tagName === 'IMG') event.target.style.visibility = 'hidden';
@@ -95,17 +100,13 @@ const L = computed(() => ({
         :alternate-urls="seo?.alternateUrls"
     >
         <PageHero
-            src="img/contact_hero.webp"
-            alt="Hotel Aleksandar Palace"
-            :label="site.site_name || 'Alexandar Palace'"
+            src="img/library/spa-pool-cascade.webp"
+            :alt="ml({ en: 'The indoor pool with its water cascade', mk: 'Затворениот базен со водопадот', sr: 'Zatvoreni bazen s vodopadom', tr: 'Şelaleli kapalı havuz', sq: 'Pishina e brendshme me ujëvarën' })"
+            :label="ml({ en: 'The hotel in pictures', mk: 'Хотелот во слики', sr: 'Hotel u slikama', tr: 'Fotoğraflarla otel', sq: 'Hoteli në fotografi' })"
             :title="t('nav.gallery')"
             size="medium"
-            position="50% 60%"
-        >
-            <template v-if="photos.length" #aside>
-                <p class="gal-count"><span class="a-num">{{ indexLabel(photos.length) }}</span><span class="a-label">{{ L.photos }}</span></p>
-            </template>
-        </PageHero>
+            position="50% 58%"
+        />
 
         <section class="a-section a-tone-paper gal" :aria-label="t('nav.gallery')">
             <div class="a-wrap">
@@ -130,12 +131,11 @@ const L = computed(() => ({
                     <p class="a-sr" aria-live="polite">{{ shown.length }} {{ L.photos }} — {{ lightboxLabel }}</p>
 
                     <!-- Grid -->
-                    <ul :key="gridKey" class="gal-grid" :class="{ 'is-few': shown.length < 3 }" @error.capture="hideBroken">
+                    <ul :key="gridKey" class="gal-grid" :class="{ 'is-few': shown.length < 3 }" @error.capture="hideBroken" @load.capture="fitSmall">
                         <li v-for="(photo, i) in shown" :key="photo.id" class="gal-grid__item">
                             <button type="button" class="gal-item" :aria-label="`${L.open}: ${altFor(photo)} (${i + 1} / ${shown.length})`" @click="lightbox?.open(i)">
                                 <ImageFrame :src="photo.src" alt="" ratio="4/5" sizes="(min-width: 900px) 45vw, (min-width: 640px) 50vw, 100vw" />
                                 <span class="gal-item__cap">
-                                    <span class="a-index">{{ indexLabel(i + 1) }}</span>
                                     <span class="a-label">{{ categoryLabel(photo.category) }}</span>
                                     <span class="gal-item__zoom" aria-hidden="true"><Icon name="plus" /></span>
                                 </span>
@@ -156,9 +156,7 @@ const L = computed(() => ({
 </template>
 
 <style scoped>
-.gal-count { display: grid; justify-items: inherit; gap: 6px; }
-.gal-count .a-num { font-size: clamp(3rem, 2rem + 3vw, 5.5rem); line-height: .8; }
-.gal-count .a-label { color: rgba(245, 241, 234, .82); }
+.gal-grid :deep(img.is-small) { object-fit: scale-down; }
 
 /* Filter: an editorial index of categories */
 .gal-filter { display: flex; flex-wrap: wrap; gap: 6px clamp(20px, 3vw, 48px); padding-bottom: clamp(28px, 3vw, 44px); margin-bottom: clamp(40px, 5vw, 80px); border-bottom: 1px solid var(--a-rule); }

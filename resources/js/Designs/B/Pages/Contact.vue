@@ -3,14 +3,13 @@ import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
 import Layout from '../Layout.vue';
-import { useB, pad } from '../composables/useB';
+import { useB } from '../composables/useB';
 import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import Field from '../Components/Field.vue';
 import Btn from '../Components/Btn.vue';
 import Icon from '../Components/Icon.vue';
-import SunMark from '../Components/SunMark.vue';
 
 const props = defineProps({
     page: Object,
@@ -47,11 +46,11 @@ const submit = () => {
 };
 
 const emails = computed(() => [site.value.contact?.email, site.value.contact?.email_sales, site.value.contact?.email_spa].filter(Boolean));
-const coords = computed(() => {
-    const lat = Number(site.value.contact?.latitude);
-    const lng = Number(site.value.contact?.longitude);
-    return lat && lng ? `${lat.toFixed(4)}° N · ${lng.toFixed(4)}° E` : '';
-});
+const reception24 = computed(() => /24\s*\/\s*7/.test(String(site.value.contact?.reception_hours || '')));
+const lead = computed(() => [
+    reception24.value ? ml({ en: 'Reception is open 24/7.', mk: 'Рецепцијата работи 24/7.', sr: 'Recepcija radi 24/7.', tr: 'Resepsiyon 7/24 açık.', sq: 'Recepsioni punon 24/7.' }) : '',
+    ml({ en: 'Call, write or come by.', mk: 'Јавете се, пишете ни или навратете.', sr: 'Pozovite, pišite ili navratite.', tr: 'Arayın, yazın ya da uğrayın.', sq: 'Telefononi, shkruani ose ejani.' }),
+].filter(Boolean).join(' '));
 
 // Distances (classic Contact page values and texts)
 const distances = computed(() => [
@@ -80,39 +79,36 @@ const distances = computed(() => [
     >
         <PageHero
             image="img/about-us-modified.webp"
-            alt="Hotel Aleksandar Palace"
-            pos="80% 80%"
+            :alt="site.site_name || 'Hotel Aleksandar Palace'"
+            pos="70% 70%"
             pos-mobile="40% 60%"
+            :eyebrow="site.site_name || ''"
             :title="hero?.title || t('contact.hero_title')"
-            :eyebrow="hero?.subtitle || t('contact.hero_subtitle')"
-            max="13rem"
-        >
-            <template #top>{{ L.city }} · {{ site.contact?.country || 'MK' }}</template>
-            <template #meta><span class="b-num">{{ coords }}</span></template>
-        </PageHero>
+            :lead="lead"
+        />
 
         <section class="b-section b-section--after-hero b-tone-night">
             <div class="b-wrap b-grid b-ct">
                 <!-- Channels -->
                 <div class="b-ct__info">
                     <div v-if="site.contact?.phone" v-reveal class="b-ct__block">
-                        <p class="b-label b-muted"><span class="b-index">01</span>&nbsp; {{ t('contact.phone') }}</p>
+                        <p class="b-label b-muted">{{ t('contact.phone') }}</p>
                         <a :href="site.contact.phone_href" class="b-ct__big b-link">{{ site.contact.phone }}</a>
-                        <p v-if="site.contact.reception_hours" class="b-label b-muted"><span class="b-dot b-dot--pulse"></span>&nbsp; {{ L.reception }} · {{ site.contact.reception_hours }}</p>
+                        <p v-if="site.contact.reception_hours" class="b-muted">{{ L.reception }} · {{ site.contact.reception_hours }}</p>
                     </div>
                     <div v-if="emails.length" v-reveal class="b-ct__block" style="--d: 1">
-                        <p class="b-label b-muted"><span class="b-index">02</span>&nbsp; {{ t('contact.email_label') }}</p>
+                        <p class="b-label b-muted">{{ t('contact.email_label') }}</p>
                         <ul class="b-ct__mails">
                             <li v-for="mail in emails" :key="mail"><a :href="`mailto:${mail}`" class="b-link">{{ mail }}</a></li>
                         </ul>
                     </div>
                     <div v-reveal class="b-ct__block" style="--d: 2">
-                        <p class="b-label b-muted"><span class="b-index">03</span>&nbsp; {{ t('contact.address') }}</p>
+                        <p class="b-label b-muted">{{ t('contact.address') }}</p>
                         <address class="b-ct__addr"><template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template></address>
                         <a v-if="site.contact?.map_url" :href="site.contact.map_url" target="_blank" rel="noopener" class="b-more">{{ L.directions }} <Icon name="arrow-up-right" class="b-more__icon" /></a>
                     </div>
                     <div v-if="site.social?.instagram || site.social?.facebook" v-reveal class="b-ct__block" style="--d: 3">
-                        <p class="b-label b-muted"><span class="b-index">04</span>&nbsp; {{ L.follow }}</p>
+                        <p class="b-label b-muted">{{ L.follow }}</p>
                         <div class="b-menu__social">
                             <a v-if="site.social?.facebook" :href="site.social.facebook" target="_blank" rel="noopener" class="b-icon-btn" aria-label="Facebook"><Icon name="facebook" /></a>
                             <a v-if="site.social?.instagram" :href="site.social.instagram" target="_blank" rel="noopener" class="b-icon-btn" aria-label="Instagram"><Icon name="instagram" /></a>
@@ -158,24 +154,19 @@ const distances = computed(() => [
                 <div v-reveal="'clip'" class="b-map">
                     <iframe title="Hotel Aleksandar Palace on Google Maps" :src="site.contact.map_embed_url" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
                 </div>
-                <div class="b-ct__mapbar b-label">
-                    <span><SunMark class="b-ct__pin" /> {{ site.site_name }}</span>
-                    <span class="b-num b-muted">{{ coords }}</span>
-                </div>
             </div>
         </section>
 
         <!-- Distances -->
         <section class="b-section b-tone-bone">
             <div class="b-wrap">
-                <SectionHead index="05" :eyebrow="L.city" :title="ml({ en: 'Distances', mk: 'Растојанија', sr: 'Udaljenosti', tr: 'Mesafeler', sq: 'Distancat' })">
+                <SectionHead :title="ml({ en: 'Distances', mk: 'Растојанија', sr: 'Udaljenosti', tr: 'Mesafeler', sq: 'Distancat' })">
                     <template #aside>
                         <a href="https://www.airports.com.mk" target="_blank" rel="noopener" class="b-more">{{ t('contact.airport_timetable') }} <Icon name="arrow-up-right" class="b-more__icon" /></a>
                     </template>
                 </SectionHead>
                 <ol class="b-dist">
                     <li v-for="(d, i) in distances" :key="i" v-reveal :style="{ '--d': i % 4 }">
-                        <span class="b-index">{{ pad(i + 1) }}</span>
                         <p class="b-dist__km"><span class="b-num">{{ d.km }}</span><sup>km</sup></p>
                         <p class="b-dist__label">{{ d.label }}</p>
                         <p v-if="d.note" class="b-label b-muted">{{ d.note }}</p>
@@ -207,8 +198,8 @@ const distances = computed(() => [
 @media (min-width: 768px) { .b-dist { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1280px) { .b-dist { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .b-dist li { display: grid; gap: 8px; align-content: start; padding: 20px 16px 26px 0; border-bottom: 1px solid var(--b-line); }
-.b-dist__km { margin-top: 10px; font-family: var(--b-font-display); font-size: clamp(2.4rem, 5vw, 4.6rem); font-weight: 600; letter-spacing: -0.05em; line-height: 0.9; }
+.b-dist__km { margin-top: 10px; font-family: var(--b-font-display); font-size: clamp(2.2rem, 4.4vw, 4rem); font-weight: 300; letter-spacing: -0.05em; line-height: 0.9; }
 .b-dist__km .b-num { font-family: inherit; }
-.b-dist__km sup { margin-left: 0.15em; font-family: var(--b-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.06em; vertical-align: 2.4em; }
+.b-dist__km sup { margin-left: 0.15em; font-family: var(--b-font-body); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.06em; vertical-align: 2.4em; }
 .b-dist__label { font-weight: 500; line-height: 1.3; }
 </style>

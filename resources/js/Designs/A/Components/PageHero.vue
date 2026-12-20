@@ -11,7 +11,9 @@
 // Props: src (fallback path when there is no preloaded lcp, e.g. after client-side navigation),
 // alt, label, title (may contain <br>), lead, size ('full' 100svh | 'tall' 86svh | 'medium' 74svh),
 // position (object-position), video (URL; desktop-only, after load, never with reduced motion
-// or Save-Data), vt (view-transition-name for the room card → hero morph).
+// or Save-Data), vt (view-transition-name for the room card → hero morph),
+// layout ('overlay' = caption over a full-bleed photo · 'stacked' = a title page on paper with the
+// photo full width beneath it; pair 'stacked' with <Layout solid-header>).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import { useHero } from '@/composables/useResponsiveImage';
@@ -33,6 +35,10 @@ const props = defineProps({
     position: { type: String, default: '' },
     video: { type: String, default: '' },
     vt: { type: String, default: '' },
+    layout: { type: String, default: 'overlay' },
+    // stacked only: the photo's real width in px when it is smaller than the screen — it is then
+    // framed at that width (3:2) instead of stretched full width, so it is never upscaled
+    mediaMax: { type: Number, default: 0 },
 });
 
 const page = usePage();
@@ -74,7 +80,25 @@ const toggleVideo = () => {
 </script>
 
 <template>
-    <section class="a-hero" :class="size !== 'full' ? `a-hero--${size}` : null" :style="position ? { '--pos': position } : null">
+    <!-- Title page: label, H1 and lead on paper, the photograph full width beneath -->
+    <section v-if="layout === 'stacked'" class="a-hero-s a-tone-paper" :class="`a-hero-s--${size}`" :style="position ? { '--pos': position } : null">
+        <div class="a-wrap a-hero-s__head">
+            <div class="a-hero-s__caption">
+                <p v-if="label" class="a-label">{{ label }}</p>
+                <Heading as="h1" size="display" class="a-hero-s__title" :text="title" reveal="load" />
+                <p v-if="lead" class="a-lead a-hero-s__lead">{{ lead }}</p>
+            </div>
+            <div v-if="$slots.actions || $slots.aside" class="a-hero-s__side">
+                <slot name="aside" />
+                <div v-if="$slots.actions" class="a-hero-s__actions"><slot name="actions" /></div>
+            </div>
+        </div>
+        <div class="a-hero-s__media" :class="{ 'is-framed': mediaMax }" :style="[vt ? { viewTransitionName: vt } : null, mediaMax ? { '--media-max': `${mediaMax}px` } : null]">
+            <img class="a-hero__img" v-bind="imgAttrs" :alt="alt">
+        </div>
+    </section>
+
+    <section v-else class="a-hero" :class="size !== 'full' ? `a-hero--${size}` : null" :style="position ? { '--pos': position } : null">
         <div class="a-hero__media" :style="vt ? { viewTransitionName: vt } : null">
             <img class="a-hero__img" v-bind="imgAttrs" :alt="alt">
             <video

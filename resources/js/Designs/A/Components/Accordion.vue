@@ -5,7 +5,6 @@
 //
 // <Accordion :items="[{ question: '…', answer: '…' }]" />     props: items, as (heading tag, 'h3')
 import { ref, useId } from 'vue';
-import { indexLabel } from '../lib/format';
 
 defineProps({
     items: { type: Array, default: () => [] },
@@ -31,7 +30,6 @@ const toggle = (i) => {
                     :aria-controls="`${uid}-a${i}`"
                     @click="toggle(i)"
                 >
-                    <span class="a-index a-acc__num" aria-hidden="true">{{ indexLabel(i + 1) }}</span>
                     <span class="a-acc__q">{{ item.question }}</span>
                     <span class="a-acc__icon" aria-hidden="true"><i></i><i></i></span>
                 </button>
@@ -51,7 +49,7 @@ const toggle = (i) => {
 .a-acc__head { margin: 0; font: inherit; }
 .a-acc__btn {
     display: grid;
-    grid-template-columns: 2.6em minmax(0, 1fr) 28px;
+    grid-template-columns: minmax(0, 1fr) 28px;
     align-items: baseline;
     gap: 12px;
     width: 100%;
@@ -60,7 +58,6 @@ const toggle = (i) => {
     text-align: left;
     cursor: pointer;
 }
-.a-acc__num { transform: translateY(-.2em); }
 .a-acc__q {
     font-family: var(--a-serif);
     font-stretch: var(--a-wdth);
@@ -81,7 +78,7 @@ const toggle = (i) => {
 .a-acc__clip { min-height: 0; overflow: hidden; }
 .a-acc__a {
     max-width: 38em;
-    padding: 0 0 28px calc(2.6em + 12px);
+    padding: 0 0 28px;
     color: var(--a-fg-muted);
     opacity: 0;
     transform: translateY(-6px);
@@ -89,7 +86,6 @@ const toggle = (i) => {
 }
 .is-open .a-acc__a { opacity: 1; transform: none; transition-delay: .12s; }
 @media (max-width: 599px) {
-    .a-acc__btn { grid-template-columns: 2.2em minmax(0, 1fr) 28px; padding: 20px 0; }
-    .a-acc__a { padding-left: calc(2.2em + 12px); }
+    .a-acc__btn { padding: 20px 0; }
 }
 </style>

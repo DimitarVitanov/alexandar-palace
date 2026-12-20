@@ -2,18 +2,16 @@
 // Menu of the Day (/restaurant-menu, noindex, not linked from the menu yet — as in classic).
 // Classic is a standalone full-screen slider with its own stylesheet (day_menu.css, not loaded
 // here); Design A sets the same data as a printed menu card: the day's date, the sections with
-// dotted leaders and prices, and on desktop a sticky photograph that changes with the section in
-// view. Same data as classic: `sections` from the controller, classic's sample menu when empty.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+// dotted leaders and prices, type only (there are no photographs of the kitchen's own dishes).
+// Same data as classic: `sections` from the controller, classic's sample menu when empty.
+import { computed, onMounted, ref } from 'vue';
 import { useLocale } from '@/composables/useLocale';
 import { useSite } from '@/composables/useSite';
 import Layout from '../Layout.vue';
 import Heading from '../Components/Heading.vue';
 import Icon from '../Components/Icon.vue';
-import ImageFrame from '../Components/ImageFrame.vue';
 import TextLink from '../Components/TextLink.vue';
-import { indexLabel, intlLocale } from '../lib/format';
-import { media } from '../lib/media';
+import { intlLocale } from '../lib/format';
 import { prefersReducedMotion, vReveal } from '../lib/motion';
 import { MENU_DEMO } from '../lib/venues';
 
@@ -33,10 +31,6 @@ const fallbackSubtitle = () => ml({ en: 'A dish of your choice from the list bel
 // Same price format as classic
 const formatPrice = (price) => (price ? `${Number(price).toFixed(0)} MKD` : '');
 
-// Classic's photographs (day_menu.css), one per section
-const PHOTOS = ['img/daymenu/img-1.jpg', 'img/daymenu/img-2.jpg', 'img/daymenu/img-3.jpg', 'img/daymenu/img-4.jpg', 'img/daymenu/img-5.jpg'];
-const photo = (i) => PHOTOS[i % PHOTOS.length];
-const photoAttrs = (i) => media(photo(i), '42vw');
 
 const phoneNumber = computed(() => props.phone || site.value.contact?.phone || '');
 const phoneHref = computed(() => (props.phone ? `tel:${props.phone.replace(/[^\d+]/g, '')}` : site.value.contact?.phone_href));
@@ -54,20 +48,9 @@ const formatToday = () => {
     return new Intl.DateTimeFormat(intlLocale(locale.value), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 };
 
-// Desktop: the sticky photograph follows the section in the middle of the screen
-const active = ref(0);
-const list = ref(null);
-let io = null;
 onMounted(() => {
     today.value = formatToday();
-    if (!('IntersectionObserver' in window) || !list.value) return;
-    io = new IntersectionObserver(
-        (entries) => entries.forEach((entry) => entry.isIntersecting && (active.value = Number(entry.target.dataset.index))),
-        { rootMargin: '-45% 0px -50% 0px' },
-    );
-    list.value.querySelectorAll('[data-index]').forEach((el) => io.observe(el));
 });
-onBeforeUnmount(() => io?.disconnect());
 
 const jump = (event, i) => {
     const el = document.getElementById(`menu-${i + 1}`);
@@ -98,10 +81,10 @@ const jump = (event, i) => {
                 <Heading id="mod-title" as="h1" size="display" class="mod-head__title" :text="title()" reveal="load" />
                 <p class="mod-head__date" aria-live="off">{{ today || ' ' }}</p>
                 <span class="mod-ornament" aria-hidden="true"><i></i></span>
-                <p class="a-lead a-muted mod-head__lead">{{ ml({ en: 'Fresh selections prepared by our chef every day', mk: 'Свежи јадења подготвени од нашиот шеф секој ден', sr: 'Sveži izbori koje naš šef priprema svaki dan', tr: 'Şefimiz tarafından her gün hazırlanan taze seçimler', sq: 'Përzgjedhje të freskëta të përgatitura nga shefi ynë çdo ditë' }) }}</p>
+                <p class="a-lead a-muted mod-head__lead">{{ ml({ en: 'A short menu from our kitchen, different every day.', mk: 'Кратко мени од нашата кујна, различно секој ден.', sr: 'Kratak meni iz naše kuhinje, drugačiji svakog dana.', tr: 'Mutfağımızdan her gün değişen kısa bir menü.', sq: 'Një menu e shkurtër nga kuzhina jonë, e ndryshme çdo ditë.' }) }}</p>
                 <nav v-if="menu.length > 1" class="mod-index" :aria-label="title()">
                     <a v-for="(section, i) in menu" :key="section.title" :href="`#menu-${i + 1}`" class="mod-index__link" @click="jump($event, i)">
-                        <span class="a-index">{{ indexLabel(i + 1) }}</span>{{ section.title }}
+                        {{ section.title }}
                     </a>
                 </nav>
             </div>
@@ -110,25 +93,7 @@ const jump = (event, i) => {
         <!-- Sections -->
         <div class="a-tone-paper mod-body">
             <div class="a-wrap a-grid mod-body__grid">
-                <div class="a-col mod-visual" aria-hidden="true">
-                    <div class="mod-visual__frame">
-                        <img
-                            v-for="(section, i) in menu"
-                            :key="section.title"
-                            v-defer
-                            v-bind="photoAttrs(i)"
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                            width="1200"
-                            height="800"
-                            :class="{ 'is-active': active === i }"
-                        >
-                    </div>
-                    <p class="a-label mod-visual__cap"><span class="a-index">{{ indexLabel(active + 1) }}</span> {{ menu[active]?.title }}</p>
-                </div>
-
-                <div ref="list" class="a-col mod-list">
+                <div class="a-col mod-list">
                     <section
                         v-for="(section, i) in menu"
                         :id="`menu-${i + 1}`"
@@ -137,9 +102,7 @@ const jump = (event, i) => {
                         class="mod-section"
                         :aria-labelledby="`menu-${i + 1}-title`"
                     >
-                        <ImageFrame class="mod-section__photo" :src="photo(i)" alt="" ratio="3/2" sizes="100vw" />
                         <header class="mod-section__head">
-                            <span v-reveal class="a-index">{{ indexLabel(i + 1) }}</span>
                             <h2 :id="`menu-${i + 1}-title`" v-reveal class="a-h2">{{ section.title }}</h2>
                             <p v-reveal="80" class="a-label">{{ section.subtitle || fallbackSubtitle() }}</p>
                         </header>
@@ -162,7 +125,7 @@ const jump = (event, i) => {
         <section class="a-section a-tone-stone mod-reserve" aria-labelledby="mod-reserve-title">
             <div class="a-wrap a-grid mod-reserve__grid">
                 <div class="a-col mod-reserve__text">
-                    <Heading id="mod-reserve-title" size="h1" :text="ml({ en: 'Reserve a Table', mk: 'Резервирајте Маса', sr: 'Rezervišite Sto', tr: 'Masa Rezervasyonu', sq: 'Rezervoni një Tavolinë' })" />
+                    <Heading id="mod-reserve-title" size="h1" :text="ml({ en: 'Reserve a table', mk: 'Резервирајте маса', sr: 'Rezervišite sto', tr: 'Masa ayırtın', sq: 'Rezervoni një tavolinë' })" />
                     <p v-reveal="120" class="a-muted mod-reserve__lead">{{ ml({ en: 'Join us for the menu of the day at Alexandar Palace. Our team will be glad to arrange your table.', mk: 'Придружете ни се за менито на денот во Александар Палас. Нашиот тим со задоволство ќе ви ја резервира масата.', sr: 'Pridružite nam se za meni dana u Aleksandar Palasu. Naš tim će rado rezervisati vaš sto.', tr: 'Alexandar Palace\'da günün menüsü için bize katılın. Ekibimiz masanızı ayarlamaktan mutluluk duyacaktır.', sq: 'Bashkohuni me ne për menynë e ditës në Alexandar Palace. Ekipi ynë do të jetë i lumtur t\'ju rezervojë tavolinën.' }) }}</p>
                 </div>
                 <div class="a-col mod-reserve__side">
@@ -195,9 +158,7 @@ const jump = (event, i) => {
 
 /* Body */
 .mod-body { padding-bottom: var(--a-section); border-top: 1px solid var(--a-rule); }
-.mod-visual { display: none; }
 .mod-section { padding-top: clamp(56px, 6vw, 112px); scroll-margin-top: calc(var(--a-header-h) + 8px); }
-.mod-section__photo { margin-bottom: 32px; }
 .mod-section__head { display: grid; gap: 12px; justify-items: start; margin-bottom: clamp(24px, 3vw, 40px); }
 .mod-items { border-top: 1px solid var(--a-rule-strong); }
 .mod-item { padding: 20px 0 22px; border-bottom: 1px solid var(--a-rule); }
@@ -208,13 +169,8 @@ const jump = (event, i) => {
 .mod-item__desc { margin-top: 6px; font-size: var(--a-fs-small); max-width: 34em; }
 
 @media (min-width: 900px) {
-    .mod-visual { display: block; grid-column: 1 / span 5; align-self: start; position: sticky; top: calc(var(--a-header-h) + 32px); padding-top: clamp(56px, 6vw, 112px); }
-    .mod-visual__frame { position: relative; overflow: hidden; height: calc(100vh - var(--a-header-h) - 140px); min-height: 420px; max-height: 760px; background: var(--a-placeholder); }
-    .mod-visual__frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.06); transition: opacity 1s var(--a-ease), transform 1.6s var(--a-ease); }
-    .mod-visual__frame img.is-active { opacity: 1; transform: none; }
-    .mod-visual__cap { display: flex; gap: 12px; margin-top: 16px; }
-    .mod-list { grid-column: 7 / span 6; }
-    .mod-section__photo { display: none; }
+    .mod-list { grid-column: 3 / span 8; }
+    .mod-section__head { justify-items: center; text-align: center; }
 }
 
 /* Reserve */

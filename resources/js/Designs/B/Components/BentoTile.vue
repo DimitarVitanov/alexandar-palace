@@ -46,8 +46,7 @@ const external = computed(() => /^(https?:|tel:|mailto:)/.test(props.href || '')
             <img v-defer loading="lazy" decoding="async" v-bind="img" alt="" width="800" height="600">
         </div>
         <div class="b-tile__top">
-            <span v-if="index" :class="img ? 'b-chip b-chip--glass' : 'b-index'">{{ index }}</span>
-            <span v-else></span>
+            <span></span>
             <span v-if="href" class="b-tile__go"><Icon :name="icon || (external ? 'arrow-up-right' : 'arrow-right')" /></span>
         </div>
         <slot />

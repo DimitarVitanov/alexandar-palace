@@ -1,12 +1,10 @@
 <script setup>
-// Sun-yellow closing band before the footer (Layout renders it unless hideBookingSection).
-// Online booking on: "Check availability" + Book now + Call. Off: the "coming soon" texts
-// + Call + Enquire. Pass title/eyebrow/text (CMS) to override the defaults.
+// Sun-yellow closing band before the footer (Layout renders it unless hideBookingSection):
+// one line + the call / enquire (or book) actions + a quiet line of hotel facts.
+// Online booking on: Book now + Call. Off: Call + Enquire. `title` overrides the line.
 import { computed } from 'vue';
 import { useB } from '../composables/useB';
 import Btn from './Btn.vue';
-import SunMark from './SunMark.vue';
-import FitText from './FitText.vue';
 import { vReveal } from '../directives';
 
 const props = defineProps({
@@ -15,38 +13,46 @@ const props = defineProps({
     text: { type: String, default: '' },
 });
 
-const { t, site, L, onlineBooking, comingSoon } = useB();
-const heading = computed(() => (onlineBooking.value ? props.title || t('home.booking_title') : comingSoon.value.title));
+const { t, ml, site, L, onlineBooking } = useB();
+const heading = computed(() => props.title || ml({
+    en: 'Plan your stay.',
+    mk: 'Испланирајте го престојот.',
+    sr: 'Isplanirajte boravak.',
+    tr: 'Konaklamanızı planlayın.',
+    sq: 'Planifikoni qëndrimin.',
+}));
 // "Monday to Sunday 24/7" → "24/7" (otherwise the full text from Settings)
 const reception = computed(() => {
     const hours = String(site.value.contact?.reception_hours || '');
     return /24\s*\/\s*7/.test(hours) ? '24/7' : hours;
 });
-const body = computed(() => (onlineBooking.value ? String(props.text || '').replace(/<[^>]+>/g, '') : comingSoon.value.text));
+// Longest word caps the size (no break inside a word on phones)
+const word = computed(() => Math.max(6, ...heading.value.split(/\s+/).map((w) => w.length)));
+const facts = computed(() => [
+    reception.value && `${L.value.reception} ${reception.value}`,
+    site.value.hotel?.checkin_time && `${L.value.checkIn} ${site.value.hotel.checkin_time}`,
+    site.value.hotel?.checkout_time && `${L.value.checkOut} ${site.value.hotel.checkout_time}`,
+].filter(Boolean));
 </script>
 
 <template>
-    <section class="b-cta b-section b-tone-sun" aria-labelledby="b-cta-title">
-        <SunMark class="b-cta__sun" />
-        <div class="b-wrap">
-            <p class="b-head__top b-label" style="margin-bottom: clamp(28px, 4vw, 56px)"><span class="b-head__index">(✺)</span><span>{{ eyebrow || site.site_name }}</span></p>
-            <div class="b-cta__grid">
-                <div v-reveal class="b-cq">
-                    <FitText id="b-cta-title" tag="h2" class="b-cta__title" :text="heading" cq max="8rem" :min-chars-wide="10" :anim="false" />
-                </div>
-                <div>
-                    <p v-if="body" class="b-lead" style="color: var(--b-fg-soft)">{{ body }}</p>
-                    <div class="b-cta__actions">
-                        <Btn v-if="onlineBooking" href="/booking" :label="t('nav.book_now')" size="lg" />
-                        <Btn v-else href="/contacts" :label="L.enquire" size="lg" />
+    <section class="b-cta b-tone-sun" aria-labelledby="b-cta-title">
+        <div class="b-wrap b-cta__inner">
+            <h2 id="b-cta-title" v-reveal class="b-cta__title" :style="{ '--word': word }">{{ heading }}</h2>
+            <div class="b-cta__side">
+                <div class="b-cta__actions">
+                    <template v-if="onlineBooking">
+                        <Btn href="/booking" :label="t('nav.book_now')" size="lg" />
                         <Btn v-if="site.contact?.phone_href" :href="site.contact.phone_href" variant="ghost" icon="phone" size="lg" :label="site.contact.phone" />
-                    </div>
-                    <dl class="b-specs b-specs--3" style="margin-top: 36px">
-                        <div v-if="site.hotel?.checkin_time"><dt class="b-label">{{ L.checkIn }}</dt><dd class="b-num">{{ site.hotel.checkin_time }}</dd></div>
-                        <div v-if="site.hotel?.checkout_time"><dt class="b-label">{{ L.checkOut }}</dt><dd class="b-num">{{ site.hotel.checkout_time }}</dd></div>
-                        <div v-if="reception"><dt class="b-label">{{ L.reception }}</dt><dd>{{ reception }}</dd></div>
-                    </dl>
+                    </template>
+                    <template v-else>
+                        <Btn v-if="site.contact?.phone_href" :href="site.contact.phone_href" icon="phone" size="lg" :label="site.contact.phone" :aria-label="`${L.call}: ${site.contact.phone}`" />
+                        <Btn href="/contacts" variant="ghost" size="lg" :label="L.enquire" />
+                    </template>
                 </div>
+                <p v-if="facts.length" class="b-cta__facts">
+                    <template v-for="(fact, i) in facts" :key="i"><span v-if="i" aria-hidden="true"> · </span>{{ fact }}</template>
+                </p>
             </div>
         </div>
     </section>

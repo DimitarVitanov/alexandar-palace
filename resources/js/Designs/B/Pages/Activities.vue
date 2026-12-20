@@ -2,12 +2,10 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useHero, responsiveImage } from '@/composables/useResponsiveImage';
 import Layout from '../Layout.vue';
-import { useB, asset, pad } from '../composables/useB';
+import { useB, asset, longestWord } from '../composables/useB';
 import { vReveal } from '../directives';
-import FitText from '../Components/FitText.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import Frame from '../Components/Frame.vue';
-import Marquee from '../Components/Marquee.vue';
 import Timetable from '../Components/Timetable.vue';
 import CourtBooking from '../Components/CourtBooking.vue';
 import Lightbox from '../Components/Lightbox.vue';
@@ -93,12 +91,16 @@ const board = computed(() => [
     { n: '01', label: t('activities.basketball_court') },
     { n: null, label: t('activities.football_pitch') },
 ]);
-const marquee = computed(() => [
-    ml({ en: 'Tennis', mk: 'Тенис', sr: 'Tenis', tr: 'Tenis', sq: 'Tenis' }),
-    ml({ en: 'Basketball', mk: 'Кошарка', sr: 'Košarka', tr: 'Basketbol', sq: 'Basketboll' }),
-    ml({ en: 'Football', mk: 'Фудбал', sr: 'Fudbal', tr: 'Futbol', sq: 'Futboll' }),
-    ml({ en: 'Fitness', mk: 'Фитнес', sr: 'Fitnes', tr: 'Fitness', sq: 'Fitnes' }),
-]);
+const C = computed(() => ({
+    spaTitle: ml({ en: 'Pool, sauna, hammam, massage.', mk: 'Базен, сауна, хамам, масажа.', sr: 'Bazen, sauna, hamam, masaža.', tr: 'Havuz, sauna, hamam, masaj.', sq: 'Pishinë, saunë, hamam, masazh.' }),
+    spaIntro: ml({
+        en: 'An indoor pool with a water cascade, heated loungers, sauna and hammam, plus massages and facial and body treatments.',
+        mk: 'Затворен базен со водопад, загреани лежалки, сауна и хамам, како и масажи и третмани за лице и тело.',
+        sr: 'Zatvoreni bazen sa vodopadom, grejane ležaljke, sauna i hamam, kao i masaže i tretmani lica i tela.',
+        tr: 'Şelaleli kapalı havuz, ısıtmalı şezlonglar, sauna ve hamam; ayrıca masajlar, yüz ve vücut bakımları.',
+        sq: 'Pishinë e brendshme me ujëvarë, shezlongë të ngrohur, saunë dhe hamam, si dhe masazhe dhe trajtime për fytyrën dhe trupin.',
+    }),
+}));
 const features = ['personal_instructor', 'cardio_equipment', 'strength_training', 'stretching_room', 'supervised_nutrition', 'exercise_program', 'food_supplements', 'juice_coffee_bar', 'locker_facilities', 'sauna', 'massage'];
 
 // ---- SPA --------------------------------------------------------------------------------------
@@ -132,7 +134,6 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                 <div class="b-ahero__pane" :class="{ 'is-active': tab === 'sport' }" @click="switchTo('sport')">
                     <img v-bind="heroImg(asset('img/activities/teniszaweb.webp'))" :alt="t('activities.courts_title')" width="1707" height="2560" style="--pos: 50% 62%">
                     <div class="b-ahero__label">
-                        <span class="b-index">(01)</span>
                         <button type="button" class="b-ahero__btn" :aria-controls="'b-panel-sport'" @click.stop="switchTo('sport')">
                             <span class="b-ahero__word">{{ t('activities.sport') }}</span>
                             <span class="b-ahero__go"><Icon name="arrow-down" /></span>
@@ -143,7 +144,6 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                 <div class="b-ahero__pane" :class="{ 'is-active': tab === 'spa' }" @click="switchTo('spa')">
                     <img v-bind="spaImg" :alt="t('activities.spa_title')" width="2560" height="1707" decoding="async" fetchpriority="low" style="--pos: 40% 50%">
                     <div class="b-ahero__label">
-                        <span class="b-index">(02)</span>
                         <button type="button" class="b-ahero__btn" :aria-controls="'b-panel-spa'" @click.stop="switchTo('spa')">
                             <span class="b-ahero__word">{{ t('activities.spa') }}</span>
                             <span class="b-ahero__go"><Icon name="arrow-down" /></span>
@@ -151,11 +151,10 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                         <span class="b-label b-ahero__desc">{{ t('activities.spa_tab_desc') }}</span>
                     </div>
                 </div>
-                <SunMark class="b-ahero__sun" />
             </div>
             <div class="b-wrap b-ahero__foot">
-                <p class="b-phero__eyebrow b-label"><span class="b-dot"></span>{{ t('activities.hero_subtitle') }}</p>
-                <FitText id="b-act-title" tag="h1" class="b-phero__title" :text="t('activities.hero_title')" max="15rem" :min-chars-wide="9" />
+                <p class="b-phero__eyebrow b-kicker">{{ site.site_name || t('activities.hero_subtitle') }}</p>
+                <h1 id="b-act-title" class="b-phero__title" :style="{ '--word': longestWord(t('activities.hero_title')) }">{{ t('activities.hero_title') }}</h1>
             </div>
         </section>
 
@@ -175,7 +174,6 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                         :tabindex="tab === item.key ? 0 : -1"
                         @click="choose(item.key)"
                     >
-                        <span class="b-index">({{ pad(i + 1) }})</span>
                         <span class="b-acttabs__name">{{ item.label }}</span>
                         <span class="b-acttabs__desc b-label">{{ item.desc }}</span>
                     </button>
@@ -189,7 +187,7 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
             <!-- Courts -->
             <section class="b-section b-tone-night b-act-courts">
                 <div class="b-wrap">
-                    <SectionHead index="01" :eyebrow="t('activities.tennis_club')" :title="t('activities.courts_title')" />
+                    <SectionHead :title="t('activities.courts_title')" />
                     <div class="b-grid b-act-courts__grid">
                         <div class="b-act-courts__text">
                             <div v-reveal class="b-prose">
@@ -211,19 +209,13 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                         </ol>
                     </div>
 
-                    <div class="b-act-mosaic">
-                        <Frame class="b-act-mosaic__a" src="img/activities/athlete-holding-racket-ball-scaled-e1638379849163.webp" :alt="t('activities.tennis_club')" ratio="16 / 7" pos="50% 35%" sizes="(min-width: 1024px) 64vw, 100vw" reveal parallax :caption="t('activities.tennis_club')" />
-                        <Frame class="b-act-mosaic__b" src="img/activities/teniski-teren-scaled.webp" :alt="t('activities.tennis_court')" ratio="4 / 5" sizes="(min-width: 1024px) 32vw, 100vw" reveal :caption="t('activities.tennis_court')" :delay="1" />
-                        <Frame class="b-act-mosaic__c" src="img/activities/kosarkarski-teren-scaled.webp" :alt="t('activities.basketball_court')" ratio="4 / 5" sizes="(min-width: 1024px) 32vw, 50vw" reveal :caption="t('activities.basketball_court')" :delay="2" />
-                        <Frame class="b-act-mosaic__d" src="img/activities/edited5-scaled.webp" :alt="t('activities.football_pitch')" ratio="4 / 5" sizes="(min-width: 1024px) 32vw, 50vw" reveal :caption="t('activities.football_pitch')" :delay="3" />
+                    <div class="b-act-trio3">
+                        <Frame src="img/library/sport-tennis-racket.webp" :alt="t('activities.tennis_court')" ratio="4 / 5" sizes="(min-width: 1024px) 32vw, 100vw" reveal :caption="t('activities.tennis_court')" />
+                        <Frame src="img/library/sport-basketball.webp" :alt="t('activities.basketball_court')" ratio="4 / 5" sizes="(min-width: 1024px) 32vw, 100vw" reveal :caption="t('activities.basketball_court')" :delay="1" />
+                        <Frame src="img/library/sport-football.webp" :alt="t('activities.football_pitch')" ratio="4 / 5" sizes="(min-width: 1024px) 32vw, 100vw" reveal :caption="t('activities.football_pitch')" :delay="2" />
                     </div>
                 </div>
             </section>
-
-            <!-- Marquee band -->
-            <div class="b-act-band">
-                <Marquee :items="marquee" tone="sun" tilt />
-            </div>
 
             <!-- Showcase + fitness -->
             <section class="b-section b-tone-bone b-act-fit" style="padding-top: clamp(48px, 7vw, 110px)">
@@ -242,7 +234,7 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                             </div>
                         </div>
                         <div class="b-act-fit__body">
-                            <SectionHead index="02" :eyebrow="t('activities.premium_fitness')" :title="t('activities.fitness_title')" />
+                            <SectionHead :title="t('activities.fitness_title')" />
                             <div v-reveal class="b-prose">
                                 <p>{{ t('activities.fitness_desc') }}</p>
                                 <p>{{ t('activities.fitness_desc2') }}</p>
@@ -256,14 +248,13 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
             <!-- Facilities -->
             <section class="b-section b-tone-bone" style="padding-top: 0">
                 <div class="b-wrap">
-                    <SectionHead index="03" :eyebrow="t('activities.what_we_offer')" :title="t('activities.our_facilities')" />
+                    <SectionHead :title="t('activities.our_facilities')" />
                     <ol class="b-act-feat">
                         <li v-for="(key, i) in features" :key="key" v-reveal :style="{ '--d': i % 4 }">
-                            <span class="b-index">{{ pad(i + 1) }}</span>
                             <span>{{ t(`activities.${key}`) }}</span>
                         </li>
                         <li v-reveal class="b-act-feat__cta" style="--d: 3">
-                            <a href="#book-court"><span class="b-index">✺</span><span>{{ t('activities.book_court') }}</span><Icon name="arrow-down" /></a>
+                            <a href="#book-court"><span>{{ t('activities.book_court') }}</span><Icon name="arrow-down" /></a>
                         </li>
                     </ol>
                 </div>
@@ -273,10 +264,8 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
             <section id="book-court" class="b-section b-tone-night b-act-book" aria-labelledby="b-book-title">
                 <div class="b-wrap b-grid">
                     <div class="b-act-book__aside">
-                        <p class="b-head__top b-label"><span class="b-head__index">(04)</span><span>{{ t('activities.tennis_club') }}</span></p>
-                        <div class="b-cq">
-                            <FitText id="b-book-title" tag="h2" :text="t('activities.book_court')" cq :anim="false" max="7rem" :min-chars="6" :min-chars-wide="8" />
-                        </div>
+                        <p class="b-kicker">{{ t('activities.tennis_club') }}</p>
+                        <h2 id="b-book-title" class="b-h2">{{ t('activities.book_court') }}</h2>
                         <p class="b-lead b-soft">{{ t('activities.book_court_desc') }}</p>
                         <Timetable :rows="courtHours" />
                         <a v-if="site.contact?.phone_href" :href="site.contact.phone_href" class="b-more">{{ site.contact.phone }} <Icon name="phone" class="b-more__icon" /></a>
@@ -291,15 +280,11 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
             <section class="b-section b-tone-concrete b-act-next">
                 <div class="b-wrap b-act-next__grid">
                     <div class="b-act-next__text">
-                        <p class="b-label b-muted"><span class="b-index">(✺)</span>&nbsp; {{ t('activities.spend_quality_time') }}</p>
-                        <div class="b-cq">
-                            <FitText tag="h2" :text="t('activities.come_visit')" cq :anim="false" max="8rem" :min-chars="7" :min-chars-wide="9" />
-                        </div>
+                        <h2 class="b-h2">{{ t('activities.come_visit') }}</h2>
                     </div>
                     <button type="button" class="b-act-next__card" @click="switchTo('spa')">
                         <span class="b-act-next__media"><img v-defer loading="lazy" decoding="async" v-bind="responsiveImage('img/spa/DSC_4700-scaled.webp', '(min-width: 1024px) 40vw, 100vw')" alt="" width="1200" height="800"></span>
                         <span class="b-act-next__body">
-                            <span class="b-index">(02)</span>
                             <span class="b-act-next__name">{{ t('activities.spa') }}</span>
                             <span class="b-label">{{ t('activities.spa_tab_desc') }}</span>
                         </span>
@@ -315,16 +300,15 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
             <section class="b-section b-tone-night b-act-spa">
                 <div class="b-wrap b-grid b-act-spa__grid">
                     <div class="b-act-spa__body">
-                        <SectionHead index="01" :eyebrow="`${t('activities.spa')} & Wellness`" :title="t('activities.spa_title')" />
-                        <p v-reveal class="b-lead b-soft b-act-spa__lead">{{ t('activities.spa_intro') }}</p>
+                        <SectionHead :title="C.spaTitle" />
+                        <p v-reveal class="b-lead b-soft b-act-spa__lead">{{ C.spaIntro }}</p>
                         <Timetable :rows="spaHours" size="lg" />
                     </div>
                     <div class="b-act-spa__media">
-                        <Frame src="img/spa/DSC_4700-scaled.webp" :alt="t('activities.spa_title')" ratio="4 / 5" pos="35% 50%" sizes="(min-width: 1024px) 45vw, 100vw" reveal parallax round />
+                        <Frame src="img/library/spa-relax.webp" :alt="C.spaTitle" ratio="4 / 5" pos="40% 50%" sizes="(min-width: 1024px) 45vw, 100vw" reveal />
                         <div class="b-act-spa__small">
                             <Frame src="img/spa/spa_2.webp" :alt="ml({ en: 'Wellness', mk: 'Велнес', sr: 'Wellness', tr: 'Wellness', sq: 'Mirëqenie' })" ratio="1 / 1" sizes="(min-width: 1024px) 18vw, 40vw" reveal round :delay="2" />
                         </div>
-                        <SunMark class="b-act-spa__sun b-sun-spin" />
                     </div>
                 </div>
             </section>
@@ -332,12 +316,11 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
             <!-- Services -->
             <section class="b-section b-tone-bone">
                 <div class="b-wrap">
-                    <SectionHead index="02" :eyebrow="t('activities.our_services')" :title="t('activities.spa_services_title')" />
+                    <SectionHead :title="t('activities.spa_services_title')" />
                     <ol class="b-act-svc">
                         <li v-for="(item, i) in services" :key="item.image" class="b-act-svc__item">
                             <Frame :src="item.image" :alt="item.title" ratio="4 / 3" :pos="item.pos" sizes="(min-width: 1024px) 31vw, (min-width: 768px) 46vw, 100vw" reveal round :delay="i" />
                             <div v-reveal class="b-act-svc__body" :style="{ '--d': i }">
-                                <span class="b-act-svc__num" aria-hidden="true">{{ pad(i + 1) }}</span>
                                 <h3 class="b-act-svc__title">{{ item.title }}</h3>
                                 <p class="b-soft">{{ item.text }}</p>
                             </div>
@@ -353,7 +336,6 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                         <li v-for="(img, i) in spaGallery" :key="img.src" v-reveal="'clip'" :style="{ '--d': i }">
                             <button type="button" class="b-gal__btn" :aria-label="`${L.openGallery}: ${img.alt}`" @click="lightbox = i">
                                 <img v-defer loading="lazy" decoding="async" v-bind="responsiveImage(img.src, i === 0 ? '(min-width: 1024px) 60vw, 100vw' : '(min-width: 1024px) 30vw, 50vw')" :alt="img.alt" width="1200" height="800">
-                                <span class="b-chip b-chip--glass">{{ pad(i + 1) }}</span>
                                 <span class="b-gal__zoom"><Icon name="expand" /></span>
                             </button>
                         </li>
@@ -363,13 +345,9 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
 
             <!-- Spa CTA -->
             <section class="b-section b-tone-night b-act-spacta" aria-labelledby="b-spa-cta">
-                <SunMark class="b-act-spacta__sun" />
                 <div class="b-wrap b-act-next__grid">
                     <div class="b-act-next__text">
-                        <p class="b-label b-muted"><span class="b-index">(✺)</span>&nbsp; {{ t('activities.spa') }} & Wellness</p>
-                        <div class="b-cq">
-                            <FitText id="b-spa-cta" tag="h2" :text="t('activities.spa_cta_title')" cq :anim="false" max="8rem" :min-chars="13" :min-chars-wide="13" />
-                        </div>
+                        <h2 id="b-spa-cta" class="b-h2">{{ t('activities.spa_cta_title') }}</h2>
                         <p class="b-lead b-soft">{{ t('activities.spa_cta_desc') }}</p>
                         <div class="b-cta__actions">
                             <Btn href="/contacts" size="lg" :label="t('activities.book_appointment')" />
@@ -380,7 +358,6 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
                     <button type="button" class="b-act-next__card" @click="switchTo('sport')">
                         <span class="b-act-next__media"><img v-defer loading="lazy" decoding="async" v-bind="responsiveImage('img/activities/teniski-teren-scaled.webp', '(min-width: 1024px) 40vw, 100vw')" alt="" width="1067" height="1600" style="object-position: 50% 70%"></span>
                         <span class="b-act-next__body">
-                            <span class="b-index">(01)</span>
                             <span class="b-act-next__name">{{ t('activities.sport') }}</span>
                             <span class="b-label">{{ t('activities.sport_desc') }}</span>
                         </span>
@@ -567,7 +544,9 @@ const spaMail = computed(() => site.value.contact?.email_spa || '');
     .b-act-mosaic .b-act-mosaic__d { grid-area: d; aspect-ratio: 4 / 3; }
 }
 
-.b-act-band { position: relative; background: linear-gradient(var(--b-night) 50%, var(--b-bone) 50%); overflow-x: clip; }
+.b-act-trio3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b-gap); margin-top: clamp(56px, 8vw, 120px); }
+.b-act-trio3 > :first-child { grid-column: 1 / -1; }
+@media (min-width: 768px) { .b-act-trio3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .b-act-trio3 > :first-child { grid-column: auto; } }
 
 /* ---------- Showcase + fitness ---------- */
 .b-act-trio { display: grid; grid-auto-flow: column; grid-auto-columns: min(72%, 300px); gap: var(--b-gap); overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--b-gutter) * -1); padding-inline: var(--b-gutter); scrollbar-width: none; }

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { responsiveImage } from '@/composables/useResponsiveImage';
 import Layout from '../Layout.vue';
-import { useB, asset, pad } from '../composables/useB';
+import { useB, pad } from '../composables/useB';
 import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
 import GalleryLightbox from '../Components/GalleryLightbox.vue';
@@ -41,12 +41,16 @@ const img = (path, sizes) => {
 
 // Shown only when the CMS gallery is empty: the hotel's own photography from the site
 const FALLBACK = {
-    Hotel: ['img/about-us-modified.webp', 'img/hero-video-poster.webp', 'img/about-1.webp', 'img/about-us-two.webp', 'img/contact_hero.webp'],
-    Rooms: ['img/suites/presidential/3.webp', 'img/suites/executive/7.webp', 'img/suites/junior/5.webp', 'img/rooms/double/2.webp', 'img/suites/presidential/1.webp'],
-    Spa: ['img/spa/DSC_4700-scaled.webp', 'img/spa/9b59dce9-a19c-4190-a02d-cf60d3867e73-scaled.webp', 'img/spa/c96990e3-ab05-4df6-bf05-7594be3c1c63-2-scaled.webp', 'img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp'],
-    Restaurant: ['img/restaurant/restaurant_hero.webp', 'img/tennis-restaurant/tennis-court-banner.webp', 'img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp'],
-    Events: ['img/congress/kongres-sala-banner.webp', 'img/celebrations/celebrations-banner.webp'],
+    Hotel: ['img/library/hotel-twilight.webp', 'img/about-us-modified.webp', 'img/library/sport-football.webp', 'img/activities/teniszaweb.webp'],
+    Rooms: ['img/library/suite-presidential-living.webp', 'img/library/suite-executive-lounge.webp', 'img/library/bedroom-window.webp', 'img/library/bedroom-headboard-detail.webp', 'img/library/twin-room.webp', 'img/library/suite-presidential-vanity.webp'],
+    Spa: ['img/library/spa-pool-cascade.webp', 'img/library/spa-pool-lights.webp', 'img/library/spa-loungers.webp', 'img/library/spa-relax.webp'],
+    Restaurant: ['img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp', 'img/library/terrace-cocktail.webp'],
+    Events: ['img/library/congress-hall.webp', 'img/celebrations/celebrations-banner.webp'],
 };
+
+// The theme's grey demo images ("1600 × 1000" placeholders) that the seeded gallery points to:
+// never show them; when nothing real is left the hotel's own photography is shown instead
+const isPlaceholder = (path) => /^\/?(assets\/paradise\/)?img\/(rooms\/(\d+|\d+_b|opt_\d+)\.jpg|local_amenities_\d+\.jpg)$/.test(String(path || ''));
 
 // ---- Tile spans: a repeating 8-photo pattern on a 4-column grid (big 2×2, wide 2×1, singles),
 // with the last photos of a category arranged so every row is complete (no holes).
@@ -71,7 +75,7 @@ const mobileSpan = (i, n) => (i % 3 === 0 || (i === n - 1 && (i % 3) === 1) ? 'f
 const groups = computed(() => {
     const source = props.items && !Array.isArray(props.items) ? props.items : {};
     let list = Object.entries(source)
-        .map(([category, items]) => ({ category, items: (Array.isArray(items) ? items : Object.values(items || {})).filter((it) => it?.image) }))
+        .map(([category, items]) => ({ category, items: (Array.isArray(items) ? items : Object.values(items || {})).filter((it) => it?.image && !isPlaceholder(it.image)) }))
         .filter((g) => g.items.length);
     const fallback = !list.length;
     if (fallback) list = Object.entries(FALLBACK).map(([category, paths]) => ({ category, items: paths.map((image, i) => ({ id: `${category}-${i}`, image, category })) }));
@@ -137,10 +141,15 @@ const filterLabel = computed(() => ml({ en: 'Filter photos', mk: 'Филтрир
         :schema="seo?.schema"
         :alternateUrls="seo?.alternateUrls"
     >
-        <PageHero image="img/contact_hero.webp" :alt="site.site_name || 'Hotel Aleksandar Palace'" :title="t('nav.gallery')" :eyebrow="site.site_name || ''" size="short" pos="50% 45%" max="14rem">
-            <template #top>{{ L.city }}</template>
-            <template #meta><span class="b-num">{{ pad(total) }}</span> {{ L.photos }}</template>
-        </PageHero>
+        <PageHero
+            image="img/library/suite-presidential-study.webp"
+            :alt="site.site_name || 'Hotel Aleksandar Palace'"
+            :title="t('nav.gallery')"
+            :eyebrow="site.site_name || ''"
+            :lead="ml({ en: 'The hotel, rooms, restaurant and halls in photos.', mk: 'Хотелот, собите, ресторанот и салите во фотографии.', sr: 'Hotel, sobe, restoran i sale u fotografijama.', tr: 'Fotoğraflarla otel, odalar, restoran ve salonlar.', sq: 'Hoteli, dhomat, restoranti dhe sallat në fotografi.' })"
+            size="short"
+            pos="50% 55%"
+        />
 
         <section class="b-section b-section--after-hero b-tone-night b-gl">
             <div class="b-wrap">
@@ -155,9 +164,7 @@ const filterLabel = computed(() => ml({ en: 'Filter photos', mk: 'Филтрир
 
                 <div v-for="g in visible" :key="g.key" class="b-gl__group">
                     <header class="b-gl__head">
-                        <span class="b-index">({{ g.index }})</span>
                         <h2 class="b-gl__title">{{ g.label }}</h2>
-                        <span class="b-label b-muted">{{ pad(g.items.length) }} {{ L.photos }}</span>
                     </header>
                     <ul class="b-gl__grid">
                         <li
@@ -172,7 +179,6 @@ const filterLabel = computed(() => ml({ en: 'Filter photos', mk: 'Филтрир
                                 <img v-if="!broken.has(item.id)" v-defer loading="lazy" decoding="async" v-bind="item.thumb" :alt="item.alt" width="800" height="600" @error="onError(item.id)">
                                 <SunMark v-else class="b-gl__ph" />
                                 <span class="b-gl__cap">
-                                    <span class="b-chip b-chip--glass">{{ pad(i + 1) }}</span>
                                     <span class="b-gl__zoom"><Icon name="expand" /></span>
                                 </span>
                             </button>
@@ -224,7 +230,7 @@ const filterLabel = computed(() => ml({ en: 'Filter photos', mk: 'Филтрир
 .b-gl__group + .b-gl__group { margin-top: clamp(72px, 10vw, 160px); }
 .b-gl__head {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: baseline;
     gap: 14px;
     margin-bottom: clamp(20px, 2.6vw, 36px);

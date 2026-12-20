@@ -76,3 +76,53 @@ export const shortDescription = (room, locale) => {
     if (!d) return '';
     return typeof d === 'object' ? d[locale] || d.en || '' : d;
 };
+
+// Design A's own one-line lead per room type (facts from the room data: beds, size, amenities).
+// Rooms added later in the admin fall back to their CMS short description.
+const LEADS = {
+    'single-room': {
+        en: 'A calm room for one, with a smart TV, a minibar and access to the spa and pool.',
+        mk: 'Мирна соба за еден гостин, со паметен телевизор, мини-бар и пристап до спа центарот и базенот.',
+        sr: 'Mirna soba za jednog gosta, sa smart TV-om, mini-barom i pristupom spa centru i bazenu.',
+        tr: 'Tek kişi için sakin bir oda; akıllı TV, minibar ve spa ile havuza erişim.',
+        sq: 'Një dhomë e qetë për një mysafir, me TV smart, minibar dhe qasje në spa e pishinë.',
+    },
+    'double-room': {
+        en: 'A room for two, with access to the pool, saunas, Turkish bath and fitness centre.',
+        mk: 'Соба за двајца, со пристап до базенот, сауните, турското бањо и фитнес центарот.',
+        sr: 'Soba za dvoje, s pristupom bazenu, saunama, turskom kupatilu i fitnes centru.',
+        tr: 'İki kişilik bir oda; havuz, saunalar, Türk hamamı ve fitness merkezine erişimle.',
+        sq: 'Një dhomë për dy, me qasje në pishinë, sauna, banjën turke dhe qendrën e fitnesit.',
+    },
+    'twin-room': {
+        en: 'Two separate beds for friends or colleagues, with the spa and fitness centre included.',
+        mk: 'Два одделни кревети за пријатели или колеги, со вклучен пристап до спа центарот и фитнесот.',
+        sr: 'Dva odvojena kreveta za prijatelje ili kolege, s uključenim pristupom spa centru i fitnesu.',
+        tr: 'Arkadaşlar veya iş arkadaşları için iki ayrı yatak; spa ve fitness merkezi dahil.',
+        sq: 'Dy shtretër të veçantë për miq ose kolegë, me spa-në dhe qendrën e fitnesit të përfshira.',
+    },
+    'junior-suite': {
+        en: 'A king bed and a separate living area, with the whole spa at your disposal.',
+        mk: 'Кинг кревет и одделен дневен простор, со целиот спа центар на ваше располагање.',
+        sr: 'King krevet i odvojen dnevni prostor, s celim spa centrom na raspolaganju.',
+        tr: 'King yatak ve ayrı bir oturma alanı; tüm spa emrinizde.',
+        sq: 'Një shtrat king dhe një hapësirë ndenjjeje më vete, me gjithë spa-në në dispozicion.',
+    },
+    'executive-suite': {
+        en: 'A separate living room and a king bed, with space for up to three guests.',
+        mk: 'Одделна дневна соба и кинг кревет, со простор за најмногу тројца гости.',
+        sr: 'Odvojena dnevna soba i king krevet, s prostorom za najviše tri gosta.',
+        tr: 'Ayrı bir oturma odası ve king yatak; en fazla üç misafir için yer.',
+        sq: 'Një dhomë ndenjjeje më vete dhe një shtrat king, me vend për deri në tre mysafirë.',
+    },
+    'presidential-suite': {
+        en: 'Two bedrooms and two bathrooms, a jacuzzi, private dining and VIP service, with airport transfer.',
+        mk: 'Две спални и две бањи, џакузи, приватна трпезарија и ВИП услуга, со аеродромски трансфер.',
+        sr: 'Dve spavaće sobe i dva kupatila, džakuzi, privatna trpezarija i VIP usluga, s transferom sa aerodroma.',
+        tr: 'İki yatak odası ve iki banyo, jakuzi, özel yemek ve VIP hizmet; havalimanı transferiyle.',
+        sq: 'Dy dhoma gjumi dhe dy banjo, jakuzi, darkim privat dhe shërbim VIP, me transfertë nga aeroporti.',
+    },
+};
+
+// The room's lead line: Design A's wording for the known room types, else the CMS short description
+export const roomLead = (room, locale, ml) => (LEADS[room?.slug] ? ml(LEADS[room.slug]) : shortDescription(room, locale));

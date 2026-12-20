@@ -10,7 +10,6 @@ import { useSite } from '@/composables/useSite';
 import ALink from './ALink.vue';
 import Icon from './Icon.vue';
 import LanguageLinks from './LanguageLinks.vue';
-import { dms } from '../lib/format';
 import { S } from '../lib/strings';
 
 const { t } = useI18n();
@@ -47,12 +46,15 @@ const explore = computed(() => [
 ]);
 
 const name = computed(() => site.value.site_name || 'Alexandar Palace');
-const coords = computed(() => {
-    const c = site.value.contact || {};
-    const lat = dms(c.latitude, 'N', 'S');
-    const lng = dms(c.longitude, 'E', 'W');
-    return lat && lng ? `${lat} · ${lng}` : '';
-});
+
+const invite = {
+    en: 'Occasional news and offers from the hotel, straight to your inbox.',
+    mk: 'Повремени новости и понуди од хотелот, директно во вашето сандаче.',
+    sr: 'Povremene vesti i ponude hotela, direktno u vaše sanduče.',
+    tr: 'Otelden ara sıra haberler ve teklifler, doğrudan e-posta kutunuza.',
+    sq: 'Lajme dhe oferta të herëpashershme nga hoteli, drejt e në kutinë tuaj.',
+};
+const unsubscribe = { en: 'No spam. Unsubscribe at any time.', mk: 'Без спам. Одјава во секое време.', sr: 'Bez spama. Odjava u bilo kom trenutku.', tr: 'Spam yok. İstediğiniz zaman abonelikten çıkın.', sq: 'Pa spam. Çregjistrohuni në çdo kohë.' };
 
 const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 </script>
@@ -61,20 +63,11 @@ const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(pref
     <footer class="a-footer a-tone-cypress">
         <div class="a-wrap">
             <div class="a-grid a-footer__top">
-                <div class="a-col" style="--W: 7">
-                    <p class="a-label">{{ t('contact.address') }}</p>
-                    <address class="a-footer__address">
-                        <a v-if="site.contact?.map_url" :href="site.contact.map_url" target="_blank" rel="noopener">
-                            <template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template>
-                        </a>
-                        <template v-else>
-                            <template v-for="(line, i) in site.contact?.address_lines" :key="i"><br v-if="i">{{ line }}</template>
-                        </template>
-                    </address>
-                </div>
-                <div class="a-col" style="--S: 9; --W: 4">
+                <div class="a-col" style="--W: 6">
                     <h2 class="a-label">{{ t('footer.newsletter') }}</h2>
-                    <p class="a-muted a-small a-footer__news-text">{{ t('footer.newsletter_text') }}</p>
+                    <p class="a-footer__invite">{{ ml(invite) }}</p>
+                </div>
+                <div class="a-col a-footer__news-col" style="--S: 8; --W: 5">
                     <p v-if="subscribed" class="a-notice a-footer__news-done" role="status">
                         {{ ml({ en: 'Successfully subscribed!', mk: 'Успешно се претплативте!', sr: 'Uspešno ste se pretplatili!', tr: 'Başarıyla abone oldunuz!', sq: 'U regjistruat me sukses!' }) }}
                     </p>
@@ -97,17 +90,21 @@ const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(pref
                         <button type="submit" :disabled="form.processing" :aria-label="t('footer.newsletter')"><Icon name="arrow" /></button>
                     </form>
                     <p v-if="form.errors.email" id="a-newsletter-error" class="a-field__error a-footer__news-error" role="alert">{{ form.errors.email }}</p>
+                    <p class="a-muted a-small a-footer__news-text">{{ ml(unsubscribe) }}</p>
                 </div>
             </div>
 
             <div class="a-grid a-footer__cols">
                 <div class="a-col" style="--w: 6; --W: 3">
                     <h2 class="a-label">{{ t('footer.contacts') }}</h2>
+                    <address v-if="site.contact?.address_lines?.length" class="a-footer__address">
+                        <template v-for="(line, i) in site.contact.address_lines" :key="i"><br v-if="i">{{ line }}</template>
+                    </address>
                     <ul class="a-footer__list">
                         <li v-if="site.contact?.phone"><a :href="site.contact.phone_href">{{ site.contact.phone }}</a></li>
                         <li v-if="site.contact?.email"><a :href="`mailto:${site.contact.email}`">{{ site.contact.email }}</a></li>
                         <li v-if="site.contact?.email_sales"><a :href="`mailto:${site.contact.email_sales}`">{{ site.contact.email_sales }}</a></li>
-                        <li v-if="site.contact?.reception_hours" class="a-muted"><span>{{ ml(S.reception) }} · {{ site.contact.reception_hours }}</span></li>
+                        <li v-if="site.contact?.map_url"><a :href="site.contact.map_url" target="_blank" rel="noopener">{{ ml(S.openMap) }}</a></li>
                     </ul>
                 </div>
                 <nav class="a-col" style="--w: 3; --S: 5; --W: 3" :aria-label="t('footer.explore')">
@@ -134,7 +131,6 @@ const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(pref
 
             <div class="a-footer__legal">
                 <span>{{ t('footer.copyright') }}</span>
-                <span v-if="coords">{{ coords }}</span>
                 <button type="button" class="a-link a-link--plain" @click="toTop">{{ ml(S.backToTop) }}</button>
             </div>
         </div>
@@ -142,8 +138,11 @@ const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(pref
 </template>
 
 <style scoped>
-.a-footer__address { margin-top: 20px; }
-.a-footer__news-text { margin-top: 14px; max-width: 26em; }
+.a-footer__invite { margin-top: 20px; max-width: 16em; font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: var(--a-fs-h3); line-height: 1.18; text-wrap: balance; }
+.a-footer__news-col { align-self: end; }
+.a-footer__news { margin-top: 0; }
+.a-footer__news-text { margin-top: 14px; }
+.a-footer__address { font-style: normal; margin-bottom: 10px; opacity: .92; }
 .a-footer__news-done { margin-top: 18px; }
 .a-footer__news-field { flex: 1; }
 .a-footer__news-error { margin-top: 8px; }

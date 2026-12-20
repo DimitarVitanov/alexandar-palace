@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Layout from '../../Layout.vue';
-import { useB, pad } from '../../composables/useB';
+import { useB } from '../../composables/useB';
 import PageHero from '../../Components/PageHero.vue';
 import NewsCard from '../../Components/NewsCard.vue';
 import Btn from '../../Components/Btn.vue';
@@ -56,14 +56,19 @@ const T = computed(() => ({
         :schema="seo?.schema"
         :alternateUrls="seo?.alternateUrls"
     >
-        <PageHero image="img/contact_hero.webp" :alt="site.site_name || 'Hotel Aleksandar Palace'" :title="t('home.news_title')" :eyebrow="site.site_name || ''" size="short" pos="50% 40%" max="13rem" :min-chars="9" :min-chars-wide="9">
-            <template #top>{{ L.city }}</template>
-            <template #meta><template v-if="news?.total"><span class="b-num">{{ pad(news.total) }}</span> {{ T.articles }}</template></template>
-        </PageHero>
+        <PageHero
+            image="img/library/suite-presidential-office.webp"
+            :alt="site.site_name || 'Hotel Aleksandar Palace'"
+            :title="t('home.news_title')"
+            :eyebrow="site.site_name || ''"
+            :lead="ml({ en: 'Events, offers and updates from the hotel.', mk: 'Настани, понуди и новости од хотелот.', sr: 'Događaji, ponude i novosti iz hotela.', tr: 'Otelden etkinlikler, teklifler ve haberler.', sq: 'Evente, oferta dhe të reja nga hoteli.' })"
+            size="short"
+            pos="50% 50%"
+        />
 
         <section class="b-section b-section--after-hero b-tone-night b-nl">
             <div class="b-wrap">
-                <p v-if="lastPage > 1" class="b-head__top b-label b-nl__top"><span class="b-head__index">({{ pad(page) }})</span><span>{{ T.page }} {{ page }} / {{ lastPage }}</span></p>
+                <p v-if="lastPage > 1" class="b-head__top b-kicker b-nl__top">{{ T.page }} {{ page }} / {{ lastPage }}</p>
 
                 <NewsCard v-if="lead" :post="lead" feature title-tag="h2" :index="1" class="b-nl__lead" />
 

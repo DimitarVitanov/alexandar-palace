@@ -1,7 +1,7 @@
 <script setup>
 // Fixed header: transparent over the hero, solid (blurred night) after 40px, hides while
-// scrolling down and returns when scrolling up. Desktop: Skopje clock, language codes, the
-// sun "Book" pill and the Menu button. Phones: brand + Menu (Book/Call live in MobileBar).
+// scrolling down and returns when scrolling up. Desktop: language codes, an outlined
+// "Book" / "Enquire" pill and the Menu button. Phones: brand + Menu (Book/Call live in MobileBar).
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { useB } from '../composables/useB';
@@ -40,27 +40,13 @@ const onScroll = () => {
     }
 };
 
-// Local time in Skopje
-const time = ref('--:--');
-let timer = null;
-const tick = () => {
-    try {
-        time.value = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Skopje', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-    } catch {
-        time.value = '';
-    }
-};
-
 onMounted(() => {
     lastY = window.scrollY;
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    tick();
-    timer = setInterval(tick, 15000);
 });
 onUnmounted(() => {
     window.removeEventListener('scroll', onScroll);
-    clearInterval(timer);
 });
 </script>
 
@@ -73,12 +59,11 @@ onUnmounted(() => {
             </Link>
 
             <div class="b-header__meta">
-                <span class="b-header__clock b-label" :title="L.localTime"><span class="b-dot"></span>{{ L.city }} <span class="b-num">{{ time }}</span></span>
                 <LangSwitch codes />
             </div>
 
             <div class="b-header__actions">
-                <Btn :href="bookCta.href" :label="bookCta.label" />
+                <Btn :href="bookCta.href" :label="bookCta.label" variant="ghost" :icon="false" class="b-header__cta" />
                 <button type="button" class="b-menu-btn" aria-controls="b-menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="$emit('menu')">
                     <span>{{ L.menu }}</span>
                     <span class="b-menu-btn__bars"><Icon name="menu" /></span>

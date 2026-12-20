@@ -8,7 +8,7 @@ import Layout from '../Layout.vue';
 import PageHero from '../Components/PageHero.vue';
 import Heading from '../Components/Heading.vue';
 import ImageFrame from '../Components/ImageFrame.vue';
-import { indexLabel, plainText } from '../lib/format';
+import { plainText } from '../lib/format';
 import { vReveal } from '../lib/motion';
 
 const props = defineProps({
@@ -37,12 +37,11 @@ const blocks = computed(() => Object.values(props.sections || {})
         :no-index="Boolean(page?.noindex)"
     >
         <PageHero
-            src="img/contact_hero.webp"
-            alt="Hotel Aleksandar Palace"
-            :label="site.site_name || 'Alexandar Palace'"
+            src="img/library/suite-presidential-vanity.webp"
+            :alt="ml({ en: 'A vanity with a round mirror and glasses in a suite', mk: 'Тоалетна маса со тркалезно огледало и чаши во апартман', sr: 'Toaletni sto s okruglim ogledalom i čašama u apartmanu', tr: 'Bir süitte yuvarlak aynalı makyaj masası ve bardaklar', sq: 'Një tavolinë tualeti me pasqyrë të rrumbullakët dhe gota në një suitë' })"
             :title="page?.title || title"
             size="medium"
-            position="50% 60%"
+            position="50% 40%"
         />
 
         <!-- Page content -->
@@ -67,7 +66,6 @@ const blocks = computed(() => Object.values(props.sections || {})
                         <ImageFrame :src="block.image" :alt="plainText(block.title || title)" :ratio="i % 2 ? '4/5' : '4/3'" sizes="(min-width: 900px) 56vw, 100vw" />
                     </div>
                     <div class="a-col cms-row__head">
-                        <p v-reveal class="a-index">{{ indexLabel(i + 1) }}</p>
                         <p v-if="block.subtitle" v-reveal class="a-label">{{ block.subtitle }}</p>
                         <Heading v-if="block.title" :id="`cms-${i}`" :text="block.title" size="h2" />
                     </div>

@@ -4,9 +4,19 @@ Skopje's brutalist modernism (raw concrete, hard grids, oversized type) with one
 the sun. Night/concrete sections alternate with bone sections; sun yellow is reserved for
 CTAs, price chips, indexes and highlights. Preview: `/?design=b&locale=en` (always check `locale=mk`).
 
-Done in wave 1: `Home`, `Rooms/Index`, `Rooms/Show`, `Booking`, `Contact`.
-To do: About, Restaurant, MenuOfTheDay, TennisRestaurant, Congress, Celebrations, Activities,
-Amenities, Gallery, News/Index, News/Show, Page — build them from the pieces below.
+All pages are built. **Art-direction pass (Dec 2026)** — calm, photo-first, "expensive not loud":
+
+* No numbering ("(01)"), coordinates, clocks, marquees, ring badges or chips on photos. `SectionHead`
+  and `EnquiryBand` ignore `index`; `Frame` hides numeric captions; `PageHero` ignores `index`, `max`,
+  `minChars*` and the `top`/`meta` slots.
+* `PageHero` = full-bleed photo, kicker (`eyebrow`), an uppercase Unbounded `<h1>` capped by its longest
+  word (`--word`, `--b-k`; wider factor for Cyrillic), one `lead`, actions in the default slot
+  (`.b-hero__actions`: one sun `Btn` + one `.b-textlink`).
+* Display copy is written per page in `ml({ en, mk, sr, tr, sq })` (no CMS slogans in big type). Long
+  words: use `longestWord()` from `useB` as `--word` on display headings (`.b-cta__title`, `.b-thero__title`).
+* Type-led hero: `.b-thero` (Restaurant, Menu of the day). Closing band: `CtaBand` (one line + call /
+  enquire). Labels use the body font (`.b-label`, `.b-kicker`); mono is kept for buttons and numbers.
+* Hero photos per page: `config/designs.php` → `designs.b.heroes` (library photos).
 
 ## Files
 
@@ -108,8 +118,8 @@ const { t, ml, site, L, onlineBooking } = useB();
 | `SunMark` | — | 8-ray sun motif (currentColor). `class="b-sun-spin"` rotates slowly. |
 | `FitText` | `text` (\<br\> = break), `lines`, `tag`, `minChars` (phones, 8), `minCharsWide` (≥1024px, 11), `max`, `min`, `cq`, `anim` | Oversized uppercase words packed into lines, sized from the longest line, so line count/height never depend on font loading (no CLS). Headings get an aria-label. `cq` sizes to the nearest `.b-cq` instead of the viewport. |
 | `RevealText` | `text`, `tag` | Words rise out of a mask when visible (CMS `<br>` kept). |
-| `SectionHead` | `index`, `eyebrow`, `title`, `lead`, `tag`, `titleClass`, `split`, `center`; slots default, `aside` | "(02) EYEBROW ———" + big title. |
-| `PageHero` | `image` (LCP path), `img` (attrs override), `alt`, `pos`, `posMobile`, `title`, `eyebrow`, `lead`, `index`, `size` default\|tall\|short, `max`, `minChars(Wide)`; slots default (actions/capsule), `top`, `meta` | Inner-page hero with the h1 hanging over the bottom edge. |
+| `SectionHead` | `eyebrow`, `title`, `lead`, `tag`, `titleClass`, `split`, `center`; slots default, `aside` | Optional kicker + big title (no numbering). |
+| `PageHero` | `image` (LCP path), `img` (attrs override), `alt`, `pos`, `posMobile`, `title`, `eyebrow`, `lead`, `size` default\|tall\|short; default slot (actions) | Full-bleed inner-page hero, h1 sized by its longest word. |
 | `BookingCapsule` | `defaults` {check_in, check_out, adults, children} | Dates · guests · search → `/rooms?…` (classic's query). easepick themed for B. Booking off → coming-soon capsule with Call + Enquire. |
 | `Marquee` | `items`, `tone`, `tilt` (true\|'r'), `reverse`, `small`, `speed` | Decorative band; reduced motion stops it. Wrap in a split-colour container when tilted between two tones (see `.b-split-band` in Home). |
 | `BentoTile` | `title`, `text`, `meta`, `index`, `href`, `image`, `pos`, `size` xl\|lg\|tall\|wide\|sm\|xs, `tone` image\|sun\|bone\|line, `icon` | Use inside `<div class="b-bento">` (12 cols desktop / 2 phone, dense flow). Row sums: xl 7×2 + lg 5 + lg 5; tall 5×2 + wide 7; sm 4 + xs 3. |

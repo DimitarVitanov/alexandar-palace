@@ -60,7 +60,13 @@ class GenerateResponsiveImages extends Command
             ->merge(Page::pluck('featured_image'))
             ->merge(PageSection::where('key', 'hero')->pluck('image'));
 
+        // Hero photos of the redesigns (config/designs.php) and their photo library, which the
+        // pages show through responsiveImage() (the client reads the same manifest)
+        $designHeroes = collect(config('designs.designs'))->pluck('heroes')->filter()->flatten()
+            ->merge(collect(glob(ResponsiveImages::root().'/img/library/*.webp'))->map(fn ($file) => 'img/library/'.basename($file)));
+
         return collect(self::THEME_HEROES)
+            ->merge($designHeroes)
             ->merge($fromDb)
             ->map(fn ($p) => ResponsiveImages::normalize($p))
             ->filter()

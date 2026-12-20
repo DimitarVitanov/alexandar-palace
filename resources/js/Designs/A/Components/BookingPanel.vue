@@ -15,6 +15,7 @@ import Heading from './Heading.vue';
 import Icon from './Icon.vue';
 import StaySearch from './StaySearch.vue';
 import { vReveal } from '../lib/motion';
+import { S } from '../lib/strings';
 
 const props = defineProps({
     section: { type: Object, default: null },
@@ -27,8 +28,9 @@ const { ml } = useLocale();
 const { onlineBooking, comingSoon } = useOnlineBooking();
 const site = useSite();
 
-const label = computed(() => props.section?.subtitle || site.value.site_name || t('home.booking_small'));
-const title = computed(() => props.section?.title || t('home.booking_title'));
+// Design A's own wording (the CMS booking texts are generic marketing copy)
+const title = computed(() => ml(S.checkAvailability));
+const intro = computed(() => ml({ en: 'Choose your dates and we will show you the rooms that are free.', mk: 'Изберете датуми и ќе ви ги покажеме слободните соби.', sr: 'Izaberite datume i prikazaćemo vam slobodne sobe.', tr: 'Tarihlerinizi seçin, size boş odaları gösterelim.', sq: 'Zgjidhni datat dhe do t’ju tregojmë dhomat e lira.' }));
 const infoLabel = computed(() => ml({ en: 'Info and Bookings', mk: 'Информации и резервации', sr: 'Informacije i rezervacije', tr: 'Bilgi ve Rezervasyon', sq: 'Informacione dhe Rezervime' }));
 </script>
 
@@ -37,11 +39,10 @@ const infoLabel = computed(() => ml({ en: 'Info and Bookings', mk: 'Информ
         <div class="a-wrap">
             <div class="a-grid a-booking-panel">
                 <div class="a-col" style="--W: 6">
-                    <p v-reveal class="a-label">{{ label }}</p>
                     <Heading :id="`${id}-title`" class="a-booking-panel__title" :text="onlineBooking ? title : comingSoon.title" />
                 </div>
                 <div class="a-col a-booking-panel__text" style="--S: 8; --W: 5">
-                    <div v-if="onlineBooking && section?.content" v-reveal class="a-prose a-muted" v-html="section.content"></div>
+                    <p v-if="onlineBooking" v-reveal class="a-muted a-measure">{{ intro }}</p>
                     <p v-else-if="!onlineBooking" v-reveal class="a-muted a-measure">{{ comingSoon.text }}</p>
                     <a v-if="site.contact?.phone" v-reveal="120" :href="site.contact.phone_href" class="a-booking-panel__phone">
                         <span class="a-label">{{ onlineBooking ? infoLabel : comingSoon.phoneLabel }}</span>
@@ -62,7 +63,7 @@ const infoLabel = computed(() => ml({ en: 'Info and Bookings', mk: 'Информ
 
 <style scoped>
 .a-booking-panel { row-gap: 28px; align-items: end; }
-.a-booking-panel__title { margin-top: 18px; }
+.a-booking-panel__title { margin-top: 0; }
 .a-booking-panel__text { display: grid; gap: 22px; justify-items: start; }
 .a-booking-panel__text :deep(.a-prose) { max-width: 30em; }
 .a-booking-panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 6px; }

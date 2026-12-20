@@ -20,7 +20,7 @@ import Notice from '../Components/Notice.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import VenueGallery from '../Components/VenueGallery.vue';
 import VenueNext from '../Components/VenueNext.vue';
-import { indexLabel, todayISO } from '../lib/format';
+import { todayISO } from '../lib/format';
 import { vReveal } from '../lib/motion';
 import { S } from '../lib/strings';
 
@@ -48,11 +48,23 @@ const gallery = computed(() => [
 
 const included = computed(() => ['sparkling_wine', 'flower_arrangements', 'brides_cake', 'chair_covers', 'candles'].map((key) => t(`celebrations.${key}`)));
 
-const reasons = computed(() => [
-    { title: t('celebrations.elegant_spaces'), text: t('celebrations.elegant_spaces_desc') },
-    { title: t('celebrations.expert_team'), text: t('celebrations.expert_team_desc') },
-    { title: t('celebrations.custom_packages'), text: t('celebrations.custom_packages_desc') },
-]);
+// Display copy is Design A's own; classic's celebrations.* texts stay for labels and the form
+const copy = {
+    label: { en: 'Weddings & banquets', mk: 'Свадби и банкети', sr: 'Venčanja i banketi', tr: 'Düğünler ve ziyafetler', sq: 'Dasma dhe banket' },
+    title: { en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' },
+    lead: { en: 'Weddings, anniversaries and family celebrations for up to 750 guests.', mk: 'Свадби, годишнини и семејни прослави за до 750 гости.', sr: 'Venčanja, godišnjice i porodične proslave za do 750 gostiju.', tr: '750 kişiye kadar düğünler, yıl dönümleri ve aile kutlamaları.', sq: 'Dasma, përvjetorë dhe festa familjare deri në 750 të ftuar.' },
+    alt: { en: 'The banquet hall laid for a wedding, with round tables and dressed chairs', mk: 'Банкет салата подготвена за свадба, со тркалезни маси и облечени столици', sr: 'Banket sala pripremljena za venčanje, s okruglim stolovima i presvučenim stolicama', tr: 'Yuvarlak masalar ve giydirilmiş sandalyelerle düğüne hazırlanmış balo salonu', sq: 'Salla e banketeve e shtruar për dasmë, me tavolina të rrumbullakëta dhe karrige të veshura' },
+    intro: { en: 'A day planned down to the candles', mk: 'Ден испланиран до последната свеќа', sr: 'Dan isplaniran do poslednje sveće', tr: 'Mumlarına kadar planlanmış bir gün', sq: 'Një ditë e planifikuar deri te qirinjtë' },
+    introText: {
+        en: 'Our banquet halls seat up to 750 guests. The team takes care of the menu, the flowers and the tables, so that you can take care of your guests.',
+        mk: 'Нашите банкет сали примаат до 750 гости. Тимот се грижи за менито, цвеќето и масите, за вие да се посветите на гостите.',
+        sr: 'Naše banket sale primaju do 750 gostiju. Tim brine o meniju, cveću i stolovima, kako biste se vi posvetili gostima.',
+        tr: 'Balo salonlarımız 750 misafire kadar ağırlar. Menü, çiçekler ve masalar ekibimizden; siz misafirlerinizle ilgilenin.',
+        sq: 'Sallat tona të banketeve presin deri në 750 të ftuar. Ekipi kujdeset për menunë, lulet dhe tavolinat, që ju të kujdeseni për të ftuarit.',
+    },
+    included: { en: 'In every wedding package', mk: 'Во секој свадбен пакет', sr: 'U svakom svadbenom paketu', tr: 'Her düğün paketinde', sq: 'Në çdo paketë dasme' },
+    gallery: { en: 'From past celebrations', mk: 'Од претходни прослави', sr: 'Sa prethodnih proslava', tr: 'Geçmiş kutlamalardan', sq: 'Nga festimet e kaluara' },
+};
 
 const eventTypes = [
     { value: 'wedding', labelKey: 'wedding' },
@@ -102,26 +114,29 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
         :hide-booking-section="true"
+        solid-header
     >
         <PageHero
+            layout="stacked"
             src="img/celebrations/celebrations-banner.webp"
-            :alt="ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' })"
-            :label="t('celebrations.hero_subtitle')"
-            :title="t('celebrations.hero_title')"
-            position="50% 55%"
+            :alt="ml(copy.alt)"
+            :label="ml(copy.label)"
+            :title="ml(copy.title)"
+            :lead="ml(copy.lead)"
+            position="50% 60%"
         >
             <template #actions>
-                <a href="#enquiry" class="a-btn a-btn--light">{{ t('celebrations.plan_your_event') }} <Icon name="arrow" /></a>
+                <a href="#enquiry" class="a-btn a-btn--solid">{{ t('celebrations.plan_your_event') }} <Icon name="arrow" /></a>
             </template>
         </PageHero>
 
         <!-- Intro -->
         <section class="a-section a-tone-paper cel-intro" aria-labelledby="cel-intro-title">
             <div class="a-wrap">
-                <SectionHead :label="t('celebrations.unforgettable_moments')" :title="t('celebrations.leading_venue')" size="h1" align="center" heading-id="cel-intro-title" />
-                <p v-reveal="120" class="a-lead cel-intro__lead">{{ t('celebrations.intro_text') }}</p>
+                <SectionHead :title="ml(copy.intro)" size="h1" align="center" heading-id="cel-intro-title" />
+                <p v-reveal="120" class="a-lead cel-intro__lead">{{ ml(copy.introText) }}</p>
                 <div class="a-grid cel-intro__stage">
-                    <ImageFrame class="cel-intro__side" src="img/celebrations/foajematicno4-400x340.jpg" :alt="`${photoLabel()} — ${t('celebrations.elegant_spaces')}`" ratio="4/5" sizes="(min-width: 900px) 20vw, 40vw" />
+                    <ImageFrame class="cel-intro__side" src="img/celebrations/foajematicno4-400x340.jpg" :alt="`${photoLabel()} — ${t('celebrations.elegant_spaces')}`" ratio="6/5" sizes="(min-width: 900px) 20vw, 40vw" />
                     <ImageFrame class="cel-arch cel-intro__arch" src="img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp" :alt="t('celebrations.wedding')" ratio="4/5" position="46% 50%" sizes="(min-width: 900px) 28vw, 80vw" />
                     <div v-reveal="160" class="cel-intro__figure">
                         <KeyFigure value="750" :label="t('celebrations.guests')" size="xl" />
@@ -134,11 +149,10 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <section class="a-section a-tone-stone cel-incl" aria-labelledby="cel-incl-title">
             <div class="a-wrap a-grid cel-incl__grid">
                 <div class="a-col cel-incl__head">
-                    <SectionHead :label="t('celebrations.whats_included')" :title="t('celebrations.wedding_packages')" heading-id="cel-incl-title" />
+                    <SectionHead :title="ml(copy.included)" heading-id="cel-incl-title" />
                 </div>
                 <ol v-reveal:stagger class="a-col cel-incl__list">
-                    <li v-for="(item, i) in included" :key="item">
-                        <span class="a-index">{{ indexLabel(i + 1) }}</span>
+                    <li v-for="item in included" :key="item">
                         <span class="cel-incl__text">{{ item }}</span>
                     </li>
                 </ol>
@@ -146,24 +160,10 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         </section>
 
         <!-- Gallery -->
-        <section class="a-section a-tone-paper cel-gallery" aria-labelledby="cel-gallery-title">
+        <section class="a-section a-tone-cypress cel-gallery" aria-labelledby="cel-gallery-title">
             <div class="a-wrap">
-                <SectionHead :label="t('celebrations.our_gallery')" :title="t('celebrations.gallery_title')" heading-id="cel-gallery-title" />
+                <SectionHead :title="ml(copy.gallery)" heading-id="cel-gallery-title" />
                 <VenueGallery class="cel-gallery__grid" :images="gallery" :label="t('celebrations.gallery_title')" ratio="6/5" :columns="4" />
-            </div>
-        </section>
-
-        <!-- Why us -->
-        <section class="a-section a-tone-cypress cel-why" aria-labelledby="cel-why-title">
-            <div class="a-wrap">
-                <SectionHead :label="t('celebrations.why_choose_us')" :title="t('celebrations.perfect_venue')" align="center" heading-id="cel-why-title" />
-                <ul v-reveal:stagger class="cel-why__list">
-                    <li v-for="(item, i) in reasons" :key="item.title" class="cel-why__item">
-                        <span class="a-num cel-why__num" aria-hidden="true">{{ indexLabel(i + 1) }}</span>
-                        <h3 class="a-h3">{{ item.title }}</h3>
-                        <p class="a-muted">{{ item.text }}</p>
-                    </li>
-                </ul>
             </div>
         </section>
 
@@ -171,9 +171,9 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <section id="enquiry" class="a-section a-tone-paper cel-form" aria-labelledby="cel-form-title">
             <div class="a-wrap a-grid cel-form__grid">
                 <div class="a-col cel-form__head">
-                    <SectionHead :label="t('celebrations.get_in_touch')" :title="t('celebrations.plan_your_event')" heading-id="cel-form-title" />
+                    <SectionHead :title="t('celebrations.plan_your_event')" heading-id="cel-form-title" />
                     <p v-reveal class="a-muted cel-form__intro">{{ t('celebrations.form_intro') }}</p>
-                    <ImageFrame class="cel-arch cel-form__arch" src="img/celebrations/svadba4-pozadina-1-400x340.jpg" alt="" ratio="3/4" sizes="(min-width: 900px) 18vw, 40vw" />
+                    <ImageFrame class="cel-arch cel-form__arch" src="img/celebrations/svadba4-pozadina-1-400x340.jpg" alt="" ratio="4/5" sizes="(min-width: 900px) 18vw, 40vw" />
                     <dl class="cel-form__direct">
                         <div v-if="site.contact?.phone">
                             <dt class="a-label">{{ ml(S.call) }}</dt>
@@ -225,7 +225,12 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
             </div>
         </section>
 
-        <VenueNext href="/restaurant" :title="t('restaurant.title')" :text="t('restaurant.description')" image="img/restaurant/restaurant_hero.webp" tone="stone" />
+        <VenueNext
+            href="/restaurant"
+            :title="t('restaurant.title')"
+            :text="ml({ en: 'Traditional Macedonian recipes and contemporary dishes, from breakfast to a late dinner.', mk: 'Традиционални македонски рецепти и современи јадења, од појадок до доцна вечера.', sr: 'Tradicionalni makedonski recepti i savremena jela, od doručka do kasne večere.', tr: 'Kahvaltıdan geç akşam yemeğine geleneksel Makedon tarifleri ve çağdaş yemekler.', sq: 'Receta tradicionale maqedonase dhe pjata bashkëkohore, nga mëngjesi deri në darkën e vonë.' })"
+            tone="stone"
+        />
     </Layout>
 </template>
 
@@ -249,7 +254,7 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
 /* Included */
 .cel-incl__grid { row-gap: 48px; }
 .cel-incl__list { border-top: 1px solid var(--a-rule-strong); counter-reset: none; }
-.cel-incl__list li { display: grid; grid-template-columns: 3em minmax(0, 1fr); align-items: baseline; padding: 22px 0 20px; border-bottom: 1px solid var(--a-rule); }
+.cel-incl__list li { padding: 22px 0 20px; border-bottom: 1px solid var(--a-rule); }
 .cel-incl__text { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(1.375rem, 1.15rem + .9vw, 2rem); line-height: 1.2; text-wrap: balance; }
 @media (min-width: 900px) {
     .cel-incl__head { grid-column: 1 / span 5; position: sticky; top: calc(var(--a-header-h) + 32px); align-self: start; }
@@ -259,16 +264,6 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
 /* Gallery */
 .cel-gallery__grid { margin-top: clamp(40px, 5vw, 80px); }
 
-/* Why us */
-.cel-why__list { display: grid; gap: 0 var(--a-gap); margin-top: clamp(40px, 5vw, 80px); }
-.cel-why__item { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 36px 8px 40px; border-top: 1px solid var(--a-rule); }
-.cel-why__item p { max-width: 24em; }
-.cel-why__num { font-size: 1.75rem; line-height: 1; color: var(--a-accent); margin-bottom: 8px; }
-@media (min-width: 900px) {
-    .cel-why__list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .cel-why__item { padding: 44px clamp(16px, 2vw, 40px) 8px; border-top: 0; border-left: 1px solid var(--a-rule); }
-    .cel-why__item:first-child { border-left: 0; }
-}
 
 /* Form */
 .cel-form__grid { row-gap: 56px; }

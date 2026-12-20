@@ -5,7 +5,6 @@ import { computed, ref } from 'vue';
 import { Link, useForm } from '@inertiajs/vue3';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
 import { useB } from '../composables/useB';
-import SunMark from './SunMark.vue';
 import Icon from './Icon.vue';
 import Btn from './Btn.vue';
 import LangSwitch from './LangSwitch.vue';
@@ -39,11 +38,6 @@ const links = computed(() => [
     { label: t('nav.contact'), href: '/contacts' },
 ]);
 const words = computed(() => String(site.value.site_name || 'Alexandar Palace').split(/\s+/));
-const coords = computed(() => {
-    const lat = Number(site.value.contact?.latitude);
-    const lng = Number(site.value.contact?.longitude);
-    return lat && lng ? `${lat.toFixed(4)}° N · ${lng.toFixed(4)}° E` : '';
-});
 const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 </script>
 
@@ -52,7 +46,6 @@ const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(pref
         <div class="b-wrap">
             <div class="b-footer__grid">
                 <div class="b-footer__news">
-                    <p class="b-label b-muted" style="margin-bottom: 1.2rem"><span class="b-index">(✺)</span> {{ site.site_name }}</p>
                     <h2>{{ t('footer.newsletter') }}</h2>
                     <p>{{ t('footer.newsletter_text') }}</p>
                     <p v-if="subscribed" class="b-alert b-alert--ok" role="status" style="margin-top: 1.75rem; max-width: 520px"><Icon name="check" />{{ L.subscribed }}</p>
@@ -99,14 +92,13 @@ const toTop = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(pref
 
             <div class="b-footer__bottom b-label">
                 <span>{{ t('footer.copyright') }}</span>
-                <span v-if="coords" class="b-num">{{ L.city }} · {{ coords }}</span>
                 <button type="button" class="b-more" @click="toTop">{{ L.backToTop }} <Icon name="arrow-up" class="b-more__icon" /></button>
             </div>
         </div>
 
-        <div class="b-footer__wm" aria-hidden="true">
+        <div class="b-footer__wm" aria-hidden="true" :style="{ '--chars': Math.max(6, ...words.map((w) => w.length)) }">
             <div class="b-footer__wm-track">
-                <template v-for="(word, i) in words" :key="i"><span>{{ word }}</span><SunMark /></template>
+                <span v-for="(word, i) in words" :key="i">{{ word }}</span>
             </div>
         </div>
     </footer>

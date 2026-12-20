@@ -1,19 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { responsiveImage } from '@/composables/useResponsiveImage';
 import Layout from '../Layout.vue';
-import { useB, asset, pad } from '../composables/useB';
+import { useB, asset, longestWord } from '../composables/useB';
 import { vReveal } from '../directives';
 import PageHero from '../Components/PageHero.vue';
 import SectionHead from '../Components/SectionHead.vue';
-import FitText from '../Components/FitText.vue';
 import Frame from '../Components/Frame.vue';
 import Timetable from '../Components/Timetable.vue';
-import OpenNow from '../Components/OpenNow.vue';
 import Btn from '../Components/Btn.vue';
 import Icon from '../Components/Icon.vue';
-import SunMark from '../Components/SunMark.vue';
 
 const props = defineProps({
     amenities: { type: Object, default: () => ({}) },
@@ -27,7 +23,7 @@ const { t, ml, site, page, L } = useB();
 const T = computed(() => ({
     amenities: ml({ en: 'Amenities', mk: 'Содржини', sr: 'Sadržaji', tr: 'Olanaklar', sq: 'Komoditetet' }),
     welcome: ml({ en: 'Welcome to Alexandar Palace', mk: 'Добредојдовте во Alexandar Palace', sr: 'Dobrodošli u Alexandar Palace', tr: 'Alexandar Palace\'e Hoş Geldiniz', sq: 'Mirë se vini në Alexandar Palace' }),
-    tagline: ml({ en: 'Discover Our World-Class Amenities', mk: 'Откријте ги нашите врвни услови и содржини', sr: 'Otkrijte naše vrhunske sadržaje', tr: 'Dünya standartlarındaki olanaklarımızı keşfedin', sq: 'Zbuloni ambientet tona të klasit botëror' }),
+    tagline: ml({ en: 'The spa, sport courts, restaurants and services at the hotel, with opening hours.', mk: 'Спа, спортски терени, ресторани и услуги во хотелот, со работно време.', sr: 'Spa, sportski tereni, restorani i usluge u hotelu, sa radnim vremenom.', tr: 'Oteldeki spa, spor sahaları, restoranlar ve hizmetler, çalışma saatleriyle.', sq: 'Spa, fushat sportive, restorantet dhe shërbimet e hotelit, me oraret e punës.' }),
     guide: ml({ en: 'Guest guide', mk: 'Водич за гости', sr: 'Vodič za goste', tr: 'Misafir rehberi', sq: 'Udhëzues për mysafirët' }),
     onThisPage: ml({ en: 'On this page', mk: 'На оваа страница', sr: 'Na ovoj stranici', tr: 'Bu sayfada', sq: 'Në këtë faqe' }),
     // quick services
@@ -169,10 +165,7 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
         :noIndex="!!(seo?.noIndex || seo?.noindex)"
         :hideBookingSection="true"
     >
-        <PageHero image="img/spa/DSC_4700-scaled.webp" :alt="T.spaTitle" :title="T.amenities" :eyebrow="T.welcome" :lead="T.tagline" pos="40% 55%" pos-mobile="30% 50%" max="14rem">
-            <template #top><span v-if="stars" class="b-am-stars" :aria-label="`${stars} ${T.stars}`">{{ '★'.repeat(stars) }}</span></template>
-            <template #meta>{{ L.city }}</template>
-        </PageHero>
+        <PageHero image="img/library/spa-pool-wide.webp" :alt="T.spaTitle" :title="T.amenities" :eyebrow="siteName" :lead="T.tagline" pos="50% 60%" pos-mobile="40% 55%" />
 
         <!-- ============ QUICK SERVICES + DIRECTORY ============ -->
         <section class="b-section b-section--after-hero b-tone-night">
@@ -197,11 +190,10 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
                 </ul>
 
                 <nav class="b-am-dir" :aria-label="T.onThisPage">
-                    <p class="b-head__top b-label"><span class="b-head__index">(✺)</span><span>{{ T.guide }}</span></p>
+                    <p class="b-head__top b-kicker">{{ T.guide }}</p>
                     <ol>
                         <li v-for="(item, i) in directory" :key="item.id" v-reveal :style="{ '--d': i % 3 }">
                             <a :href="`#${item.id}`" class="b-am-dir__row">
-                                <span class="b-index">{{ pad(i + 1) }}</span>
                                 <span class="b-am-dir__title">{{ item.title }}</span>
                                 <span v-if="item.meta" class="b-am-dir__meta b-label">{{ item.meta }}</span>
                                 <Icon name="arrow-down" class="b-am-dir__go" />
@@ -215,7 +207,7 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
         <!-- ============ 01 SPA ============ -->
         <section id="spa" class="b-section b-tone-bone b-am-sec">
             <div class="b-wrap">
-                <SectionHead index="01" :eyebrow="T.spaLabel" :title="T.spaTitle">
+                <SectionHead :title="T.spaTitle">
                     <template #aside><Btn href="/activities#spa" variant="ghost" :label="t('activities.spa_services_title')" icon="arrow-up-right" /></template>
                 </SectionHead>
                 <div class="b-am-spa">
@@ -225,7 +217,7 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
                 </div>
                 <div class="b-am-split">
                     <ol class="b-am-cells">
-                        <li v-for="(f, i) in T.spaFeatures" :key="f" v-reveal :style="{ '--d': i }"><span class="b-index">{{ pad(i + 1) }}</span><span>{{ f }}</span></li>
+                        <li v-for="(f, i) in T.spaFeatures" :key="f" v-reveal :style="{ '--d': i }"><span>{{ f }}</span></li>
                     </ol>
                     <Timetable :rows="spaHours" size="lg" />
                 </div>
@@ -235,21 +227,21 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
         <!-- ============ 02 SPORT ============ -->
         <section id="sport" class="b-section b-tone-night b-am-sec">
             <div class="b-wrap">
-                <SectionHead index="02" :eyebrow="T.sportLabel" :title="T.sportTitle">
+                <SectionHead :title="T.sportTitle">
                     <template #aside><Btn href="/activities" :label="t('activities.book_court')" /></template>
                 </SectionHead>
                 <div class="b-am-sport">
                     <figure v-reveal="'clip'" class="b-am-tile b-am-tile--lg">
                         <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/teniski-teren-scaled.webp')" :alt="T.tennis" width="1067" height="1600" style="object-position: 50% 70%">
-                        <figcaption><span class="b-index">01</span>{{ T.tennis }}</figcaption>
+                        <figcaption>{{ T.tennis }}</figcaption>
                     </figure>
                     <figure v-reveal="'clip'" class="b-am-tile" style="--d: 1">
                         <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/kosarkarski-teren-scaled.webp')" :alt="T.basketball" width="1067" height="1600">
-                        <figcaption><span class="b-index">02</span>{{ T.basketball }}</figcaption>
+                        <figcaption>{{ T.basketball }}</figcaption>
                     </figure>
                     <figure v-reveal="'clip'" class="b-am-tile" style="--d: 2">
                         <img v-defer loading="lazy" decoding="async" :src="asset('img/activities/Fitness3-440x550.webp')" :alt="T.fitness" width="440" height="550">
-                        <figcaption><span class="b-index">03</span>{{ T.fitness }}</figcaption>
+                        <figcaption>{{ T.fitness }}</figcaption>
                     </figure>
                 </div>
                 <div class="b-am-split">
@@ -264,23 +256,23 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
         <!-- ============ 03 DINING ============ -->
         <section id="dining" class="b-section b-tone-bone b-am-sec">
             <div class="b-wrap">
-                <SectionHead index="03" :eyebrow="T.diningLabel" :title="T.diningTitle" />
+                <SectionHead :title="T.diningTitle" />
                 <div class="b-am-dining">
-                    <Link href="/restaurant" class="b-am-rest">
-                        <span class="b-am-rest__media"><img v-defer loading="lazy" decoding="async"  v-bind="responsiveImage('img/restaurant/restaurant_hero.webp', '(min-width: 768px) 50vw, 100vw')" :alt="T.mainRestaurant" width="1600" height="1000"></span>
+                    <Link href="/restaurant" class="b-am-rest b-am-rest--text">
+                        <span class="b-am-rest__word" aria-hidden="true">À la carte</span>
                         <span class="b-am-rest__body">
-                            <OpenNow :hours="hours.restaurant" glass />
+                            <span class="b-am-rest__hours b-num">{{ hours.restaurant }}</span>
                             <h3 class="b-am-rest__title">{{ T.mainRestaurant }}</h3>
-                            <span class="b-label b-am-rest__meta">{{ T.mainCuisine }}</span>
+                            <span class="b-am-rest__meta">{{ T.mainCuisine }}</span>
                         </span>
                         <span class="b-am-rest__go"><Icon name="arrow-up-right" /></span>
                     </Link>
                     <Link href="/tennis-restaurant" class="b-am-rest">
                         <span class="b-am-rest__media"><img v-defer loading="lazy" decoding="async" :src="asset('img/tennis-restaurant/5C8B3760-FC2B-4EAD-B731-9663CD55A9D9-2048x2048.webp')" :alt="T.tennisRestaurant" width="2048" height="2048"></span>
                         <span class="b-am-rest__body">
-                            <OpenNow :hours="hours.tennis" glass />
+                            <span class="b-am-rest__hours b-num">{{ hours.tennis }}</span>
                             <h3 class="b-am-rest__title">{{ T.tennisRestaurant }}</h3>
-                            <span class="b-label b-am-rest__meta">{{ T.tennisCuisine }}</span>
+                            <span class="b-am-rest__meta">{{ T.tennisCuisine }}</span>
                         </span>
                         <span class="b-am-rest__go"><Icon name="arrow-up-right" /></span>
                     </Link>
@@ -291,10 +283,10 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
                     </li>
                 </ul>
                 <ol class="b-am-cells b-am-cells--4">
-                    <li v-reveal><span class="b-index">01</span><span>{{ T.breakfast }}</span><span v-if="hours.breakfast" class="b-label b-muted b-num">{{ hours.breakfast }}</span></li>
-                    <li v-reveal style="--d: 1"><span class="b-index">02</span><span>{{ T.poolBar }}</span></li>
-                    <li v-reveal style="--d: 2"><span class="b-index">03</span><span>{{ T.roomService }}</span></li>
-                    <li v-reveal style="--d: 3"><span class="b-index">04</span><span>{{ T.lobby }}</span></li>
+                    <li v-reveal><span>{{ T.breakfast }}</span><span v-if="hours.breakfast" class="b-label b-muted b-num">{{ hours.breakfast }}</span></li>
+                    <li v-reveal style="--d: 1"><span>{{ T.poolBar }}</span></li>
+                    <li v-reveal style="--d: 2"><span>{{ T.roomService }}</span></li>
+                    <li v-reveal style="--d: 3"><span>{{ T.lobby }}</span></li>
                 </ol>
             </div>
         </section>
@@ -302,23 +294,20 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
         <!-- ============ 04 ROOMS ============ -->
         <section id="rooms" class="b-section b-tone-night b-am-sec">
             <div class="b-wrap">
-                <SectionHead index="04" :eyebrow="T.roomsLabel" :title="T.roomsTitle">
+                <SectionHead :title="T.roomsTitle">
                     <template #aside><Btn href="/rooms" variant="ghost" :label="t('home.view_all_rooms')" /></template>
                 </SectionHead>
                 <ul class="b-am-rooms">
                     <li v-for="(room, i) in roomCards" :key="room.image">
                         <Link :href="room.href" class="b-am-room">
                             <span class="b-am-room__media"><img v-defer loading="lazy" decoding="async" :src="asset(room.image)" :alt="room.name" width="750" height="1000" :style="{ objectPosition: room.pos }"></span>
-                            <span class="b-chip b-chip--glass">{{ pad(i + 1) }}</span>
                             <h3 class="b-am-room__name">{{ room.name }}</h3>
                             <span class="b-am-room__go"><Icon name="arrow-right" /></span>
                         </Link>
                     </li>
                 </ul>
                 <div class="b-am-split">
-                    <ul class="b-chips b-am-roomchips">
-                        <li v-for="a in T.roomAmenities" :key="a" class="b-chip b-chip--lg">{{ a }}</li>
-                    </ul>
+                    <p class="b-am-roomlist">{{ T.roomAmenities.join(' · ') }}</p>
                     <dl class="b-specs b-specs--3 b-am-times">
                         <div v-if="site.hotel?.checkin_time"><dt class="b-label">{{ L.checkIn }}</dt><dd class="b-num">{{ site.hotel.checkin_time }}</dd></div>
                         <div v-if="site.hotel?.checkout_time"><dt class="b-label">{{ L.checkOut }}</dt><dd class="b-num">{{ site.hotel.checkout_time }}</dd></div>
@@ -331,12 +320,11 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
         <!-- ============ 05 EVENTS ============ -->
         <section id="events" class="b-section b-tone-bone b-am-sec">
             <div class="b-wrap">
-                <SectionHead index="05" :eyebrow="T.eventsLabel" :title="T.eventsTitle" />
+                <SectionHead :title="T.eventsTitle" />
                 <div class="b-am-events">
                     <Link href="/congress-center" class="b-am-event">
-                        <Frame src="img/congress/kongres-sala-banner.webp" :alt="T.congress" ratio="16 / 10" sizes="(min-width: 1024px) 46vw, 100vw" reveal round />
+                        <Frame src="img/library/congress-hall.webp" :alt="T.congress" ratio="16 / 10" sizes="(min-width: 1024px) 46vw, 100vw" reveal round />
                         <span class="b-am-event__body">
-                            <span class="b-index">01</span>
                             <h3 class="b-am-event__title">{{ T.congress }}</h3>
                             <span class="b-soft">{{ T.congressText }}</span>
                             <span class="b-more">{{ L.details }} <Icon name="arrow-right" class="b-more__icon" /></span>
@@ -345,7 +333,6 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
                     <Link href="/celebrations" class="b-am-event">
                         <Frame src="img/celebrations/celebrations-banner.webp" :alt="T.celebrations" ratio="16 / 10" sizes="(min-width: 1024px) 46vw, 100vw" reveal round :delay="1" />
                         <span class="b-am-event__body">
-                            <span class="b-index">02</span>
                             <h3 class="b-am-event__title">{{ T.celebrations }}</h3>
                             <span class="b-soft">{{ T.celebrationsText }}</span>
                             <span class="b-more">{{ L.details }} <Icon name="arrow-right" class="b-more__icon" /></span>
@@ -360,16 +347,15 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
 
         <!-- ============ 06 HELP + THANK YOU ============ -->
         <section id="help" class="b-section b-tone-sun b-am-help" aria-labelledby="b-am-help">
-            <SunMark class="b-cta__sun" />
             <div class="b-wrap">
-                <p class="b-head__top b-label" style="margin-bottom: clamp(28px, 4vw, 56px)"><span class="b-head__index">(06)</span><span>{{ L.reception }} · 24/7</span></p>
                 <div class="b-cta__grid">
                     <div class="b-cq">
-                        <FitText id="b-am-help" tag="h2" :text="T.help" cq :anim="false" max="8rem" :min-chars="8" :min-chars-wide="10" />
+                        <p class="b-kicker" style="color: var(--b-fg-muted)">{{ L.reception }} · 24/7</p>
+                        <h2 id="b-am-help" class="b-cta__title" style="margin-top: 16px" :style="{ '--word': longestWord(T.help) }">{{ T.help }}</h2>
                     </div>
                     <div>
                         <p class="b-lead" style="color: var(--b-fg-soft)">{{ T.helpText }}</p>
-                        <div class="b-cta__actions">
+                        <div class="b-cta__actions" style="margin-top: 28px">
                             <Btn v-if="phone" :href="phoneHref" size="lg" icon="phone" :label="T.callReception" :aria-label="`${T.callReception}: ${phone}`" />
                             <Btn v-if="email" :href="`mailto:${email}`" variant="ghost" size="lg" icon="mail" :label="T.sendEmail" />
                         </div>
@@ -392,7 +378,6 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
 </template>
 
 <style>
-.b-am-stars { color: var(--b-sun); letter-spacing: 0.25em; font-size: 1rem; }
 
 /* Quick services */
 .b-am-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--b-line); }
@@ -421,20 +406,20 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
 .b-am-dir li { border-bottom: 1px solid var(--b-line); }
 .b-am-dir__row {
     display: grid;
-    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
-    grid-template-areas: 'num title go' '. meta meta';
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title go' 'meta meta';
     align-items: center;
     gap: 6px 12px;
     padding: clamp(16px, 2vw, 26px) 0;
 }
 @media (min-width: 768px) {
-    .b-am-dir__row { grid-template-columns: 4.5rem minmax(0, 1fr) auto 48px; grid-template-areas: 'num title meta go'; column-gap: 24px; }
+    .b-am-dir__row { grid-template-columns: minmax(0, 1fr) auto 48px; grid-template-areas: 'title meta go'; column-gap: 24px; }
 }
 .b-am-dir__row .b-index { grid-area: num; }
 .b-am-dir__title {
     grid-area: title;
     font-family: var(--b-font-display);
-    font-size: clamp(1.3rem, 3.4vw, 3.4rem);
+    font-size: clamp(1.3rem, 2.6vw, 2.6rem);
     font-weight: 500;
     line-height: 1.02;
     letter-spacing: -0.04em;
@@ -481,7 +466,7 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
     letter-spacing: -0.02em;
     line-height: 1.2;
 }
-.b-am-checks svg { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--b-accent); color: var(--b-on-accent); }
+.b-am-checks svg { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 50%; border: 1px solid var(--b-line-strong); color: var(--b-fg); }
 .b-am-checks--row { margin-top: clamp(40px, 5vw, 64px); }
 @media (min-width: 768px) { .b-am-checks--row { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--b-gap); } }
 @media (min-width: 1024px) { .b-am-checks--row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -535,7 +520,7 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
     min-height: clamp(340px, 38vw, 560px);
     overflow: hidden;
     padding: clamp(18px, 2.4vw, 32px);
-    border-radius: var(--b-r-lg);
+    border-radius: var(--b-r-sm);
     background: var(--b-night);
     color: var(--b-bone);
 }
@@ -543,9 +528,13 @@ const foods = ['slatko-1-400x340.webp', 'slatko-2-400x340.webp', 'slatko-3-400x3
 .b-am-rest__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.1s var(--b-ease-out); }
 .b-am-rest__media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(15, 15, 14, 0.88), rgba(15, 15, 14, 0.1) 62%); }
 .b-am-rest__body { display: grid; gap: 12px; justify-items: start; }
-.b-am-rest__title { font-size: clamp(1.7rem, 3.4vw, 3.4rem); font-weight: 600; line-height: 0.95; letter-spacing: -0.045em; text-transform: uppercase; }
-.b-am-rest__meta { color: rgba(238, 233, 223, 0.8); }
-.b-am-rest__go { position: absolute; top: clamp(18px, 2.4vw, 32px); right: clamp(18px, 2.4vw, 32px); display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--b-bone); color: var(--b-night); transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease); }
+.b-am-rest__title { font-size: clamp(1.6rem, 2.8vw, 2.8rem); font-weight: 500; line-height: 1; letter-spacing: -0.04em; }
+.b-am-rest__meta { color: rgba(238, 233, 223, 0.8); font-size: 0.9375rem; }
+.b-am-rest__hours { font-size: 0.9375rem; color: rgba(238, 233, 223, 0.8); }
+.b-am-rest--text { background: var(--b-night); align-content: space-between; }
+.b-am-rest__word { font-family: var(--b-font-display); font-size: clamp(2.6rem, 6vw, 6rem); font-weight: 300; line-height: 0.9; letter-spacing: -0.05em; color: var(--b-sun); }
+.b-am-roomlist { max-width: 60ch; color: var(--b-fg-soft); line-height: 1.7; }
+.b-am-rest__go { position: absolute; top: clamp(18px, 2.4vw, 32px); right: clamp(18px, 2.4vw, 32px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(238, 233, 223, 0.4); color: var(--b-bone); transition: transform var(--b-dur) var(--b-ease), background-color var(--b-dur) var(--b-ease); }
 .b-am-rest__go svg { width: 20px; height: 20px; }
 @media (hover: hover) {
     .b-am-rest:hover .b-am-rest__media img { transform: scale(1.05); }

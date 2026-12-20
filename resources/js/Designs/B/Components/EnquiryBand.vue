@@ -1,13 +1,13 @@
 <script setup>
 // Closing sun band with an enquiry form on a night card (Congress, Celebrations).
+// (`index` is accepted for backwards compatibility but not rendered.)
 // Use it as the page's last section and pass :hideBookingSection="true" to Layout.
 //   <EnquiryBand id="enquiry" index="06" :eyebrow="…" :title="…" :text="…">
 //       <template #aside>…contact lines…</template>
 //       <form class="b-form">…</form>
 //   </EnquiryBand>
-import SunMark from './SunMark.vue';
-import FitText from './FitText.vue';
 import { vReveal } from '../directives';
+import { longestWord } from '../composables/useB';
 
 defineProps({
     id: { type: String, default: 'enquiry' },
@@ -20,14 +20,11 @@ defineProps({
 
 <template>
     <section :id="id" class="b-enq b-section b-tone-sun" :aria-labelledby="`${id}-title`">
-        <SunMark class="b-cta__sun" />
         <div class="b-wrap">
-            <p class="b-head__top b-label b-enq__top"><span class="b-head__index">({{ index }})</span><span>{{ eyebrow }}</span></p>
             <div class="b-enq__grid">
                 <div class="b-enq__intro">
-                    <div v-reveal class="b-cq">
-                        <FitText :id="`${id}-title`" tag="h2" :text="title" cq :anim="false" max="7.5rem" :min-chars="9" :min-chars-wide="10" />
-                    </div>
+                    <p v-if="eyebrow" class="b-kicker">{{ eyebrow }}</p>
+                    <h2 :id="`${id}-title`" v-reveal class="b-cta__title b-enq__title" :style="{ '--word': longestWord(title) }">{{ title }}</h2>
                     <p v-if="text" class="b-enq__text">{{ text }}</p>
                     <slot name="aside" />
                 </div>
@@ -41,10 +38,10 @@ defineProps({
 
 <style>
 .b-enq { position: relative; overflow: clip; scroll-margin-top: 24px; }
-.b-enq .b-cta__sun { color: rgba(15, 15, 14, 0.07); }
-.b-enq__top { margin-bottom: clamp(28px, 4vw, 56px); }
+.b-enq .b-kicker { color: var(--b-fg-muted); }
+.b-enq__title { font-size: min(clamp(2.2rem, 1rem + 4vw, 5rem), calc(100cqi / (var(--word, 9) * var(--b-k)))); }
 .b-enq__grid { position: relative; display: grid; gap: clamp(36px, 5vw, 72px); }
-.b-enq__intro { display: grid; gap: clamp(20px, 2.4vw, 32px); align-content: start; }
+.b-enq__intro { display: grid; gap: clamp(20px, 2.4vw, 32px); align-content: start; container-type: inline-size; }
 .b-enq__text { max-width: 44ch; font-size: var(--b-fs-lead); line-height: 1.5; color: var(--b-fg-soft); }
 .b-enq__card {
     display: grid;

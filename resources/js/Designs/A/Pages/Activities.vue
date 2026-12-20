@@ -25,7 +25,7 @@ import Rail from '../Components/Rail.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import Stepper from '../Components/Stepper.vue';
 import TextLink from '../Components/TextLink.vue';
-import { formatDay, indexLabel, todayISO } from '../lib/format';
+import { formatDay, todayISO } from '../lib/format';
 import { media } from '../lib/media';
 import { prefersReducedMotion, vReveal } from '../lib/motion';
 
@@ -250,9 +250,9 @@ const gym = computed(() => [
 
 const spaWellness = computed(() => ml({ en: 'SPA & Wellness', mk: 'СПА и Велнес', sr: 'SPA i Wellness', tr: 'SPA ve Wellness', sq: 'SPA dhe Wellness' }));
 const spaServices = computed(() => [
-    { title: t('activities.hammam'), text: t('activities.hammam_desc'), image: 'img/spa/spa-banner-new-e1639394449773.webp', position: '30% 50%' },
+    { title: t('activities.hammam'), text: t('activities.hammam_desc'), image: 'img/spa/spa_2.webp', position: '50% 50%' },
     { title: t('activities.classical_massages'), text: t('activities.massages_desc'), image: 'img/spa/spa_3.webp', position: '50% 50%' },
-    { title: t('activities.facial_body'), text: t('activities.treatments_desc'), image: 'img/spa/873e369b-5891-4821-890e-efe4baecc851-scaled.webp', position: '60% 50%' },
+    { title: t('activities.facial_body'), text: t('activities.treatments_desc'), image: 'img/library/spa-relax.webp', position: '40% 50%' },
 ]);
 const spaGallery = computed(() => [
     { src: 'img/spa/9b59dce9-a19c-4190-a02d-cf60d3867e73-scaled.webp', alt: spaWellness.value },
@@ -260,7 +260,42 @@ const spaGallery = computed(() => [
     { src: 'img/spa/4c57de08-be2f-4d4b-984f-3dda85a7b5ae-scaled.webp', alt: t('activities.sauna') },
 ]);
 
-const ctaImage = media('img/activities/athlete-holding-racket-ball-scaled-e1638379849163.webp', '100vw');
+// Display copy is Design A's own; classic's activities.* texts stay as labels and body copy
+const copy = {
+    title: { en: 'Sport & spa', mk: 'Спорт и спа', sr: 'Sport i spa', tr: 'Spor ve spa', sq: 'Sport dhe spa' },
+    courts: {
+        en: 'Tennis on hard and artificial-grass courts, basketball and football, with the mountains in view.',
+        mk: 'Тенис на тврди терени и на вештачка трева, кошарка и фудбал, со поглед кон планините.',
+        sr: 'Tenis na tvrdim terenima i veštačkoj travi, košarka i fudbal, s pogledom na planine.',
+        tr: 'Sert ve suni çim kortlarda tenis, basketbol ve futbol; dağ manzarasıyla.',
+        sq: 'Tenis në fusha të forta dhe me bar artificial, basketboll dhe futboll, me pamje nga malet.',
+    },
+    afterGame: { en: 'After the game, the tennis-court restaurant is a few steps away.', mk: 'По играта, ресторанот на тениско е на неколку чекори.', sr: 'Posle igre, restoran kod teniskih terena je na nekoliko koraka.', tr: 'Maçtan sonra tenis kortu restoranı birkaç adım ötede.', sq: 'Pas lojës, restoranti i tenisit është disa hapa larg.' },
+    fitness: {
+        en: 'Cybex and Technogym equipment, personal and group training, lockers and a juice and coffee bar.',
+        mk: 'Опрема Cybex и Technogym, персонални и групни тренинзи, гардероба со ормарчиња и бар за сокови и кафе.',
+        sr: 'Oprema Cybex i Technogym, personalni i grupni treninzi, garderoba s ormarićima i bar za sokove i kafu.',
+        tr: 'Cybex ve Technogym ekipmanları, kişisel ve grup antrenmanları, soyunma dolapları ve meyve suyu ile kahve barı.',
+        sq: 'Pajisje Cybex dhe Technogym, stërvitje personale dhe në grup, dollapë dhe bar për lëngje e kafe.',
+    },
+    fitnessList: { en: 'In the fitness centre', mk: 'Во фитнес центарот', sr: 'U fitnes centru', tr: 'Fitness merkezinde', sq: 'Në qendrën e fitnesit' },
+    spaTitle: { en: 'Warmth, water and quiet', mk: 'Топлина, вода и тишина', sr: 'Toplina, voda i tišina', tr: 'Sıcaklık, su ve sessizlik', sq: 'Ngrohtësi, ujë dhe qetësi' },
+    spaLead: {
+        en: 'An indoor pool with a water cascade, a hammam, Swedish and infrared saunas, a steam room and massage, with heated loungers to rest on in between.',
+        mk: 'Затворен базен со водопад, хамам, шведска и инфрацрвена сауна, парна соба и масажа, со загреани лежалки за одмор помеѓу нив.',
+        sr: 'Zatvoreni bazen s vodopadom, hamam, švedska i infracrvena sauna, parno kupatilo i masaža, s grejanim ležaljkama za odmor između.',
+        tr: 'Şelaleli kapalı havuz, hamam, İsveç ve kızılötesi saunalar, buhar odası ve masaj; aralarında dinlenmek için ısıtmalı şezlonglar.',
+        sq: 'Pishinë e brendshme me ujëvarë, hamam, saunë suedeze dhe me rreze infra të kuqe, dhomë avulli dhe masazh, me shezlongë të ngrohur për të pushuar mes tyre.',
+    },
+    spaBook: { en: 'Book a treatment', mk: 'Закажете третман', sr: 'Zakažite tretman', tr: 'Bakım randevusu alın', sq: 'Rezervoni një trajtim' },
+    spaBookText: {
+        en: 'Call the spa or write to us with the day and time that suit you.',
+        mk: 'Јавете се во спа центарот или пишете ни со денот и часот што ви одговараат.',
+        sr: 'Pozovite spa centar ili nam pišite s danom i vremenom koji vam odgovaraju.',
+        tr: 'Spa’yı arayın ya da size uygun gün ve saati bize yazın.',
+        sq: 'Telefononi spa-në ose na shkruani ditën dhe orën që ju përshtatet.',
+    },
+};
 
 const L = computed(() => ({
     dateTime: ml({ en: 'Date & time', mk: 'Датум и време', sr: 'Datum i vreme', tr: 'Tarih ve saat', sq: 'Data dhe ora' }),
@@ -294,7 +329,6 @@ const L = computed(() => ({
             <a href="#sport" class="act-hero__half is-sport" :class="{ 'is-current': activeTab === 'sport' }" @click.prevent="choose('sport', true)">
                 <img class="act-hero__img a-hero__img" v-bind="sportImg" :alt="t('activities.tennis_court')" width="1707" height="2560">
                 <span class="act-hero__cap">
-                    <span class="a-index act-hero__idx">01</span>
                     <span class="act-hero__name">{{ t('activities.sport') }}</span>
                     <span class="a-label act-hero__desc">{{ t('activities.sport_desc') }}</span>
                 </span>
@@ -302,14 +336,12 @@ const L = computed(() => ({
             <a href="#spa" class="act-hero__half is-spa" :class="{ 'is-current': activeTab === 'spa' }" @click.prevent="choose('spa', true)">
                 <img class="act-hero__img a-hero__img" v-bind="spaImg" :alt="spaWellness" width="2560" height="1707" decoding="async">
                 <span class="act-hero__cap">
-                    <span class="a-index act-hero__idx">02</span>
                     <span class="act-hero__name">{{ t('activities.spa') }}</span>
                     <span class="a-label act-hero__desc">{{ t('activities.spa_tab_desc') }}</span>
                 </span>
             </a>
             <div class="act-hero__title">
-                <p class="a-label act-hero__label">{{ t('activities.hero_subtitle') }}</p>
-                <Heading id="act-title" as="h1" size="display" :text="t('activities.hero_title')" reveal="load" />
+                <Heading id="act-title" as="h1" size="display" :text="ml(copy.title)" reveal="load" />
             </div>
         </section>
 
@@ -319,7 +351,7 @@ const L = computed(() => ({
             <div class="a-wrap">
                 <div class="act-tabs" role="tablist" :aria-label="t('activities.hero_title')" @keydown="onTabKey">
                     <button
-                        v-for="(tab, i) in tabs"
+                        v-for="tab in tabs"
                         :id="`tab-${tab.key}`"
                         :key="tab.key"
                         type="button"
@@ -331,7 +363,6 @@ const L = computed(() => ({
                         :tabindex="activeTab === tab.key ? 0 : -1"
                         @click="choose(tab.key)"
                     >
-                        <span class="a-index">{{ indexLabel(i + 1) }}</span>
                         <span class="act-tab__name">{{ tab.name }}</span>
                         <span class="a-label act-tab__desc">{{ tab.desc }}</span>
                     </button>
@@ -345,9 +376,8 @@ const L = computed(() => ({
             <section class="a-section a-tone-paper act-courts" aria-labelledby="courts-title">
                 <div class="a-wrap a-grid act-courts__grid">
                     <div class="a-col act-courts__text">
-                        <p v-reveal class="a-label">{{ t('activities.tennis_club') }}</p>
                         <Heading id="courts-title" :text="t('activities.courts_title')" class="act-courts__title" />
-                        <p v-reveal class="a-lead act-courts__lead">{{ t('activities.courts_desc') }}</p>
+                        <p v-reveal class="a-lead act-courts__lead">{{ ml(copy.courts) }}</p>
                         <p v-reveal="80" class="a-muted">{{ t('activities.courts_desc2') }}</p>
                         <div v-reveal="200" class="act-courts__hours">
                             <Hours :items="courtHours" />
@@ -363,7 +393,7 @@ const L = computed(() => ({
                 <div class="a-wrap">
                     <ul v-reveal:stagger class="act-ledger" :aria-label="t('activities.courts_title')">
                         <li v-for="(court, i) in courtList" :key="i" class="act-ledger__item">
-                            <span class="a-num act-ledger__n" aria-hidden="true">{{ court.n ? indexLabel(court.n) : '—' }}</span>
+                            <span class="a-num act-ledger__n" aria-hidden="true">{{ court.n || '—' }}</span>
                             <span class="act-ledger__label"><span v-if="court.n" class="a-sr">{{ court.n }} </span>{{ court.label }}</span>
                         </li>
                     </ul>
@@ -378,7 +408,7 @@ const L = computed(() => ({
                     </div>
                     <div class="a-col act-pitch__text">
                         <span class="act-pitch__rule" aria-hidden="true"></span>
-                        <p v-reveal class="a-h3 act-pitch__quote">{{ t('activities.courts_desc3') }}</p>
+                        <p v-reveal class="a-h3 act-pitch__quote">{{ ml(copy.afterGame) }}</p>
                         <div v-reveal="120"><TextLink href="/tennis-restaurant">{{ t('nav.tennis_restaurant') }}</TextLink></div>
                     </div>
                 </div>
@@ -392,10 +422,8 @@ const L = computed(() => ({
                         <ImageFrame class="act-fit__inset" src="img/activities/Fitness2-440x550.webp" :alt="t('activities.cardio_equipment')" ratio="4/5" sizes="(min-width: 900px) 18vw, 50vw" />
                     </div>
                     <div class="a-col act-fit__text">
-                        <p v-reveal class="a-label">{{ t('activities.premium_fitness') }}</p>
                         <Heading id="fit-title" :text="t('activities.fitness_title')" class="act-fit__title" />
-                        <p v-reveal class="a-lead">{{ t('activities.fitness_desc') }}</p>
-                        <p v-reveal="80" class="a-muted">{{ t('activities.fitness_desc2') }}</p>
+                        <p v-reveal class="a-lead">{{ ml(copy.fitness) }}</p>
                         <div v-reveal="160" class="act-fit__hours"><Hours :items="fitnessHours" /></div>
                     </div>
                 </div>
@@ -405,12 +433,10 @@ const L = computed(() => ({
             <section class="a-section a-tone-cypress act-feat" aria-labelledby="feat-title">
                 <div class="a-wrap a-grid act-feat__grid">
                     <div class="a-col act-feat__head">
-                        <p v-reveal class="a-label">{{ t('activities.what_we_offer') }}</p>
-                        <Heading id="feat-title" :text="t('activities.our_facilities')" class="act-feat__title" />
+                        <Heading id="feat-title" :text="ml(copy.fitnessList)" class="act-feat__title" />
                     </div>
                     <ol v-reveal:stagger class="a-col act-feat__list">
-                        <li v-for="(key, i) in sportFeatures" :key="key">
-                            <span class="a-index">{{ indexLabel(i + 1) }}</span>
+                        <li v-for="key in sportFeatures" :key="key">
                             <span class="act-feat__name">{{ t(`activities.${key}`) }}</span>
                         </li>
                     </ol>
@@ -418,22 +444,21 @@ const L = computed(() => ({
             </section>
 
             <!-- Gym, a quiet triptych -->
-            <section class="a-section a-section--tight a-tone-paper act-gym" :aria-label="t('activities.fitness_title')">
+            <section class="a-section a-section--tight a-tone-stone act-gym" :aria-label="t('activities.fitness_title')">
                 <Rail class="act-gym__rail" :label="t('activities.fitness_title')">
-                    <li v-for="(image, i) in gym" :key="image.src">
+                    <li v-for="image in gym" :key="image.src">
                         <ImageFrame :src="image.src" :alt="image.alt" ratio="4/5" sizes="(min-width: 900px) 30vw, 78vw">
-                            <template #caption><span class="a-index">{{ indexLabel(i + 1) }}</span> <span class="a-label">{{ image.alt }}</span></template>
+                            <template #caption><span class="a-label">{{ image.alt }}</span></template>
                         </ImageFrame>
                     </li>
                 </Rail>
             </section>
 
             <!-- Court booking -->
-            <section id="book-court" class="a-section a-tone-stone act-book" aria-labelledby="book-title">
+            <section id="book-court" class="a-section a-tone-paper act-book" aria-labelledby="book-title">
                 <div class="a-wrap a-grid act-book__grid">
                     <div class="a-col act-book__intro">
                         <div class="act-book__sticky">
-                            <p v-reveal class="a-label">{{ t('activities.tennis_club') }}</p>
                             <Heading id="book-title" :text="t('activities.book_court')" class="act-book__title" />
                             <p v-reveal="80" class="a-muted act-book__desc">{{ t('activities.book_court_desc') }}</p>
                             <div v-reveal="140" class="act-book__hours"><Hours :items="courtHours" /></div>
@@ -454,12 +479,11 @@ const L = computed(() => ({
 
                             <!-- 01 Court -->
                             <fieldset class="a-fieldset act-step">
-                                <legend class="a-label a-label--fg act-step__legend"><span class="a-index">01</span> {{ t('activities.court_type') }}</legend>
+                                <legend class="a-label a-label--fg act-step__legend">{{ t('activities.court_type') }}</legend>
 
                                 <div class="act-choices act-choices--types" role="radiogroup" :aria-label="t('activities.court_type')">
-                                    <label v-for="(type, i) in courtTypes" :key="type.value" class="act-choice act-choice--type" :class="{ 'is-on': form.court_type === type.value }">
+                                    <label v-for="type in courtTypes" :key="type.value" class="act-choice act-choice--type" :class="{ 'is-on': form.court_type === type.value }">
                                         <input v-model="form.court_type" class="a-sr" type="radio" name="court_type" :value="type.value" required>
-                                        <span class="a-index">{{ indexLabel(i + 1) }}</span>
                                         <span class="act-choice__name">{{ type.label }}</span>
                                     </label>
                                 </div>
@@ -499,7 +523,7 @@ const L = computed(() => ({
 
                             <!-- 02 Date & time -->
                             <fieldset class="a-fieldset act-step">
-                                <legend class="a-label a-label--fg act-step__legend"><span class="a-index">02</span> {{ L.dateTime }}</legend>
+                                <legend class="a-label a-label--fg act-step__legend">{{ L.dateTime }}</legend>
 
                                 <div class="a-field act-date">
                                     <DateField id="court-booking_date" v-model="form.booking_date" :label="`${t('activities.date')} *`" :min="todayISO()" required :invalid="!!err('booking_date')" :describedby="err('booking_date') ? 'court-booking_date-error' : null" />
@@ -571,7 +595,7 @@ const L = computed(() => ({
 
                             <!-- 03 Details -->
                             <fieldset class="a-fieldset act-step">
-                                <legend class="a-label a-label--fg act-step__legend"><span class="a-index">03</span> {{ L.details }}</legend>
+                                <legend class="a-label a-label--fg act-step__legend">{{ L.details }}</legend>
                                 <div class="a-form a-form--2">
                                     <Field id="court-name" :label="`${t('activities.your_name')} *`" :error="err('name')">
                                         <input id="court-name" v-model="form.name" class="a-input" type="text" autocomplete="name" required v-bind="aria('name')">
@@ -603,24 +627,6 @@ const L = computed(() => ({
                     </div>
                 </div>
             </section>
-
-            <!-- Come visit -->
-            <section class="act-band" aria-labelledby="visit-title">
-                <div class="act-band__media a-parallax" aria-hidden="true">
-                    <div class="a-frame__layer">
-                        <img v-defer v-bind="ctaImage" alt="" loading="lazy" decoding="async" width="1920" height="739">
-                    </div>
-                </div>
-                <div class="a-wrap act-band__content">
-                    <p v-reveal class="a-label act-band__label">{{ t('activities.hero_subtitle') }}</p>
-                    <Heading id="visit-title" :text="t('activities.come_visit')" size="h1" />
-                    <p v-reveal="160" class="a-lead act-band__lead">{{ t('activities.spend_quality_time') }}</p>
-                    <div v-reveal="240" class="act-band__actions">
-                        <a href="#book-court" class="a-btn a-btn--light">{{ t('activities.book_court') }} <Icon name="arrow" /></a>
-                        <ALink href="/contacts" class="a-link">{{ t('nav.contact') }} <Icon name="arrow" /></ALink>
-                    </div>
-                </div>
-            </section>
         </div>
 
         <!-- ============================== SPA ============================== -->
@@ -629,13 +635,12 @@ const L = computed(() => ({
             <section class="a-section a-tone-paper act-spa" aria-labelledby="spa-title">
                 <div class="a-wrap a-grid act-spa__grid">
                     <div class="a-col act-spa__text">
-                        <p v-reveal class="a-label">{{ spaWellness }}</p>
-                        <Heading id="spa-title" :text="t('activities.spa_title')" class="act-spa__title" />
-                        <p v-reveal class="a-lead">{{ t('activities.spa_intro') }}</p>
+                        <Heading id="spa-title" :text="ml(copy.spaTitle)" class="act-spa__title" />
+                        <p v-reveal class="a-lead">{{ ml(copy.spaLead) }}</p>
                         <div v-reveal="140" class="act-spa__hours"><Hours :items="spaHours" /></div>
                     </div>
                     <div class="a-col act-spa__media">
-                        <ImageFrame src="img/spa/26991eb2-5b77-4586-8283-1e6d42e61df8-scaled.webp" :alt="spaWellness" ratio="4/5" position="62% 50%" sizes="(min-width: 900px) 42vw, 100vw" parallax />
+                        <ImageFrame src="img/library/spa-pool-cascade.webp" :alt="spaWellness" ratio="4/5" position="62% 50%" sizes="(min-width: 900px) 42vw, 100vw" parallax />
                         <ImageFrame class="act-spa__inset" src="img/spa/spa_2.webp" :alt="t('activities.hammam')" ratio="1/1" sizes="(min-width: 900px) 18vw, 50vw" />
                     </div>
                 </div>
@@ -644,11 +649,10 @@ const L = computed(() => ({
             <!-- Treatments -->
             <section class="a-section a-tone-stone act-treat" aria-labelledby="treat-title">
                 <div class="a-wrap">
-                    <SectionHead :label="t('activities.our_services')" :title="t('activities.spa_services_title')" heading-id="treat-title" />
+                    <SectionHead :title="t('activities.spa_services_title')" heading-id="treat-title" />
                     <div class="a-grid act-treat__list">
                         <article v-for="(service, i) in spaServices" :key="service.title" class="a-col act-treat__item" :aria-labelledby="`treat-${i}`">
-                            <ImageFrame :src="service.image" :alt="service.title" ratio="4/5" :position="service.position" sizes="(min-width: 900px) 30vw, 100vw" />
-                            <p class="a-index">{{ indexLabel(i + 1) }}</p>
+                            <ImageFrame class="act-treat__img" :src="service.image" :alt="service.title" ratio="3/2" :position="service.position" sizes="(min-width: 900px) 400px, 100vw" />
                             <h3 :id="`treat-${i}`" class="a-h3">{{ service.title }}</h3>
                             <p class="a-muted">{{ service.text }}</p>
                         </article>
@@ -669,11 +673,10 @@ const L = computed(() => ({
             <section class="a-section a-tone-cypress act-spa-cta" aria-labelledby="spa-cta-title">
                 <div class="a-wrap a-grid act-spa-cta__grid">
                     <div class="a-col act-spa-cta__head">
-                        <p v-reveal class="a-label">{{ spaWellness }}</p>
-                        <Heading id="spa-cta-title" :text="t('activities.spa_cta_title')" size="h1" class="act-spa-cta__title" />
+                        <Heading id="spa-cta-title" :text="ml(copy.spaBook)" size="h1" class="act-spa-cta__title" />
                     </div>
                     <div class="a-col act-spa-cta__body">
-                        <p v-reveal class="a-lead">{{ t('activities.spa_cta_desc') }}</p>
+                        <p v-reveal class="a-lead">{{ ml(copy.spaBookText) }}</p>
                         <div v-reveal="120" class="act-spa-cta__actions">
                             <ALink href="/contacts" class="a-btn a-btn--solid">{{ t('activities.book_appointment') }} <Icon name="arrow" /></ALink>
                         </div>
@@ -714,7 +717,6 @@ const L = computed(() => ({
 }
 .act-hero__half.is-sport .act-hero__cap { top: calc(var(--a-header-h) + 14px); }
 .act-hero__half.is-spa .act-hero__cap { bottom: calc(24px + var(--a-switcher, 0px)); }
-.act-hero__idx { color: var(--a-bronze-light); }
 .act-hero__name { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.75rem); line-height: 1; }
 .act-hero__desc { grid-column: 2; color: rgba(245, 241, 234, .86); }
 .act-hero__title {
@@ -822,7 +824,7 @@ const L = computed(() => ({
 .act-fit__hours { margin-top: 16px; }
 @media (min-width: 900px) {
     .act-fit__media { grid-column: 1 / span 6; padding-bottom: 12%; }
-    .act-fit__media > :first-child { width: 72%; }
+    .act-fit__media > :first-child { width: 72%; max-width: 420px; }
     .act-fit__inset { position: absolute; right: 0; bottom: 0; width: 44%; margin: 0; border-width: 12px; }
     .act-fit__text { grid-column: 8 / span 5; }
 }
@@ -923,16 +925,6 @@ const L = computed(() => ({
 .act-submit__total .a-num { font-size: 1.5rem; }
 
 /* ---------------- Come visit band ---------------- */
-.act-band { position: relative; isolation: isolate; overflow: hidden; min-height: 480px; height: 68vh; height: 68svh; display: flex; align-items: flex-end; color: var(--a-paper); background: var(--a-cypress); }
-.act-band__media { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
-.act-band__media img { width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; }
-.act-band::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(18, 17, 14, .7), rgba(18, 17, 14, .1) 70%); }
-@media (min-width: 900px) { .act-band { height: 82vh; height: 82svh; min-height: 560px; } }
-.act-band__content { display: grid; gap: 20px; justify-items: start; padding-bottom: clamp(48px, 6vw, 112px); }
-.act-band__label { color: rgba(245, 241, 234, .85); }
-.act-band__lead { max-width: 24em; color: rgba(245, 241, 234, .9); }
-.act-band__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; margin-top: 12px; }
-.act-band .a-link { color: var(--a-paper); }
 
 /* ---------------- Spa ---------------- */
 .act-spa__grid { row-gap: 56px; }
@@ -949,7 +941,7 @@ const L = computed(() => ({
 
 .act-treat__list { row-gap: 64px; margin-top: clamp(48px, 5vw, 88px); }
 .act-treat__item { display: grid; gap: 14px; align-content: start; }
-.act-treat__item .a-index { margin-top: 10px; }
+.act-treat__img { max-width: 400px; }
 @media (min-width: 900px) {
     .act-treat__item { grid-column: span 4; }
     .act-treat__item:nth-child(2) { margin-top: clamp(48px, 6vw, 112px); }

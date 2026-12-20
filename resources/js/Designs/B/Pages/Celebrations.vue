@@ -3,18 +3,16 @@ import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import Honeypot from '@/Components/Frontend/Honeypot.vue';
 import Layout from '../Layout.vue';
-import { useB, pad } from '../composables/useB';
+import { useB } from '../composables/useB';
 import { vReveal, vCount } from '../directives';
 import PageHero from '../Components/PageHero.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import RevealText from '../Components/RevealText.vue';
-import Marquee from '../Components/Marquee.vue';
 import VenueGallery from '../Components/VenueGallery.vue';
 import EnquiryBand from '../Components/EnquiryBand.vue';
 import Field from '../Components/Field.vue';
 import Btn from '../Components/Btn.vue';
 import Icon from '../Components/Icon.vue';
-import SunMark from '../Components/SunMark.vue';
 
 defineProps({
     seo: { type: Object, default: () => ({}) },
@@ -65,11 +63,6 @@ const included = computed(() => [
     { key: 'candles', glyph: '<path d="M7.6 21v-9.6h3.2V21M13.2 21V8.4h3.2V21M5.5 21h13"/><path d="M9.2 9.6c-.8-.8-.8-1.7 0-2.7.8 1 .8 1.9 0 2.7zM14.8 6.6c-.8-.8-.8-1.7 0-2.7.8 1 .8 1.9 0 2.7z"/>' },
 ]);
 
-const reasons = computed(() => [
-    { title: c('elegant_spaces'), text: c('elegant_spaces_desc') },
-    { title: c('expert_team'), text: c('expert_team_desc') },
-    { title: c('custom_packages'), text: c('custom_packages_desc') },
-]);
 
 const gallery = computed(() => [
     'celebrations/svadba-1-400x340.jpg',
@@ -82,7 +75,26 @@ const gallery = computed(() => [
     'celebrations/IMG_9336-400x340.jpeg',
 ].map((file, i) => ({ src: `img/${file}`, alt: `${ml({ en: 'Celebration', mk: 'Прослава', sr: 'Proslava', tr: 'Kutlama', sq: 'Festim' })} ${i + 1}` })));
 
-const marquee = computed(() => eventTypes.slice(0, 4).map((type) => c(type.key)));
+const C = computed(() => ({
+    lead: ml({
+        en: 'Weddings, anniversaries and family celebrations for up to 750 guests.',
+        mk: 'Свадби, годишнини и семејни прослави за до 750 гости.',
+        sr: 'Venčanja, godišnjice i porodične proslave za do 750 gostiju.',
+        tr: '750 misafire kadar düğün, yıl dönümü ve aile kutlamaları.',
+        sq: 'Dasma, përvjetore dhe festa familjare deri në 750 të ftuar.',
+    }),
+    statement: ml({ en: 'A banquet hall that seats 750.', mk: 'Банкет сала за 750 гости.', sr: 'Banket sala za 750 gostiju.', tr: '750 kişilik bir ziyafet salonu.', sq: 'Një sallë banketi për 750 të ftuar.' }),
+    intro: ml({
+        en: 'Weddings, anniversaries, birthdays and corporate dinners, prepared by the hotel’s own kitchen and banquet team.',
+        mk: 'Свадби, годишнини, родендени и корпоративни вечери, подготвени од кујната и банкет тимот на хотелот.',
+        sr: 'Venčanja, godišnjice, rođendani i korporativne večere, koje pripremaju kuhinja i banket tim hotela.',
+        tr: 'Düğünler, yıl dönümleri, doğum günleri ve kurumsal yemekler; otelin kendi mutfağı ve ziyafet ekibi tarafından hazırlanır.',
+        sq: 'Dasma, përvjetore, ditëlindje dhe darka korporative, të përgatitura nga kuzhina dhe ekipi i banketeve të hotelit.',
+    }),
+    included: ml({ en: 'Included in every wedding package', mk: 'Вклучено во секој свадбен пакет', sr: 'Uključeno u svaki svadbeni paket', tr: 'Her düğün paketine dahil', sq: 'Të përfshira në çdo paketë dasme' }),
+    gallery: ml({ en: 'Gallery', mk: 'Галерија', sr: 'Galerija', tr: 'Galeri', sq: 'Galeria' }),
+    orCall: ml({ en: 'or call', mk: 'или јавете се на', sr: 'ili pozovite', tr: 'veya arayın', sq: 'ose telefononi' }),
+}));
 const salesEmail = computed(() => site.value.contact?.email_sales || site.value.contact?.email || '');
 const required = computed(() => ml({ en: '* required', mk: '* задолжително', sr: '* obavezno', tr: '* zorunlu', sq: '* e detyrueshme' }));
 </script>
@@ -103,50 +115,38 @@ const required = computed(() => ml({ en: '* required', mk: '* задолжите
             :alt="ml({ en: 'Celebrations', mk: 'Прослави', sr: 'Proslave', tr: 'Kutlamalar', sq: 'Festime' })"
             pos="50% 60%"
             pos-mobile="55% 60%"
+            :eyebrow="site.site_name || ''"
             :title="c('hero_title')"
-            :eyebrow="c('unforgettable_moments')"
+            :lead="C.lead"
             size="tall"
-            max="11.5rem"
-            :min-chars-wide="14"
         >
-            <template #top>(07) <span class="b-ce-hero-sub">&nbsp;{{ c('hero_subtitle') }}</span></template>
-            <template #meta><span class="b-chip b-chip--sun">750 · {{ c('guests') }}</span></template>
-            <div class="b-feature__actions">
-                <Btn href="#contact-form" :label="c('plan_your_event')" icon="arrow-down" />
-                <Btn v-if="site.contact?.phone_href" :href="site.contact.phone_href" variant="ghost" icon="phone" :label="L.call" :aria-label="`${L.call}: ${site.contact.phone}`" class="b-ce-hero-call" />
+            <div class="b-hero__actions">
+                <Btn href="#contact-form" size="lg" :label="c('plan_your_event')" icon="arrow-down" />
+                <a v-if="site.contact?.phone_href" :href="site.contact.phone_href" class="b-textlink">{{ C.orCall }}&nbsp;<span>{{ site.contact.phone }}</span></a>
             </div>
         </PageHero>
 
-        <!-- ============ 01 · INTRO + 750 ============ -->
-        <section class="b-section b-section--after-hero b-tone-night b-ce-intro">
+        <!-- ============ INTRO + 750 ============ -->
+        <section class="b-section b-tone-night b-ce-intro">
             <div class="b-wrap b-grid">
                 <div class="b-ce-intro__text">
-                    <p class="b-head__top b-label"><span class="b-head__index">(01)</span><span>{{ c('unforgettable_moments') }}</span></p>
-                    <RevealText tag="h2" class="b-h2" :text="c('leading_venue')" />
-                    <p v-reveal class="b-ce-intro__lead">{{ c('intro_text') }}</p>
+                    <RevealText tag="h2" class="b-h2" :text="C.statement" />
+                    <p v-reveal class="b-ce-intro__lead">{{ C.intro }}</p>
                 </div>
                 <div class="b-ce-intro__num" aria-hidden="true">
-                    <div class="b-sd-grow b-ce-750">
-                        <SunMark class="b-ce-750__sun b-sun-spin" />
-                        <span v-count="750" class="b-ce-750__value">750</span>
-                    </div>
-                    <p class="b-label b-ce-750__label"><span class="b-dot"></span>{{ c('guests') }} · {{ c('page_title') }}</p>
+                    <span v-count="750" class="b-ce-750__value">750</span>
+                    <p class="b-ce-750__label">{{ c('guests') }}</p>
                 </div>
             </div>
         </section>
 
-        <div class="b-ce-band">
-            <Marquee :items="marquee" tone="sun" tilt />
-        </div>
-
         <!-- ============ 02 · WHAT'S INCLUDED (programme) ============ -->
         <section class="b-section b-tone-bone b-ce-inc" style="padding-top: clamp(56px, 7vw, 110px)">
             <div class="b-wrap">
-                <SectionHead index="02" :eyebrow="c('whats_included')" :title="c('wedding_packages')" />
+                <SectionHead :title="C.included" />
                 <ol class="b-ce-prog">
                     <li v-for="(item, i) in included" :key="item.key" v-reveal class="b-ce-prog__item" :style="{ '--d': i }">
                         <span class="b-ce-prog__node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" v-html="item.glyph"></svg></span>
-                        <span class="b-index">{{ pad(i + 1) }}</span>
                         <p class="b-ce-prog__text">{{ c(item.key) }}</p>
                     </li>
                 </ol>
@@ -156,29 +156,13 @@ const required = computed(() => ml({ en: '* required', mk: '* задолжите
         <!-- ============ 03 · GALLERY ============ -->
         <section class="b-section b-tone-night">
             <div class="b-wrap">
-                <SectionHead index="03" :eyebrow="c('our_gallery')" :title="c('gallery_title')">
-                    <template #aside><span class="b-label b-muted">{{ pad(gallery.length) }} {{ L.photos }}</span></template>
-                </SectionHead>
+                <SectionHead :title="C.gallery" />
             </div>
-            <VenueGallery :images="gallery" layout="rail" :label="c('gallery_title')" sizes="(min-width: 1024px) 340px, 76vw" />
-        </section>
-
-        <!-- ============ 04 · WHY US ============ -->
-        <section class="b-section b-tone-bone">
-            <div class="b-wrap">
-                <SectionHead index="04" :eyebrow="c('why_choose_us')" :title="c('perfect_venue')" />
-                <ol class="b-ce-why">
-                    <li v-for="(r, i) in reasons" :key="i" v-reveal class="b-ce-why__item" :style="{ '--d': i }">
-                        <span class="b-ce-why__num" aria-hidden="true">{{ pad(i + 1) }}</span>
-                        <h3 class="b-ce-why__title">{{ r.title }}</h3>
-                        <p class="b-ce-why__text">{{ r.text }}</p>
-                    </li>
-                </ol>
-            </div>
+            <VenueGallery :images="gallery" layout="rail" :label="C.gallery" sizes="(min-width: 1024px) 340px, 76vw" />
         </section>
 
         <!-- ============ 05 · ENQUIRY ============ -->
-        <EnquiryBand id="contact-form" index="05" :eyebrow="c('get_in_touch')" :title="c('plan_your_event')" :text="c('form_intro')">
+        <EnquiryBand id="contact-form" :title="c('plan_your_event')" :text="c('form_intro')">
             <template #aside>
                 <div class="b-enq__lines">
                     <a v-if="site.contact?.phone_href" :href="site.contact.phone_href"><span class="b-label">{{ t('contact.phone') }}</span><span>{{ site.contact.phone }}</span></a>
@@ -237,26 +221,25 @@ const required = computed(() => ml({ en: '* required', mk: '* задолжите
     display: block;
     text-align: right;
     font-family: var(--b-font-display);
-    font-size: min(41cqi, 24rem);
-    font-weight: 800;
-    line-height: 0.78;
+    font-size: min(36cqi, 16rem);
+    font-weight: 300;
+    line-height: 0.8;
     letter-spacing: -0.07em;
-    color: var(--b-sun);
+    color: var(--b-bone);
     font-variant-numeric: tabular-nums;
 }
 .b-ce-750__sun { position: absolute; z-index: 0; left: 0; top: -30%; width: 38%; color: var(--b-bone); opacity: 0.08; }
-.b-ce-750__label { display: flex; align-items: center; justify-content: flex-end; gap: 10px; color: var(--b-fg-muted); }
+.b-ce-750__label { text-align: right; color: var(--b-fg-muted); font-size: 1rem; }
 @media (min-width: 1024px) {
     .b-ce-intro__text { grid-column: 1 / span 6; }
     .b-ce-intro__num { grid-column: 7 / -1; }
 }
 
-.b-ce-band { position: relative; background: linear-gradient(var(--b-night) 50%, var(--b-bone) 50%); overflow-x: clip; }
 
 /* Programme (included services) */
 .b-ce-prog { position: relative; display: grid; gap: 0; }
 .b-ce-prog::before { content: ''; position: absolute; left: 28px; top: 28px; bottom: 28px; width: 1px; background: var(--b-line-strong); }
-.b-ce-prog__item { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: 'node idx' 'node text'; column-gap: 20px; row-gap: 6px; padding: 14px 0 22px; }
+.b-ce-prog__item { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: 'node text' 'node text'; column-gap: 20px; row-gap: 6px; padding: 14px 0 22px; }
 .b-ce-prog__node {
     grid-area: node;
     position: relative;
@@ -277,7 +260,7 @@ const required = computed(() => ml({ en: '* required', mk: '* задолжите
 @media (min-width: 1024px) {
     .b-ce-prog { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); }
     .b-ce-prog::before { left: 0; right: 0; top: 40px; bottom: auto; width: auto; height: 1px; }
-    .b-ce-prog__item { grid-template-columns: none; grid-template-areas: 'node' 'idx' 'text'; row-gap: 18px; padding: 12px 0 0; align-content: start; }
+    .b-ce-prog__item { grid-template-columns: none; grid-template-areas: 'node' 'text'; row-gap: 22px; padding: 12px 0 0; align-content: start; }
     .b-ce-prog__node { width: clamp(56px, 4.6vw, 72px); height: clamp(56px, 4.6vw, 72px); }
     .b-ce-prog__item .b-index { margin-top: 10px; }
 }

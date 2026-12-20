@@ -25,6 +25,8 @@ const { ml, page, site, onlineBooking, comingSoon, L } = useB();
 
 // Texts (same as classic Pages/Booking.vue)
 const T = computed(() => ({
+    bookWithReception: ml({ en: 'Book with reception', mk: 'Резервирајте преку рецепција', sr: 'Rezervišite preko recepcije', tr: 'Resepsiyondan rezervasyon', sq: 'Rezervoni përmes recepsionit' }),
+    offLead: ml({ en: 'Call or write to us and our team will arrange your stay.', mk: 'Јавете ни се или пишете ни и нашиот тим ќе го организира вашиот престој.', sr: 'Pozovite nas ili nam pišite i naš tim će organizovati vaš boravak.', tr: 'Bizi arayın veya yazın, ekibimiz konaklamanızı ayarlasın.', sq: 'Na telefononi ose na shkruani dhe ekipi ynë do ta organizojë qëndrimin tuaj.' }),
     hotelName: ml({ en: 'Alexandar Palace Hotel', mk: 'Александар Палас Хотел', sr: 'Hotel Alexandar Palace', tr: 'Alexandar Palace Otel', sq: 'Hoteli Alexandar Palace' }),
     requestReservation: ml({ en: 'Request a Reservation', mk: 'Барање за резервација', sr: 'Zahtev za rezervaciju', tr: 'Rezervasyon Talebi', sq: 'Kërkesë për Rezervim' }),
     heroSubtitle: ml({ en: 'We will review your request and reply as soon as possible.', mk: 'Ќе го разгледаме вашето барање и ќе одговориме што е можно поскоро.', sr: 'Razmotrićemo vaš zahtev i odgovoriti u najkraćem mogućem roku.', tr: 'Talebinizi inceleyip en kısa sürede yanıt vereceğiz.', sq: 'Do ta shqyrtojmë kërkesën tuaj dhe do të përgjigjemi sa më shpejt të jetë e mundur.' }),
@@ -144,23 +146,18 @@ const success = computed(() => onlineBooking.value && page.props.flash?.success)
     >
         <PageHero
             :img="heroImg"
-            :alt="ml({ en: 'Reservation', mk: 'Резервација', sr: 'Rezervacija', tr: 'Rezervasyon', sq: 'Rezervim' })"
-            :title="onlineBooking ? T.requestReservation : comingSoon.title"
+            :alt="selectedRoom?.name || T.hotelName"
+            :title="onlineBooking ? T.requestReservation : T.bookWithReception"
             :eyebrow="T.hotelName"
-            :lead="onlineBooking ? T.heroSubtitle : comingSoon.text"
+            :lead="onlineBooking ? T.heroSubtitle : T.offLead"
             size="short"
-            max="9rem"
-            :min-chars-wide="12"
-        >
-            <template #meta><span v-if="site.hotel?.checkin_time">{{ T.checkIn }} {{ site.hotel.checkin_time }} · {{ T.checkOut }} {{ site.hotel.checkout_time }}</span></template>
-        </PageHero>
+        />
 
         <!-- Online booking off: call / write -->
         <section v-if="!onlineBooking" class="b-section b-section--after-hero b-tone-night">
             <div class="b-wrap">
                 <div class="b-bk-off">
                     <div class="b-bk-off__intro">
-                        <p class="b-label b-muted"><span class="b-dot b-dot--pulse"></span>&nbsp; {{ T.hotelName }}</p>
                         <h2 class="b-h2">{{ comingSoon.title }}</h2>
                         <p class="b-lead b-soft">{{ comingSoon.text }}</p>
                         <div class="b-feature__actions">
@@ -204,7 +201,7 @@ const success = computed(() => onlineBooking.value && page.props.flash?.success)
                             <Frame :src="selectedRoom.featured_image" :alt="selectedRoom.name" ratio="16 / 10" sizes="(min-width: 1024px) 30vw, 100vw" round />
                             <div>
                                 <h3 class="b-h3">{{ selectedRoom.name }}</h3>
-                                <p class="b-label" style="margin-top: 8px"><span class="b-chip b-chip--sun">{{ T.fromPerNight }} €{{ formatPrice(effectivePrice(selectedRoom)) }}</span> &nbsp;{{ T.perNight }}</p>
+                                <p class="b-muted" style="margin-top: 8px">{{ T.fromPerNight }} €{{ formatPrice(effectivePrice(selectedRoom)) }} {{ T.perNight }}</p>
                             </div>
                         </template>
                         <p v-else class="b-h3 b-muted">{{ T.selectRoom }}</p>
@@ -219,14 +216,14 @@ const success = computed(() => onlineBooking.value && page.props.flash?.success)
                 </aside>
 
                 <div class="b-bk__form">
-                    <p class="b-label b-muted"><span class="b-index">(01)</span>&nbsp; {{ T.reservationDetails }}</p>
+                    <p class="b-kicker">{{ T.reservationDetails }}</p>
                     <h2 class="b-h2" style="margin: 16px 0 clamp(36px, 5vw, 64px)">{{ T.planYourStay }}</h2>
 
                     <form class="b-form" novalidate @submit.prevent="submit">
                         <Honeypot v-model="form.website" />
 
                         <fieldset class="b-fieldset">
-                            <legend class="b-fieldset__legend"><span class="b-index">01</span>{{ T.stay }}</legend>
+                            <legend class="b-fieldset__legend">{{ T.stay }}</legend>
                             <Field id="room_id" :label="T.roomOrSuite" :error="form.errors.room_id" v-slot="f">
                                 <select id="room_id" v-model="form.room_id" class="b-input" required v-bind="f.attrs">
                                     <option value="" disabled>{{ T.selectRoom }}</option>
@@ -251,7 +248,7 @@ const success = computed(() => onlineBooking.value && page.props.flash?.success)
                         </fieldset>
 
                         <fieldset class="b-fieldset">
-                            <legend class="b-fieldset__legend"><span class="b-index">02</span>{{ L.guests }}</legend>
+                            <legend class="b-fieldset__legend">{{ L.guests }}</legend>
                             <div class="b-form__row b-form__row--2">
                                 <Field id="adults" :label="T.adults" :error="form.errors.adults" v-slot="f">
                                     <input id="adults" v-model.number="form.adults" type="number" min="1" :max="maxGuests" inputmode="numeric" class="b-input" required v-bind="f.attrs" :aria-invalid="guestsExceedMax || form.errors.adults ? 'true' : undefined">
@@ -273,7 +270,7 @@ const success = computed(() => onlineBooking.value && page.props.flash?.success)
                         </fieldset>
 
                         <fieldset class="b-fieldset">
-                            <legend class="b-fieldset__legend"><span class="b-index">03</span>{{ T.contactDetails }}</legend>
+                            <legend class="b-fieldset__legend">{{ T.contactDetails }}</legend>
                             <div class="b-form__row b-form__row--2">
                                 <Field id="name" :label="T.firstName" :error="form.errors.name" v-slot="f">
                                     <input id="name" v-model="form.name" type="text" autocomplete="given-name" class="b-input" required v-bind="f.attrs">

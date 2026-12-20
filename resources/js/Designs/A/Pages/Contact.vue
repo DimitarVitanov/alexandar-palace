@@ -92,14 +92,15 @@ const further = computed(() => [
         :canonical="seo?.canonical"
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
+        :hide-booking-section="true"
     >
         <PageHero
-            src="img/about-us-modified.webp"
-            alt="Hotel Aleksandar Palace"
-            :label="hero?.subtitle || t('contact.hero_subtitle')"
-            :title="hero?.title || t('contact.hero_title')"
+            src="img/library/hotel-twilight.webp"
+            :alt="ml({ en: 'The hotel at dusk, its facade lit against a violet sky', mk: 'Хотелот во самрак, со осветлена фасада под виолетово небо', sr: 'Hotel u sumrak, osvetljene fasade pod ljubičastim nebom', tr: 'Alacakaranlıkta otel, mor gökyüzü altında ışıklı cephesiyle', sq: 'Hoteli në muzg, me fasadën e ndriçuar nën qiellin vjollcë' })"
+            :label="t('nav.contact')"
+            :title="ml({ en: 'We are here, day and night.', mk: 'Тука сме, дење и ноќе.', sr: 'Tu smo, danju i noću.', tr: 'Gece gündüz buradayız.', sq: 'Jemi këtu, ditë e natë.' })"
             size="medium"
-            position="80% 80%"
+            position="42% 58%"
         />
 
         <!-- Details + form -->
@@ -139,8 +140,7 @@ const further = computed(() => [
                 </div>
 
                 <div class="a-col contact-form-col">
-                    <p class="a-label">{{ hero?.subtitle || t('contact.hero_subtitle') }}</p>
-                    <Heading id="touch-title" :text="t('contact.get_in_touch')" class="contact-form-col__title" />
+                    <Heading id="touch-title" :text="ml({ en: 'Write to us', mk: 'Пишете ни', sr: 'Pišite nam', tr: 'Bize yazın', sq: 'Na shkruani' })" class="contact-form-col__title" />
 
                     <Notice v-if="showSuccess" tone="success" class="contact-success">{{ successMessage }}</Notice>
 

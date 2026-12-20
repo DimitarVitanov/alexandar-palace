@@ -1,19 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import Layout from '../Layout.vue';
-import { useB } from '../composables/useB';
+import { useHero } from '@/composables/useResponsiveImage';
+import { useB, asset, longestWord } from '../composables/useB';
 import { vReveal } from '../directives';
 import { fmtMinutes, parseRange, parseTime, useSkopjeClock } from '../composables/hours';
-import PageHero from '../Components/PageHero.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import RevealText from '../Components/RevealText.vue';
-import Marquee from '../Components/Marquee.vue';
 import BentoTile from '../Components/BentoTile.vue';
-import RingBadge from '../Components/RingBadge.vue';
-import OpenNow from '../Components/OpenNow.vue';
 import Btn from '../Components/Btn.vue';
 import Icon from '../Components/Icon.vue';
-import SunMark from '../Components/SunMark.vue';
 
 const props = defineProps({
     page: Object,
@@ -27,11 +23,30 @@ const { t, ml, site, L } = useB();
 // The À La Carte menu stays hidden (like classic) until the real dishes, photos and prices are in.
 
 const title = computed(() => ml({ en: 'Restaurant À La Carte', mk: 'Ресторан À La Carte', sr: 'Restoran À La Carte', tr: 'À La Carte Restoran', sq: 'Restorant À La Carte' }));
-// Hero lines: the restaurant word, then "À La Carte"
-const heroTitle = computed(() => ml({ en: 'Restaurant<br>À La Carte', mk: 'Ресторан<br>À La Carte', sr: 'Restoran<br>À La Carte', tr: 'À La Carte<br>Restoran', sq: 'Restorant<br>À La Carte' }));
-const lead = computed(() => ml({ en: 'Experience culinary excellence at our award-winning restaurant, where traditional Macedonian flavors meet contemporary cuisine.', mk: 'Доживејте кулинарска извонредност во нашиот награден ресторан, каде традиционалните македонски вкусови се среќаваат со современата кујна.', sr: 'Doživite kulinarsku izvrsnost u našem nagrađivanom restoranu, gde se tradicionalni makedonski ukusi susreću sa savremenom kuhinjom.', tr: 'Geleneksel Makedon lezzetlerinin çağdaş mutfakla buluştuğu ödüllü restoranımızda mutfak mükemmelliğini yaşayın.', sq: 'Përjetoni përsosmërinë kulinare në restorantin tonë të vlerësuar, ku shijet tradicionale maqedonase takohen me kuzhinën bashkëkohore.' }));
-const body = computed(() => ml({ en: 'Our talented chefs craft each dish with passion, using locally sourced ingredients and time-honored recipes passed down through generations. Whether you\'re enjoying a leisurely breakfast, a business lunch, or an intimate dinner, our restaurant offers an unforgettable dining experience.', mk: 'Нашите талентирани готвачи со страст го подготвуваат секое јадење, користејќи локално набавени состојки и рецепти пренесувани низ генерации. Без разлика дали уживате во опуштен појадок, деловен ручек или интимна вечера, нашиот ресторан нуди незаборавно кулинарско искуство.', sr: 'Naši talentovani kuvari sa strašću pripremaju svako jelo, koristeći lokalno nabavljene sastojke i recepte koji se prenose kroz generacije. Bilo da uživate u opuštenom doručku, poslovnom ručku ili intimnoj večeri, naš restoran nudi nezaboravno kulinarsko iskustvo.', tr: 'Yetenekli şeflerimiz, yerel olarak temin edilen malzemeler ve nesillerden nesillere aktarılan tarifler kullanarak her yemeği tutkuyla hazırlar. İster keyifli bir kahvaltının, ister iş yemeğinin, isterse samimi bir akşam yemeğinin tadını çıkarın, restoranımız unutulmaz bir yemek deneyimi sunar.', sq: 'Kuzhinierët tanë të talentuar përgatisin çdo pjatë me pasion, duke përdorur përbërës vendas dhe receta të trashëguara nga breza në breza. Qoftë duke shijuar një mëngjes të qetë, një drekë pune apo një darkë intime, restoranti ynë ofron një përvojë kulinare të paharrueshme.' }));
-const signature = computed(() => ml({ en: 'Enjoy...the Chef', mk: 'Уживајте...со Шефот', sr: 'Uživajte...sa Šefom', tr: 'Afiyet olsun...Şef ile', sq: 'Shijoni...me Shefin' }));
+// Type-led hero; the (stock) photo stays small. It is the server's preloaded hero image.
+const heroImg = useHero();
+const heroAttrs = computed(() => heroImg(asset('img/restaurant/restaurant_hero.webp')));
+const lead = computed(() => ml({
+    en: 'Breakfast, lunch and dinner, from traditional Macedonian dishes to contemporary cuisine.',
+    mk: 'Појадок, ручек и вечера, од традиционални македонски јадења до современа кујна.',
+    sr: 'Doručak, ručak i večera, od tradicionalnih makedonskih jela do savremene kuhinje.',
+    tr: 'Geleneksel Makedon yemeklerinden çağdaş mutfağa; kahvaltı, öğle ve akşam yemeği.',
+    sq: 'Mëngjes, drekë dhe darkë, nga pjatat tradicionale maqedonase te kuzhina bashkëkohore.',
+}));
+const statement = computed(() => ml({
+    en: 'Local ingredients, traditional Macedonian recipes.',
+    mk: 'Локални состојки, традиционални македонски рецепти.',
+    sr: 'Lokalni sastojci, tradicionalni makedonski recepti.',
+    tr: 'Yerel malzemeler, geleneksel Makedon tarifleri.',
+    sq: 'Përbërës vendas, receta tradicionale maqedonase.',
+}));
+const body = computed(() => ml({
+    en: 'Come for breakfast, a business lunch or a long dinner.',
+    mk: 'Дојдете на појадок, деловен ручек или долга вечера.',
+    sr: 'Dođite na doručak, poslovni ručak ili dugu večeru.',
+    tr: 'Kahvaltıya, iş yemeğine ya da uzun bir akşam yemeğine gelin.',
+    sq: 'Ejani për mëngjes, drekë pune ose një darkë të gjatë.',
+}));
 
 const W = computed(() => ({
     breakfast: ml({ en: 'Breakfast', mk: 'Појадок', sr: 'Doručak', tr: 'Kahvaltı', sq: 'Mëngjesi' }),
@@ -85,7 +100,6 @@ const timeline = computed(() => {
     };
 });
 
-const marquee = computed(() => [W.value.breakfast, W.value.lunch, W.value.dinner, 'À la carte']);
 </script>
 
 <template>
@@ -98,51 +112,40 @@ const marquee = computed(() => [W.value.breakfast, W.value.lunch, W.value.dinner
         :schema="seo?.schema"
         :alternateUrls="seo?.alternateUrls"
     >
-        <PageHero
-            image="img/restaurant/restaurant_hero.webp"
-            :alt="title"
-            pos="50% 50%"
-            pos-mobile="74% 50%"
-            :title="heroTitle"
-            eyebrow="Alexandar Palace Hotel"
-            size="tall"
-            max="12rem"
-            :min-chars="10"
-            :min-chars-wide="10"
-        >
-            <template #top>(04) &nbsp;À la carte</template>
-            <template #meta><OpenNow :hours="restaurantHours" glass /></template>
-            <div class="b-feature__actions b-rx-hero-actions">
-                <Btn v-if="phones[0]" :href="phones[0].href" icon="phone" :label="W.reserve" :aria-label="`${W.reserve}: ${phones[0].number}`" />
-                <Btn href="#b-rx-hours" variant="ghost" icon="clock" :label="W.hours" />
+        <!-- ============ HERO (type-led; the photo is secondary) ============ -->
+        <section class="b-thero b-tone-night" aria-labelledby="b-rx-title">
+            <div class="b-wrap b-thero__grid">
+                <div class="b-thero__text">
+                    <p class="b-kicker">{{ site.site_name || 'Alexandar Palace' }}</p>
+                    <h1 id="b-rx-title" class="b-thero__title" :style="{ '--word': longestWord(title) }">{{ title }}</h1>
+                    <p class="b-thero__lead">{{ lead }}</p>
+                    <div class="b-hero__actions">
+                        <Btn v-if="phones[0]" :href="phones[0].href" icon="phone" size="lg" :label="W.reserve" :aria-label="`${W.reserve}: ${phones[0].number}`" />
+                        <a href="#b-rx-hours" class="b-textlink"><span>{{ W.hours }}</span><Icon name="arrow-down" /></a>
+                    </div>
+                </div>
+                <figure class="b-thero__media">
+                    <img v-bind="heroAttrs" alt="" width="1600" height="1000">
+                </figure>
             </div>
-        </PageHero>
+        </section>
 
-        <!-- ============ 01 · INTRO ============ -->
-        <section class="b-section b-section--after-hero b-tone-night b-rx-intro">
+        <!-- ============ INTRO ============ -->
+        <section class="b-section b-tone-night b-rx-intro" style="padding-top: 0">
             <div class="b-wrap b-grid">
-                <p class="b-label b-rx-intro__label"><span class="b-index">(01)</span>&nbsp; À la carte</p>
                 <div class="b-rx-intro__statement">
-                    <RevealText tag="h2" class="b-rx-statement" :text="lead" />
+                    <RevealText tag="h2" class="b-rx-statement" :text="statement" />
                 </div>
                 <div class="b-rx-intro__body">
-                    <p v-reveal class="b-soft b-rx-intro__text">{{ body }}</p>
-                    <p v-reveal class="b-rx-sign" style="--d: 1"><span class="b-rx-sign__line" aria-hidden="true"></span>{{ signature }}</p>
-                </div>
-                <div class="b-rx-intro__badge">
-                    <RingBadge :text="`À la carte ✺ ${signature}`" :repeat="1" />
+                    <p v-reveal class="b-soft b-rx-intro__text">{{ body }} {{ kitchenText }}</p>
                 </div>
             </div>
         </section>
 
-        <div class="b-rx-band">
-            <Marquee :items="marquee" tone="sun" tilt="r" reverse />
-        </div>
-
         <!-- ============ 02 · HOURS + RESERVATIONS ============ -->
         <section id="b-rx-hours" class="b-section b-tone-bone b-rx-hours">
             <div class="b-wrap">
-                <SectionHead index="02" :eyebrow="`${W.breakfast} · ${W.lunch} · ${W.dinner}`" :title="W.hours" />
+                <SectionHead :title="W.hours" />
 
                 <figure v-if="timeline" v-reveal="'fade'" class="b-rx-tl" :aria-label="`${W.restaurant}: ${restaurantHours} · ${W.breakfast}: ${breakfastHours} · ${kitchenText}`">
                     <div class="b-rx-tl__plot" aria-hidden="true">
@@ -154,9 +157,7 @@ const marquee = computed(() => [W.value.breakfast, W.value.lunch, W.value.dinner
                             </span>
                         </div>
                         <span v-if="timeline.kitchen" class="b-rx-tl__mark" :style="{ left: timeline.kitchen.left }"><span class="b-label">{{ W.kitchen }} · {{ timeline.kitchen.text }}</span></span>
-                        <span v-if="timeline.now" class="b-rx-tl__now" :style="{ left: timeline.now.left }"><span class="b-label">{{ W.now }} {{ timeline.now.text }}</span></span>
                     </div>
-                    <figcaption class="b-rx-tl__cap b-label"><SunMark class="b-rx-tl__sun" />{{ L.city }} · {{ L.localTime }}</figcaption>
                 </figure>
 
                 <div class="b-grid b-rx-res">
@@ -166,7 +167,7 @@ const marquee = computed(() => [W.value.breakfast, W.value.lunch, W.value.dinner
                         <div><dt class="b-label">{{ W.kitchen }}</dt><dd>{{ kitchenText }}</dd></div>
                     </dl>
                     <div v-if="phones.length" class="b-rx-res__phones b-tone-night">
-                        <p class="b-label b-muted"><span class="b-dot b-dot--pulse"></span>&nbsp; {{ W.reservations }}</p>
+                        <p class="b-label b-muted">{{ W.reservations }}</p>
                         <a v-for="p in phones" :key="p.href" :href="p.href" class="b-rx-phone">
                             <span class="b-rx-phone__num">{{ p.number }}</span>
                             <span class="b-rx-phone__go"><Icon name="phone" /></span>
@@ -176,14 +177,14 @@ const marquee = computed(() => [W.value.breakfast, W.value.lunch, W.value.dinner
             </div>
         </section>
 
-        <!-- ============ 03 · MORE ============ -->
+        <!-- ============ MORE ============ -->
         <section class="b-section b-tone-night">
             <div class="b-wrap">
-                <SectionHead index="03" :eyebrow="L.explore" :title="W.more" />
+                <SectionHead :title="W.more" />
                 <div class="b-bento b-rx-bento">
-                    <BentoTile size="tall" index="05" :title="t('nav.tennis_restaurant')" href="/tennis-restaurant" image="img/tennis-restaurant/tennis-court-banner.webp" pos="50% 50%" :meta="site.hours?.tennis_restaurant || ''" :text="t('tennisRestaurant.intro_text')" />
-                    <BentoTile size="wide" index="07" :title="t('nav.celebrations')" href="/celebrations" image="img/celebrations/celebrations-banner.webp" pos="50% 60%" :text="`750 ${t('celebrations.guests')}`" :delay="1" />
-                    <BentoTile size="wide" index="06" :title="t('nav.congress')" href="/congress-center" image="img/congress/kongres-sala-banner.webp" :text="`1500 ${t('congress.persons_conferences')}`" :delay="2" />
+                    <BentoTile size="tall" :title="t('nav.tennis_restaurant')" href="/tennis-restaurant" image="img/library/terrace-cocktail.webp" pos="30% 60%" :meta="site.hours?.tennis_restaurant || ''" />
+                    <BentoTile size="wide" :title="t('nav.celebrations')" href="/celebrations" image="img/celebrations/celebrations-banner.webp" pos="50% 60%" :meta="ml({ en: 'Up to 750 guests', mk: 'До 750 гости', sr: 'Do 750 gostiju', tr: '750 misafire kadar', sq: 'Deri në 750 të ftuar' })" :delay="1" />
+                    <BentoTile size="wide" :title="t('nav.congress')" href="/congress-center" image="img/library/congress-hall.webp" :meta="ml({ en: 'Up to 1,500 people', mk: 'До 1.500 луѓе', sr: 'Do 1.500 ljudi', tr: '1.500 kişiye kadar', sq: 'Deri në 1 500 persona' })" :delay="2" />
                 </div>
             </div>
         </section>
@@ -207,13 +208,11 @@ const marquee = computed(() => [W.value.breakfast, W.value.lunch, W.value.dinner
 .b-rx-sign__line { width: clamp(40px, 6vw, 96px); height: 1px; background: currentColor; }
 .b-rx-intro__badge { display: flex; justify-content: flex-end; }
 @media (min-width: 1024px) {
-    .b-rx-intro__label { grid-column: 1 / span 3; padding-top: 1.2rem; }
-    .b-rx-intro__statement { grid-column: 4 / -1; }
-    .b-rx-intro__body { grid-column: 4 / span 6; margin-top: clamp(16px, 3vw, 48px); }
-    .b-rx-intro__badge { grid-column: 10 / -1; align-items: flex-end; }
+    .b-rx-intro__statement { grid-column: 1 / span 8; }
+    .b-rx-intro__body { grid-column: 8 / -1; margin-top: clamp(16px, 3vw, 48px); }
 }
+.b-rx-bento .b-tile--tall .b-tile__media img { transform-origin: 30% 60%; scale: 1.2; }
 
-.b-rx-band { position: relative; background: linear-gradient(var(--b-night) 50%, var(--b-bone) 50%); overflow-x: clip; }
 
 /* Day timeline */
 .b-rx-tl { margin: 0 0 clamp(48px, 6vw, 96px); }

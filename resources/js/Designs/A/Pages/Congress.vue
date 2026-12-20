@@ -18,7 +18,6 @@ import Notice from '../Components/Notice.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import VenueGallery from '../Components/VenueGallery.vue';
 import VenueNext from '../Components/VenueNext.vue';
-import { indexLabel } from '../lib/format';
 import { vReveal } from '../lib/motion';
 import { S } from '../lib/strings';
 import { CONGRESS_EQUIPMENT } from '../lib/venues';
@@ -55,6 +54,23 @@ const setups = computed(() => [
     { key: 'u', name: t('congress.u_style') },
     { key: 'reception', name: t('congress.reception') },
 ]);
+
+// Display copy is Design A's own; classic's congress.* texts stay as body copy
+const copy = {
+    label: { en: 'Meetings & conferences', mk: 'Состаноци и конференции', sr: 'Sastanci i konferencije', tr: 'Toplantılar ve konferanslar', sq: 'Takime dhe konferenca' },
+    lead: { en: 'Conferences for up to 1,500 people, in a hall that divides into four.', mk: 'Конференции до 1.500 луѓе, во сала што се дели на четири.', sr: 'Konferencije za do 1.500 ljudi, u sali koja se deli na četiri.', tr: 'Dörde bölünebilen bir salonda 1.500 kişiye kadar konferanslar.', sq: 'Konferenca deri në 1.500 veta, në një sallë që ndahet në katër.' },
+    alt: { en: 'The congress hall set theatre-style with rows of blue chairs', mk: 'Конгресната сала поставена како кино, со редови сини столици', sr: 'Kongresna sala postavljena bioskopski, s redovima plavih stolica', tr: 'Sıra sıra mavi sandalyelerle tiyatro düzeninde kongre salonu', sq: 'Salla e kongreseve e rregulluar si kinema, me rreshta karrigesh blu' },
+    intro: { en: 'Room for every format', mk: 'Простор за секој формат', sr: 'Prostor za svaki format', tr: 'Her format için alan', sq: 'Hapësirë për çdo format' },
+    introText: {
+        en: 'From a keynote for 1,500 to a board meeting for ten: one main hall that divides into four, and four smaller meeting rooms, under one roof with the hotel’s rooms and restaurant.',
+        mk: 'Од пленарна сесија за 1.500 луѓе до состанок на управен одбор за десетмина: една главна сала што се дели на четири и четири помали сали за состаноци, под ист покрив со собите и ресторанот на хотелот.',
+        sr: 'Od plenarne sesije za 1.500 ljudi do sastanka uprave za desetoro: jedna glavna sala koja se deli na četiri i četiri manje sale za sastanke, pod istim krovom sa sobama i restoranom hotela.',
+        tr: '1.500 kişilik bir açılış konuşmasından on kişilik bir yönetim toplantısına: dörde bölünebilen bir ana salon ve dört küçük toplantı odası; hepsi otelin odaları ve restoranıyla aynı çatı altında.',
+        sq: 'Nga një seancë plenare për 1.500 veta deri te një mbledhje bordi për dhjetë: një sallë kryesore që ndahet në katër dhe katër salla më të vogla takimesh, nën një çati me dhomat dhe restorantin e hotelit.',
+    },
+    setups: { en: 'Five ways to set the hall', mk: 'Пет начини за поставување на салата', sr: 'Pet načina postavke sale', tr: 'Salonu düzenlemenin beş yolu', sq: 'Pesë mënyra për të rregulluar sallën' },
+    halls: { en: 'The halls', mk: 'Салите', sr: 'Sale', tr: 'Salonlar', sq: 'Sallat' },
+};
 
 const meetingPoints = computed(() => [t('congress.capacity_10_60'), t('congress.modern_av'), t('congress.high_speed_wifi'), t('congress.catering_available')]);
 const equipment = computed(() => CONGRESS_EQUIPMENT[locale.value] || CONGRESS_EQUIPMENT.en);
@@ -106,22 +122,19 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         :schema="seo?.schema"
         :alternate-urls="seo?.alternateUrls"
         :hide-booking-section="true"
+        solid-header
     >
         <PageHero
+            layout="stacked"
             src="img/congress/kongres-sala-banner.webp"
-            :alt="ml({ en: 'Congress Center', mk: 'Конгресен Центар', sr: 'Kongresni Centar', tr: 'Kongre Merkezi', sq: 'Qendra e Kongreseve' })"
-            :label="t('congress.hero_subtitle')"
+            :alt="ml(copy.alt)"
+            :label="ml(copy.label)"
             :title="t('congress.hero_title')"
-            position="50% 60%"
+            :lead="ml(copy.lead)"
+            position="50% 62%"
         >
             <template #actions>
-                <a href="#enquiry" class="a-btn a-btn--light">{{ t('congress.request_info') }} <Icon name="arrow" /></a>
-            </template>
-            <template #aside>
-                <p class="cg-hero__cap">
-                    <span class="a-num">1500</span>
-                    <span class="a-label">{{ t('congress.persons_conferences') }}</span>
-                </p>
+                <a href="#enquiry" class="a-btn a-btn--solid">{{ t('congress.request_info') }} <Icon name="arrow" /></a>
             </template>
         </PageHero>
 
@@ -129,9 +142,9 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <section class="a-section a-tone-paper cg-intro" aria-labelledby="cg-intro-title">
             <div class="a-wrap a-grid cg-intro__grid">
                 <div class="a-col cg-intro__head">
-                    <SectionHead :label="t('congress.business_excellence')" :title="t('congress.world_class_facilities')" size="h1" heading-id="cg-intro-title" />
+                    <SectionHead :title="ml(copy.intro)" size="h1" heading-id="cg-intro-title" />
                 </div>
-                <p v-reveal class="a-col a-lead cg-intro__lead">{{ t('congress.intro_text') }}</p>
+                <p v-reveal class="a-col a-lead cg-intro__lead">{{ ml(copy.introText) }}</p>
                 <ul v-reveal:stagger class="a-col cg-intro__figures">
                     <li><KeyFigure value="1500" :label="t('congress.persons_conferences')" /></li>
                     <li><KeyFigure value="750" :label="t('congress.persons_banquets')" /></li>
@@ -150,9 +163,9 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <!-- Hall setups, drawn as floor plans -->
         <section class="a-section a-tone-cypress cg-setups" aria-labelledby="cg-setups-title">
             <div class="a-wrap">
-                <SectionHead :label="t('congress.flexible_configurations')" :title="t('congress.room_setup_options')" heading-id="cg-setups-title" />
+                <SectionHead :title="ml(copy.setups)" heading-id="cg-setups-title" />
                 <ul v-reveal:stagger class="cg-setups__list">
-                    <li v-for="(setup, i) in setups" :key="setup.key" class="cg-setup">
+                    <li v-for="setup in setups" :key="setup.key" class="cg-setup">
                         <svg class="cg-setup__plan" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
                             <template v-if="setup.key === 'cinema'">
                                 <path class="cg-accent" d="M22 14h76" stroke-width="2" />
@@ -187,7 +200,7 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
                                 </template>
                             </template>
                         </svg>
-                        <p class="cg-setup__name"><span class="a-index">{{ indexLabel(i + 1) }}</span><span>{{ setup.name }}</span></p>
+                        <p class="cg-setup__name"><span>{{ setup.name }}</span></p>
                     </li>
                 </ul>
             </div>
@@ -196,7 +209,7 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <!-- Venue photographs -->
         <section class="a-section a-tone-paper cg-gallery" aria-labelledby="cg-gallery-title">
             <div class="a-wrap">
-                <SectionHead :label="t('congress.our_venues')" :title="t('congress.gallery_title')" heading-id="cg-gallery-title" />
+                <SectionHead :title="ml(copy.halls)" heading-id="cg-gallery-title" />
                 <VenueGallery class="cg-gallery__grid" :images="gallery" :label="t('congress.gallery_title')" ratio="4/3" :columns="4" />
             </div>
         </section>
@@ -205,10 +218,10 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <section class="a-section a-tone-stone cg-rooms" aria-labelledby="cg-rooms-title">
             <div class="a-wrap a-grid cg-rooms__grid">
                 <div class="a-col cg-rooms__text">
-                    <SectionHead :label="t('congress.business_meetings')" :title="t('congress.meeting_rooms')" heading-id="cg-rooms-title" />
+                    <SectionHead :title="t('congress.meeting_rooms')" heading-id="cg-rooms-title" />
                     <p v-reveal class="a-muted cg-rooms__desc">{{ t('congress.meeting_rooms_text') }}</p>
                     <ul v-reveal:stagger class="cg-rooms__points">
-                        <li v-for="(point, i) in meetingPoints" :key="point"><span class="a-index">{{ indexLabel(i + 1) }}</span><span>{{ point }}</span></li>
+                        <li v-for="point in meetingPoints" :key="point"><span>{{ point }}</span></li>
                     </ul>
                 </div>
                 <div class="a-col cg-rooms__media">
@@ -220,9 +233,9 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <!-- Equipment -->
         <section class="a-section a-tone-cypress cg-equip" aria-labelledby="cg-equip-title">
             <div class="a-wrap">
-                <SectionHead :label="t('congress.professional_setup')" :title="t('congress.additional_equipment')" heading-id="cg-equip-title" />
+                <SectionHead :title="t('congress.additional_equipment')" heading-id="cg-equip-title" />
                 <ol v-reveal:stagger class="cg-equip__list">
-                    <li v-for="(item, i) in equipment" :key="item"><span class="a-index">{{ indexLabel(i + 1) }}</span><span>{{ item }}</span></li>
+                    <li v-for="item in equipment" :key="item"><span>{{ item }}</span></li>
                 </ol>
             </div>
         </section>
@@ -231,7 +244,7 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
         <section id="enquiry" class="a-section a-tone-paper cg-form" aria-labelledby="cg-form-title">
             <div class="a-wrap a-grid cg-form__grid">
                 <div class="a-col cg-form__head">
-                    <SectionHead :label="t('congress.get_in_touch')" :title="t('congress.request_info')" heading-id="cg-form-title" />
+                    <SectionHead :title="t('congress.request_info')" heading-id="cg-form-title" />
                     <p v-reveal class="a-muted cg-form__intro">{{ t('congress.form_intro') }}</p>
                     <dl v-reveal="120" class="cg-form__direct">
                         <div v-if="site.contact?.email_sales || site.contact?.email">
@@ -271,15 +284,17 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
             </div>
         </section>
 
-        <VenueNext href="/celebrations" :title="t('nav.celebrations')" :text="t('celebrations.intro_text')" image="img/celebrations/celebrations-banner.webp" tone="stone" />
+        <VenueNext
+            href="/celebrations"
+            :title="t('nav.celebrations')"
+            :text="ml({ en: 'Weddings, anniversaries and family celebrations for up to 750 guests.', mk: 'Свадби, годишнини и семејни прослави за до 750 гости.', sr: 'Venčanja, godišnjice i porodične proslave za do 750 gostiju.', tr: '750 kişiye kadar düğünler, yıl dönümleri ve aile kutlamaları.', sq: 'Dasma, përvjetorë dhe festa familjare deri në 750 të ftuar.' })"
+            image="img/celebrations/celebrations-banner.webp"
+            tone="stone"
+        />
     </Layout>
 </template>
 
 <style scoped>
-.cg-hero__cap { display: grid; gap: 10px; justify-items: inherit; }
-.cg-hero__cap .a-num { font-size: clamp(3rem, 2rem + 3.6vw, 6rem); line-height: .82; color: var(--a-paper); letter-spacing: -.02em; }
-@media (max-width: 899px) { .cg-hero__cap { display: none; } }
-
 /* Intro */
 .cg-intro__grid { row-gap: 32px; }
 .cg-intro__lead { max-width: 26em; }
@@ -329,7 +344,7 @@ const aria = (field) => ({ 'aria-invalid': err(field) ? 'true' : null, 'aria-des
 
 /* Equipment */
 .cg-equip__list { display: grid; gap: 0 var(--a-gap); margin-top: clamp(40px, 5vw, 72px); border-top: 1px solid var(--a-rule-strong); }
-.cg-equip__list li { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); align-items: baseline; padding: 16px 0 15px; border-bottom: 1px solid var(--a-rule); }
+.cg-equip__list li { display: flex; align-items: center; padding: 16px 0 15px; border-bottom: 1px solid var(--a-rule); }
 @media (min-width: 640px) { .cg-equip__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .cg-equip__list { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cg-equip__list li { min-height: 76px; } }
 

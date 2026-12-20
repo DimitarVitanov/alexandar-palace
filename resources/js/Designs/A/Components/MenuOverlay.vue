@@ -14,7 +14,6 @@ import ALink from './ALink.vue';
 import Icon from './Icon.vue';
 import LanguageLinks from './LanguageLinks.vue';
 import { mediaUrl } from '../lib/media';
-import { indexLabel } from '../lib/format';
 import { S } from '../lib/strings';
 
 const emit = defineEmits(['toggle']);
@@ -30,12 +29,12 @@ const active = ref(0);
 const imagesOn = ref(false);
 
 const primary = computed(() => [
-    { label: t('nav.rooms'), href: '/rooms', image: 'img/rooms/double/2.webp' },
+    { label: t('nav.rooms'), href: '/rooms', image: 'img/library/bedroom-headboard-detail.webp' },
     { label: t('restaurant.title'), href: '/restaurant', image: 'img/restaurant/restaurant_hero.webp' },
-    { label: t('nav.tennis_restaurant'), href: '/tennis-restaurant', image: 'img/tennis-restaurant/tennis-court-banner.webp' },
-    { label: t('home.activities_spa'), href: '/amenities', image: 'img/spa/DSC_4700-scaled.webp' },
-    { label: t('nav.activities'), href: '/activities', image: 'img/activities/teniszaweb.webp' },
-    { label: t('nav.congress'), href: '/congress-center', image: 'img/congress/kongres-sala-banner.webp' },
+    { label: t('nav.tennis_restaurant'), href: '/tennis-restaurant', image: 'img/library/terrace-cocktail.webp' },
+    { label: ml({ en: 'Spa & Wellness', mk: 'Спа и Велнес', sr: 'Spa i Wellness', tr: 'Spa ve Wellness', sq: 'Spa dhe Wellness' }), href: '/amenities', image: 'img/library/spa-relax.webp' },
+    { label: t('nav.activities'), href: '/activities', image: 'img/library/sport-tennis-racket.webp' },
+    { label: t('nav.congress'), href: '/congress-center', image: 'img/library/congress-hall.webp' },
     { label: t('nav.celebrations'), href: '/celebrations', image: 'img/celebrations/celebrations-banner.webp' },
 ]);
 
@@ -97,7 +96,6 @@ defineExpose({ open, close });
                                 @mouseenter="active = i"
                                 @focus="active = i"
                             >
-                                <span class="a-menu__num" aria-hidden="true">{{ indexLabel(i + 1) }}</span>
                                 <span class="a-menu__text">{{ item.label }}</span>
                             </ALink>
                         </li>

@@ -1,9 +1,10 @@
 <script setup>
-// Section header: "(01) — EYEBROW ———" rule, a big title (words reveal) and an optional lead.
-// Slot "aside" sits to the right of the title on desktop (buttons, links, chips).
-//   <SectionHead index="02" :eyebrow="t('home.rooms_small')" :title="t('home.rooms_title')" split>
+// Section header: optional small kicker, a big title (words reveal) and an optional lead.
+// Slot "aside" sits to the right of the title on desktop (a text link or a button).
+//   <SectionHead :title="t('home.rooms_title')" split>
 //       <template #aside><Btn href="/rooms" variant="ghost" :label="t('home.view_all_rooms')" /></template>
 //   </SectionHead>
+// `index` is accepted for backwards compatibility but no longer rendered (no "(02)" numbering).
 import RevealText from './RevealText.vue';
 
 defineProps({
@@ -20,10 +21,7 @@ defineProps({
 
 <template>
     <header class="b-head" :class="{ 'b-head--split': split || $slots.aside, 'b-head--center': center }">
-        <div v-if="index || eyebrow" class="b-head__top b-label">
-            <span v-if="index" class="b-head__index">({{ index }})</span>
-            <span v-if="eyebrow">{{ eyebrow }}</span>
-        </div>
+        <p v-if="eyebrow" class="b-head__top b-kicker">{{ eyebrow }}</p>
         <div class="b-stack-y" style="--gap: clamp(16px, 2vw, 26px)">
             <RevealText :tag="tag" :class="['b-head__title', titleClass]" :text="title" />
             <p v-if="lead" class="b-head__lead">{{ lead }}</p>

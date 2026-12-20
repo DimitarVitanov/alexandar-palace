@@ -131,6 +131,14 @@ const nights = computed(() => nightsBetween(form.check_in, form.check_out));
 const totalPrice = computed(() => (selectedRoom.value && nights.value ? effectivePrice(selectedRoom.value) * nights.value * Math.max(1, form.rooms_count || 1) : 0));
 const formatPrice = (price) => Number(price).toFixed(2);
 
+// Online booking off: Design A's wording for the reservation page
+const soon = {
+    title: { en: 'Reserve your stay', mk: 'Резервирајте престој', sr: 'Rezervišite boravak', tr: 'Konaklamanızı ayırtın', sq: 'Rezervoni qëndrimin' },
+    lead: { en: 'Online booking opens soon. Until then, reserve by phone or email.', mk: 'Онлајн резервациите наскоро. Дотогаш, резервирајте по телефон или е-пошта.', sr: 'Online rezervacije uskoro. Do tada rezervišite telefonom ili e-poštom.', tr: 'Online rezervasyon çok yakında. O zamana kadar telefon veya e-postayla rezervasyon yapabilirsiniz.', sq: 'Rezervimet online së shpejti. Deri atëherë, rezervoni me telefon ose email.' },
+    how: { en: 'By phone or email', mk: 'По телефон или е-пошта', sr: 'Telefonom ili e-poštom', tr: 'Telefonla veya e-postayla', sq: 'Me telefon ose email' },
+    text: { en: 'Tell us your dates and guests; reception will confirm the room and the rate.', mk: 'Кажете ни ги датумите и бројот на гости; рецепцијата ќе ви ги потврди собата и цената.', sr: 'Recite nam datume i broj gostiju; recepcija će potvrditi sobu i cenu.', tr: 'Tarihlerinizi ve misafir sayısını bize bildirin; resepsiyon odayı ve fiyatı onaylasın.', sq: 'Na tregoni datat dhe numrin e mysafirëve; recepsioni do t’ju konfirmojë dhomën dhe çmimin.' },
+};
+
 const submit = () => {
     form.post('/bookings', { preserveScroll: true });
 };
@@ -157,8 +165,8 @@ const stayDates = computed(() => (form.check_in && form.check_out ? `${formatDay
             src="img/about-us-modified.webp"
             :alt="ml({ en: 'Reservation', mk: 'Резервација', sr: 'Rezervacija', tr: 'Rezervasyon', sq: 'Rezervim' })"
             :label="t.hotelName"
-            :title="onlineBooking ? t.requestReservation : comingSoon.title"
-            :lead="onlineBooking ? t.heroSubtitle : comingSoon.text"
+            :title="onlineBooking ? t.requestReservation : ml(soon.title)"
+            :lead="onlineBooking ? t.heroSubtitle : ml(soon.lead)"
             size="medium"
             position="50% 60%"
         />
@@ -167,11 +175,10 @@ const stayDates = computed(() => (form.check_in && form.check_out ? `${formatDay
         <section v-if="!onlineBooking" class="a-section a-tone-paper" aria-labelledby="soon-title">
             <div class="a-wrap a-grid booking-soon">
                 <div class="a-col" style="--W: 6">
-                    <p v-reveal class="a-label">{{ t.hotelName }}</p>
-                    <Heading id="soon-title" :text="comingSoon.title" class="booking-soon__title" />
+                    <Heading id="soon-title" :text="ml(soon.how)" class="booking-soon__title" />
                 </div>
                 <div class="a-col booking-soon__body" style="--S: 8; --W: 5">
-                    <p v-reveal class="a-lead">{{ comingSoon.text }}</p>
+                    <p v-reveal class="a-lead">{{ ml(soon.text) }}</p>
                     <div v-reveal="120" class="booking-soon__lines">
                         <a v-if="site.contact?.phone" :href="site.contact.phone_href" class="booking-line">
                             <span class="a-label">{{ comingSoon.phoneLabel }}</span>
@@ -216,7 +223,7 @@ const stayDates = computed(() => (form.check_in && form.check_out ? `${formatDay
                         <Honeypot v-model="form.website" />
 
                         <fieldset class="a-fieldset">
-                            <legend class="a-label a-label--fg booking-legend"><span class="a-index">01</span> {{ ml(S.stayDetails) }}</legend>
+                            <legend class="a-label a-label--fg booking-legend">{{ ml(S.stayDetails) }}</legend>
                             <div class="a-form a-form--2">
                                 <Field id="room_id" :label="t.roomOrSuite" :error="err('room_id')" class="a-span-2">
                                     <select id="room_id" v-model="form.room_id" class="a-input" required v-bind="aria('room_id')">
@@ -261,7 +268,7 @@ const stayDates = computed(() => (form.check_in && form.check_out ? `${formatDay
                         </fieldset>
 
                         <fieldset class="a-fieldset">
-                            <legend class="a-label a-label--fg booking-legend"><span class="a-index">02</span> {{ ml(S.guestDetails) }}</legend>
+                            <legend class="a-label a-label--fg booking-legend">{{ ml(S.guestDetails) }}</legend>
                             <div class="a-form a-form--2">
                                 <Field id="name" :label="t.firstName" :error="err('name')">
                                     <input id="name" v-model="form.name" class="a-input" type="text" autocomplete="given-name" required v-bind="aria('name')">

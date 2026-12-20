@@ -14,11 +14,9 @@ import ALink from '../Components/ALink.vue';
 import Heading from '../Components/Heading.vue';
 import Icon from '../Components/Icon.vue';
 import ImageFrame from '../Components/ImageFrame.vue';
-import KeyFigure from '../Components/KeyFigure.vue';
 import SectionHead from '../Components/SectionHead.vue';
 import VenueGallery from '../Components/VenueGallery.vue';
 import VenueNext from '../Components/VenueNext.vue';
-import { indexLabel } from '../lib/format';
 import { media } from '../lib/media';
 import { vReveal } from '../lib/motion';
 import { S } from '../lib/strings';
@@ -45,8 +43,30 @@ const hours = computed(() => site.value.hours?.tennis_restaurant || '');
 const features = computed(() => [
     { title: t('tennisRestaurant.great_coffee'), text: t('tennisRestaurant.coffee_desc') },
     { title: t('tennisRestaurant.fresh_drinks'), text: t('tennisRestaurant.drinks_desc') },
-    { title: t('tennisRestaurant.birthdays_events'), text: t('tennisRestaurant.events_desc') },
 ]);
+
+// Display copy is Design A's own; the classic texts stay as body copy
+const copy = {
+    lead: {
+        en: 'Coffee in the morning, lunch in the shade and cocktails at sunset, on a terrace beside the tennis courts.',
+        mk: 'Кафе наутро, ручек во хладовина и коктели на зајдисонце, на тераса покрај тениските терени.',
+        sr: 'Kafa ujutru, ručak u hladovini i kokteli u sumrak, na terasi pored teniskih terena.',
+        tr: 'Sabah kahvesi, gölgede öğle yemeği ve gün batımında kokteyller; tenis kortlarının yanındaki bir terasta.',
+        sq: 'Kafe në mëngjes, drekë në hije dhe koktej në perëndim të diellit, në një tarracë pranë fushave të tenisit.',
+    },
+    day: { en: 'Coffee, drinks and something sweet', mk: 'Кафе, пијалаци и нешто слатко', sr: 'Kafa, pića i nešto slatko', tr: 'Kahve, içecekler ve tatlı bir şeyler', sq: 'Kafe, pije dhe diçka e ëmbël' },
+    events: { en: 'Birthdays and family gatherings', mk: 'Родендени и семејни собири', sr: 'Rođendani i porodična okupljanja', tr: 'Doğum günleri ve aile buluşmaları', sq: 'Ditëlindje dhe mbledhje familjare' },
+    eventsText: {
+        en: 'A table for the family, a birthday by the courts or a small company party: tell us the date and we will prepare the rest.',
+        mk: 'Маса за семејството, роденден покрај теренот или мала фирмена прослава: кажете ни го датумот, а ние ќе го подготвиме останатото.',
+        sr: 'Sto za porodicu, rođendan pored terena ili mala firmina proslava: recite nam datum, a mi ćemo pripremiti ostalo.',
+        tr: 'Aile için bir masa, kortların yanında bir doğum günü ya da küçük bir şirket kutlaması: tarihi söyleyin, gerisini biz hazırlayalım.',
+        sq: 'Një tavolinë për familjen, një ditëlindje pranë fushave ose një festë e vogël kompanie: na tregoni datën dhe ne përgatisim të tjerat.',
+    },
+    sweets: { en: 'Cakes and desserts', mk: 'Торти и десерти', sr: 'Torte i deserti', tr: 'Pastalar ve tatlılar', sq: 'Torta dhe ëmbëlsira' },
+    visit: { en: 'Find us by the courts', mk: 'Најдете нè покрај тениските терени', sr: 'Pronađite nas pored teniskih terena', tr: 'Bizi tenis kortlarının yanında bulun', sq: 'Na gjeni pranë fushave të tenisit' },
+    terrace: { en: 'The restaurant terrace among flowers, with umbrellas and the tennis courts beyond', mk: 'Терасата на ресторанот меѓу цвеќиња, со чадори и тениските терени зад неа', sr: 'Terasa restorana među cvećem, sa suncobranima i teniskim terenima iza', tr: 'Çiçekler arasında şemsiyeli restoran terası ve ötesinde tenis kortları', sq: 'Tarraca e restorantit mes luleve, me çadra dhe fushat e tenisit përtej' },
+};
 const occasions = computed(() => [t('tennisRestaurant.birthday_parties'), t('tennisRestaurant.family_gatherings'), t('tennisRestaurant.private_events'), t('tennisRestaurant.corporate_celebrations')]);
 const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i) => ({ src: `img/tennis-restaurant/${file}`, alt: `${t('tennisRestaurant.gallery_title')} — ${ml(S.photo)} ${i + 1}` })));
 </script>
@@ -72,14 +92,10 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
                 <Heading id="tr-title" as="h1" size="display" class="tr-hero__title" :text="t('tennisRestaurant.hero_title')" reveal="load" />
             </div>
             <div class="tr-hero__media">
-                <img class="a-hero__img" v-bind="heroImg" :alt="t('tennisRestaurant.page_title')" width="1920" height="500">
+                <img class="a-hero__img" v-bind="heroImg" :alt="ml(copy.terrace)" width="1920" height="500">
             </div>
             <div class="a-wrap a-grid tr-hero__intro">
-                <p class="a-col a-lead tr-hero__lead">{{ t('tennisRestaurant.intro_text') }}</p>
-                <div class="a-col tr-hero__stats">
-                    <KeyFigure value="100%" :label="t('tennisRestaurant.fresh_ingredients')" size="md" />
-                    <KeyFigure :label="t('tennisRestaurant.service_rating')" size="md">5<span class="tr-star">★</span></KeyFigure>
-                </div>
+                <p class="a-col a-lead tr-hero__lead">{{ ml(copy.lead) }}</p>
             </div>
         </section>
 
@@ -87,13 +103,12 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
         <section class="a-section a-tone-stone tr-day" aria-labelledby="tr-day-title">
             <div class="a-wrap a-grid tr-day__grid">
                 <div class="a-col tr-day__media">
-                    <ImageFrame src="img/tennis-restaurant/IMG_2602-1536x2048.webp" :alt="t('tennisRestaurant.fresh_drinks')" ratio="3/4" position="50% 60%" sizes="(min-width: 900px) 40vw, 100vw" parallax />
+                    <ImageFrame src="img/library/terrace-cocktail.webp" :alt="t('tennisRestaurant.fresh_drinks')" ratio="3/4" position="50% 60%" sizes="(min-width: 900px) 40vw, 100vw" parallax />
                 </div>
                 <div class="a-col tr-day__text">
-                    <SectionHead :label="t('nav.tennis_restaurant')" :title="t('tennisRestaurant.coffee_quote')" heading-id="tr-day-title" />
+                    <SectionHead :title="ml(copy.day)" heading-id="tr-day-title" />
                     <ol class="tr-day__list">
                         <li v-for="(item, i) in features" :key="item.title" v-reveal="i * 90" class="tr-day__item">
-                            <span class="a-index">{{ indexLabel(i + 1) }}</span>
                             <h3 class="a-h4">{{ item.title }}</h3>
                             <p class="a-muted">{{ item.text }}</p>
                         </li>
@@ -107,36 +122,25 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
         <section id="events" class="a-section a-tone-paper tr-events" aria-labelledby="tr-events-title">
             <div class="a-wrap a-grid tr-events__grid">
                 <div class="a-col tr-events__text">
-                    <SectionHead :label="t('tennisRestaurant.birthdays_events')" :title="t('tennisRestaurant.celebrate_title')" heading-id="tr-events-title" />
-                    <p v-reveal class="a-muted tr-events__desc">{{ t('tennisRestaurant.events_desc') }}</p>
+                    <SectionHead :title="ml(copy.events)" heading-id="tr-events-title" />
+                    <p v-reveal class="a-muted tr-events__desc">{{ ml(copy.eventsText) }}</p>
                     <ul v-reveal:stagger class="tr-events__list">
-                        <li v-for="(item, i) in occasions" :key="item"><span class="a-index">{{ indexLabel(i + 1) }}</span><span>{{ item }}</span></li>
+                        <li v-for="item in occasions" :key="item"><span>{{ item }}</span></li>
                     </ul>
                     <div v-reveal="160">
                         <ALink href="/contacts" class="a-btn">{{ t('tennisRestaurant.plan_event') }} <Icon name="arrow" /></ALink>
                     </div>
                 </div>
                 <div class="a-col tr-events__media">
-                    <ImageFrame src="img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp" :alt="t('tennisRestaurant.birthdays_events')" ratio="1/1" sizes="(min-width: 900px) 36vw, 100vw" />
+                    <ImageFrame src="img/tennis-restaurant/IMG_8753-prp6uzwtgs0wq8y7xcdjftwjbwyvk1dwtmjwmw6bns.webp" :alt="t('tennisRestaurant.birthdays_events')" ratio="1/1" sizes="(min-width: 900px) 400px, 100vw" />
                 </div>
             </div>
         </section>
 
-        <!-- Guest words -->
-        <section class="a-section a-tone-cypress tr-quote" :aria-label="t('tennisRestaurant.testimonial_author')">
-            <figure class="a-wrap tr-quote__fig">
-                <span class="tr-quote__mark" aria-hidden="true">“</span>
-                <blockquote v-reveal class="tr-quote__text">
-                    <p>{{ t('tennisRestaurant.testimonial_text') }}</p>
-                </blockquote>
-                <figcaption v-reveal="160" class="a-label tr-quote__by"><span aria-hidden="true" class="tr-quote__line"></span>{{ t('tennisRestaurant.testimonial_author') }}<span aria-hidden="true" class="tr-quote__line"></span></figcaption>
-            </figure>
-        </section>
-
         <!-- Gallery -->
-        <section v-if="gallery.length" class="a-section a-tone-paper tr-gallery" aria-labelledby="tr-gallery-title">
+        <section v-if="gallery.length" class="a-section a-tone-cypress tr-gallery" aria-labelledby="tr-gallery-title">
             <div class="a-wrap">
-                <SectionHead :label="t('tennisRestaurant.our_gallery')" :title="t('tennisRestaurant.gallery_title')" heading-id="tr-gallery-title" />
+                <SectionHead :title="ml(copy.sweets)" heading-id="tr-gallery-title" />
                 <VenueGallery class="tr-gallery__grid" :images="gallery" :label="t('tennisRestaurant.gallery_title')" ratio="1/1" :columns="5" />
             </div>
         </section>
@@ -145,8 +149,7 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
         <section class="a-section a-tone-stone tr-visit" aria-labelledby="tr-visit-title">
             <div class="a-wrap a-grid tr-visit__grid">
                 <div class="a-col tr-visit__head">
-                    <Heading id="tr-visit-title" size="h1" :text="t('tennisRestaurant.ready_experience')" />
-                    <p v-reveal="120" class="a-lead a-muted">{{ t('tennisRestaurant.visit_us') }}</p>
+                    <Heading id="tr-visit-title" size="h1" :text="ml(copy.visit)" />
                 </div>
                 <div class="a-col tr-visit__side">
                     <dl v-if="hours" v-reveal class="tr-visit__hours">
@@ -164,7 +167,12 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
             </div>
         </section>
 
-        <VenueNext href="/congress-center" :title="t('nav.congress')" :text="t('congress.intro_text')" image="img/congress/kongres-sala-banner.webp" />
+        <VenueNext
+            href="/congress-center"
+            :title="t('nav.congress')"
+            :text="ml({ en: 'A main hall for up to 1,500 people that divides into four, and four meeting rooms for 10 to 60.', mk: 'Главна сала за до 1.500 луѓе што се дели на четири, и четири сали за состаноци за 10 до 60 луѓе.', sr: 'Glavna sala za do 1.500 ljudi koja se deli na četiri, i četiri sale za sastanke za 10 do 60 ljudi.', tr: '1.500 kişiye kadar dörde bölünebilen bir ana salon ve 10–60 kişilik dört toplantı odası.', sq: 'Një sallë kryesore deri në 1.500 veta që ndahet në katër, dhe katër salla takimesh për 10 deri në 60 veta.' })"
+            image="img/library/congress-hall.webp"
+        />
     </Layout>
 </template>
 
@@ -179,21 +187,16 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
 .tr-hero__media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; filter: brightness(1.1) saturate(1.04); }
 .tr-hero__intro { row-gap: 40px; padding-block: clamp(40px, 5vw, 96px) var(--a-section); }
 .tr-hero__lead { max-width: 24em; }
-.tr-star { margin-left: .06em; font-family: var(--a-sans); font-size: .42em; vertical-align: .9em; color: var(--a-accent); }
-.tr-hero__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-gap); align-self: end; }
 @media (min-width: 900px) {
     .tr-hero__media { aspect-ratio: 1920 / 600; }
     .tr-hero__lead { grid-column: 1 / span 7; font-size: clamp(1.5rem, 1.1rem + 1vw, 2.25rem); line-height: 1.28; }
-    .tr-hero__stats { grid-column: 9 / span 4; }
 }
 
 /* Coffee & drinks */
 .tr-day__grid { row-gap: 48px; }
 .tr-day__text { display: grid; gap: clamp(36px, 4vw, 56px); align-content: start; }
 .tr-day__list { border-top: 1px solid var(--a-rule-strong); }
-.tr-day__item { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 6px 0; padding: 22px 0 24px; border-bottom: 1px solid var(--a-rule); }
-.tr-day__item .a-index { grid-row: 1 / span 2; padding-top: .45em; }
-.tr-day__item > :not(.a-index) { grid-column: 2; }
+.tr-day__item { display: grid; gap: 8px; padding: 22px 0 24px; border-bottom: 1px solid var(--a-rule); }
 .tr-day__item p { max-width: 34em; }
 .tr-day__inset { width: 52%; justify-self: end; }
 @media (max-width: 899px) {
@@ -218,15 +221,9 @@ const gallery = computed(() => props.galleryImages.filter(Boolean).map((file, i)
 @media (min-width: 640px) { .tr-events__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) {
     .tr-events__text { grid-column: 1 / span 6; }
-    .tr-events__media { grid-column: 8 / span 5; }
+    .tr-events__media { grid-column: 8 / span 5; justify-self: end; width: 100%; max-width: 400px; }
 }
 
-/* Quote */
-.tr-quote__fig { display: grid; justify-items: center; text-align: center; margin: 0 auto; }
-.tr-quote__mark { font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(6rem, 4rem + 8vw, 12rem); line-height: .7; height: .42em; color: var(--a-accent); }
-.tr-quote__text { max-width: 26em; margin: 0; font-family: var(--a-serif); font-stretch: var(--a-wdth); font-weight: 300; font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.625rem); line-height: 1.26; text-wrap: balance; }
-.tr-quote__by { display: inline-flex; align-items: center; gap: 18px; margin-top: clamp(32px, 4vw, 56px); color: var(--a-accent); }
-.tr-quote__line { width: 40px; height: 1px; background: currentColor; opacity: .6; }
 
 /* Gallery */
 .tr-gallery__grid { margin-top: clamp(40px, 5vw, 80px); }

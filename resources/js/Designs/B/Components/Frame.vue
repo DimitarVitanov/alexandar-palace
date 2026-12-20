@@ -20,15 +20,17 @@ const props = defineProps({
     delay: { type: Number, default: 0 },
 });
 const img = computed(() => responsiveImage(props.src, props.sizes));
+// Plain numbers ("01") are not shown: no numbering on photos
+const showCaption = computed(() => props.caption && !/^\s*\(?\d+\)?\s*$/.test(props.caption));
 </script>
 
 <template>
     <figure v-if="reveal" v-reveal="'clip'" class="b-frame" :class="{ 'b-parallax': parallax, 'b-frame--round': round }" :style="{ '--ratio': ratio, '--pos': pos, '--d': delay }">
         <img v-defer loading="lazy" decoding="async" v-bind="img" :alt="alt" width="1200" height="900">
-        <figcaption v-if="caption" class="b-frame__cap b-chip b-chip--glass">{{ caption }}</figcaption>
+        <figcaption v-if="showCaption" class="b-frame__cap">{{ caption }}</figcaption>
     </figure>
     <figure v-else class="b-frame" :class="{ 'b-parallax': parallax, 'b-frame--round': round }" :style="{ '--ratio': ratio, '--pos': pos }">
         <img v-defer loading="lazy" decoding="async" v-bind="img" :alt="alt" width="1200" height="900">
-        <figcaption v-if="caption" class="b-frame__cap b-chip b-chip--glass">{{ caption }}</figcaption>
+        <figcaption v-if="showCaption" class="b-frame__cap">{{ caption }}</figcaption>
     </figure>
 </template>
