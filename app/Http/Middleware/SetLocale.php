@@ -40,12 +40,13 @@ class SetLocale
     }
 
     /**
-     * Search engines and speed tests (Google PageSpeed / Lighthouse) shouldn't
-     * trigger a country lookup; they see the default language.
+     * Search engines, AI assistants fetching a page for a user (ChatGPT-User, Claude-User,
+     * Perplexity-User, …) and speed tests (Google PageSpeed / Lighthouse) shouldn't trigger
+     * a country lookup; they see the default language.
      */
     protected function isCrawler(Request $request): bool
     {
-        return (bool) preg_match('/bot|crawl|spider|slurp|lighthouse|pagespeed|headless|preview/i', (string) $request->userAgent());
+        return (bool) preg_match('/bot|crawl|spider|slurp|lighthouse|pagespeed|headless|preview|chatgpt-user|claude-user|perplexity-user|mistralai-user|meta-externalfetcher/i', (string) $request->userAgent());
     }
 
     /**

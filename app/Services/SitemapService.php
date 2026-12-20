@@ -3,10 +3,8 @@
 namespace App\Services;
 
 use App\Models\News;
-use App\Models\Page;
 use App\Models\Room;
 use App\Support\SeoPages;
-use Illuminate\Support\Facades\Route;
 
 /**
  * Builds the sitemap entries from the public-pages registry (App\Support\SeoPages),
@@ -18,6 +16,28 @@ use Illuminate\Support\Facades\Route;
  */
 class SitemapService
 {
+    /** Paths no crawler should visit. */
+    public const DISALLOW = ['/admin/', '/login', '/api/'];
+
+    /**
+     * User agents of the AI crawlers (late 2026): OpenAI, Anthropic, Perplexity,
+     * Google Gemini (Google-Extended), Apple, Microsoft Bing/Copilot, DuckDuckGo,
+     * Meta, Amazon, Mistral and Common Crawl.
+     */
+    public const AI_CRAWLERS = [
+        'OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'OAI-AdsBot',
+        'Claude-SearchBot', 'Claude-User', 'ClaudeBot',
+        'PerplexityBot', 'Perplexity-User',
+        'Google-Extended',
+        'Applebot', 'Applebot-Extended',
+        'Bingbot',
+        'DuckAssistBot',
+        'meta-externalagent', 'meta-externalfetcher',
+        'Amazonbot',
+        'MistralAI-User',
+        'CCBot',
+    ];
+
     public function __construct(private SeoService $seo)
     {
     }
@@ -46,19 +66,9 @@ class SitemapService
     private function pageEntries(): array
     {
         $entries = [];
-        $pages = Page::query()->whereIn('slug', SeoPages::slugs())->get()->keyBy('slug');
 
-        foreach (SeoPages::all() as $slug => $definition) {
-            /** @var Page|null $page */
-            $page = $pages->get($slug);
-
-            if (! $definition['sitemap'] || ! Route::has($definition['route'])) {
-                continue;
-            }
-
-            if ($page && ($page->noindex || ! $page->is_active)) {
-                continue;
-            }
+        foreach ($this->seo->indexablePages() as $slug => $page) {
+            $definition = SeoPages::get($slug);
 
             $entries[] = [
                 'loc' => SeoPages::url($slug),
@@ -96,15 +106,19 @@ class SitemapService
         return $entries;
     }
 
+    /**
+     * robots.txt: the same rules for every crawler, plus a group per AI search /
+     * assistant / training crawler that explicitly allows it. A crawler obeys only
+     * its most specific group, so every group repeats the disallowed paths.
+     */
     public function robots(): string
     {
+        $group = fn (string $agent) => ["User-agent: {$agent}", ...array_map(fn (string $path) => "Disallow: {$path}", self::DISALLOW), 'Allow: /', ''];
+
         return implode("\n", [
-            'User-agent: *',
-            'Disallow: /admin/',
-            'Disallow: /login',
-            'Disallow: /api/',
-            'Allow: /',
-            '',
+            ...$group('*'),
+            '# AI search, assistant and training crawlers: allowed, with the same rules',
+            ...collect(self::AI_CRAWLERS)->flatMap($group)->all(),
             'Sitemap: '.url('/sitemap.xml'),
             '',
         ]);

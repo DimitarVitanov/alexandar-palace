@@ -8,6 +8,7 @@ use App\Models\Room;
 use App\Support\Locales;
 use App\Support\PublicAsset;
 use App\Support\SeoPages;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
@@ -34,11 +35,20 @@ use Illuminate\Support\Str;
  * the controller -> registry default (App\Support\SeoPages) for the current
  * locale -> admin value in English -> registry default in English -> global
  * SEO settings.
+ *
+ * Structured data only states facts from the database and Admin -> Settings
+ * (via HotelFacts): one Hotel entity (@id {home}#hotel) with its restaurants,
+ * venues, spa and courts, plus breadcrumbs, rooms and articles on inner pages.
  */
 class SeoService
 {
     /** @var array<string, Page|null> */
     private array $pages = [];
+
+    /** @var array<string, Page|null>|null */
+    private ?array $indexable = null;
+
+    private ?HotelFacts $facts = null;
 
     public function __construct(private ?SiteSettings $settings = null)
     {
@@ -48,34 +58,21 @@ class SeoService
     public function forPage(string $slug, array $defaults = []): array
     {
         $locale = app()->getLocale();
-        $fallback = Locales::fallback();
         $registry = SeoPages::get($slug) ?? [];
         $page = $this->page($slug);
 
-        $pick = function (string $column, string $key) use ($page, $defaults, $registry, $locale, $fallback): ?string {
-            $stored = $page ? $page->getTranslations($column) : [];
-
-            return $this->firstFilled([
-                $stored[$locale] ?? null,
-                $defaults[$key] ?? null,
-                $registry[$key][$locale] ?? null,
-                $stored[$fallback] ?? null,
-                $registry[$key][$fallback] ?? null,
-            ]);
-        };
-
-        $title = $pick('meta_title', 'title')
+        $title = $this->pageText($slug, 'meta_title', 'title', $locale, $defaults)
             ?? $this->firstFilled([$page?->getTranslation('title', $locale)])
             ?? $this->siteName();
 
-        $description = $pick('meta_description', 'description')
+        $description = $this->pageText($slug, 'meta_description', 'description', $locale, $defaults)
             ?? $this->firstFilled([
                 $this->settings->get('meta_description', null, $locale),
                 $this->settings->get('default_meta_description', null, $locale),
             ])
             ?? '';
 
-        $keywords = $pick('meta_keywords', 'keywords')
+        $keywords = $this->pageText($slug, 'meta_keywords', 'keywords', $locale, $defaults)
             ?? (string) $this->settings->get('meta_keywords', '', $locale);
 
         $image = $this->imageUrl([
@@ -94,12 +91,17 @@ class SeoService
         $noindex = (bool) ($page ? $page->noindex : ($registry['noindex'] ?? false))
             || (bool) ($defaults['noindex'] ?? false);
 
-        $schema = $defaults['schema'] ?? ($slug === 'home'
-            ? [$this->getWebsiteSchema(), $this->getOrganizationSchema(), $this->getHotelSchema()]
-            : [$this->getBreadcrumbSchema([
-                ['name' => $this->homeLabel(), 'url' => route('home')],
-                ['name' => $title, 'url' => $canonical],
-            ])]);
+        $breadcrumb = fn () => $this->getBreadcrumbSchema([
+            ['name' => $this->homeLabel(), 'url' => $this->localeUrl(route('home'), $locale)],
+            ['name' => SeoPages::has($slug) ? $this->facts()->pageLabel($slug, $locale) : $this->clean($title), 'url' => $canonical],
+        ]);
+
+        $schema = $defaults['schema'] ?? match ($slug) {
+            'home' => [$this->getWebsiteSchema(), $this->getHotelSchema()],
+            // The contact page states the hotel's name, address and phone (NAP)
+            'contacts' => [$this->getHotelSchema(), $breadcrumb()],
+            default => [$breadcrumb(), ...$this->getFacilitySchemas($slug)],
+        };
 
         return $this->build($defaults, [
             'title' => $this->clean($title),
@@ -111,6 +113,66 @@ class SeoService
             'schema' => $schema,
             'noindex' => $noindex,
         ]);
+    }
+
+    /**
+     * Title and description of a registered page in one language, without
+     * controller defaults (for crawler summaries, llms.txt and schema).
+     *
+     * @return array{title: string, description: string}
+     */
+    public function pageMeta(string $slug, ?string $locale = null): array
+    {
+        $locale ??= app()->getLocale();
+
+        return [
+            'title' => $this->clean($this->pageText($slug, 'meta_title', 'title', $locale)
+                ?? $this->firstFilled([$this->page($slug)?->getTranslation('title', $locale)])
+                ?? $this->siteName($locale)),
+            'description' => $this->clean($this->pageText($slug, 'meta_description', 'description', $locale) ?? ''),
+        ];
+    }
+
+    /**
+     * Registered pages search engines may index: listed in the sitemap, route exists,
+     * not set to noindex or inactive in Admin -> SEO. In registry order.
+     *
+     * @return array<string, Page|null>
+     */
+    public function indexablePages(): array
+    {
+        if ($this->indexable !== null) {
+            return $this->indexable;
+        }
+
+        $rows = Page::query()->whereIn('slug', SeoPages::slugs())->get()->keyBy('slug');
+        $this->indexable = [];
+
+        foreach (SeoPages::all() as $slug => $definition) {
+            /** @var Page|null $page */
+            $page = $rows->get($slug);
+            $this->pages[$slug] = $page;
+
+            if (! $definition['sitemap'] || ! Route::has($definition['route'])) {
+                continue;
+            }
+
+            if ($page && ($page->noindex || ! $page->is_active)) {
+                continue;
+            }
+
+            $this->indexable[$slug] = $page;
+        }
+
+        return $this->indexable;
+    }
+
+    /**
+     * Facts about the hotel (rooms, hours, facilities...) from the database and settings.
+     */
+    public function facts(): HotelFacts
+    {
+        return $this->facts ??= new HotelFacts($this, $this->settings);
     }
 
     /**
@@ -137,7 +199,14 @@ class SeoService
             'image' => $this->imageUrl([$defaults['image'] ?? null, $room->featured_image]),
             'canonical' => $canonical,
             'alternateUrls' => $this->alternateUrls($canonical),
-            'schema' => $defaults['schema'] ?? [$this->getRoomSchema($room)],
+            'schema' => $defaults['schema'] ?? [
+                $this->getBreadcrumbSchema([
+                    ['name' => $this->homeLabel(), 'url' => $this->localeUrl(route('home'), $locale)],
+                    ['name' => $this->facts()->pageLabel('rooms', $locale), 'url' => $this->localeUrl(route('rooms.index'), $locale)],
+                    ['name' => $this->clean($name), 'url' => $canonical],
+                ]),
+                ...$this->getRoomSchema($room),
+            ],
             'noindex' => (bool) ($defaults['noindex'] ?? false),
         ]);
     }
@@ -170,87 +239,142 @@ class SeoService
             'image' => $this->imageUrl([$defaults['image'] ?? null, $news->featured_image]),
             'canonical' => $canonical,
             'alternateUrls' => $this->alternateUrls($canonical),
-            'schema' => $defaults['schema'] ?? [$this->getArticleSchema($news)],
+            'schema' => $defaults['schema'] ?? [
+                $this->getBreadcrumbSchema([
+                    ['name' => $this->homeLabel(), 'url' => $this->localeUrl(route('home'), $locale)],
+                    ['name' => $this->facts()->pageLabel('news', $locale), 'url' => $this->localeUrl(route('news.index'), $locale)],
+                    ['name' => $this->clean($headline), 'url' => $canonical],
+                ]),
+                $this->getArticleSchema($news, $canonical),
+            ],
             'noindex' => (bool) ($defaults['noindex'] ?? false),
         ]);
     }
 
+    /**
+     * The hotel (home and contact pages). Every value comes from Admin -> Settings or the
+     * database; empty ones are left out rather than guessed.
+     */
     public function getHotelSchema(): array
     {
         $s = $this->settings;
+        $locale = app()->getLocale();
+        $facts = $this->facts();
+        $starRating = $s->get('star_rating');
 
-        return array_filter([
+        return $this->filled([
             '@context' => 'https://schema.org',
             '@type' => 'Hotel',
+            '@id' => $this->hotelId(),
             'name' => $this->siteName(),
-            'description' => $s->get('meta_description') ?? $s->get('site_description', ''),
+            'alternateName' => $this->alternateNames(),
+            'description' => $this->firstFilled([
+                $this->pageMeta('home', $locale)['description'],
+                $s->get('meta_description', null, $locale),
+                $s->get('site_description', null, $locale),
+            ]),
             'url' => $this->homeUrl(),
             'logo' => PublicAsset::url($s->get('logo', 'img/logo.png')),
             'image' => $this->defaultImage(),
-            'telephone' => $s->get('phone', ''),
-            'email' => $s->get('email', ''),
+            'telephone' => $s->get('phone'),
+            'email' => $s->get('email'),
             'address' => $this->postalAddress(),
             'geo' => $this->geo(),
             'hasMap' => $s->get('map_url'),
-            'priceRange' => $s->get('price_range', '€€€'),
-            'starRating' => [
-                '@type' => 'Rating',
-                'ratingValue' => (string) $s->get('star_rating', '5'),
-            ],
-            'amenityFeature' => $this->getAmenities(),
-            'checkinTime' => $s->get('checkin_time', '14:00'),
-            'checkoutTime' => $s->get('checkout_time', '11:00'),
-            'currenciesAccepted' => 'EUR, MKD',
-            'paymentAccepted' => 'Cash, Credit Card, Debit Card',
+            'checkinTime' => $s->get('checkin_time'),
+            'checkoutTime' => $s->get('checkout_time'),
+            'priceRange' => $facts->priceRange() ?? $s->get('price_range'),
+            'starRating' => $starRating ? ['@type' => 'Rating', 'ratingValue' => (string) $starRating] : null,
+            'amenityFeature' => $this->amenityFeatures($facts->hotelAmenities($locale)),
+            'containsPlace' => array_map(fn (array $facility) => $this->facilitySchema($facility, false), $facts->facilities($locale)),
+            'contactPoint' => array_values(array_filter([
+                $this->filled(['@type' => 'ContactPoint', 'contactType' => 'reservations', 'telephone' => $s->get('phone'), 'email' => $s->get('email')]),
+                $s->get('email_sales') ? ['@type' => 'ContactPoint', 'contactType' => 'sales', 'email' => $s->get('email_sales')] : null,
+            ])),
             'sameAs' => $this->sameAs(),
-        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+        ]);
     }
 
-    public function getRoomSchema($room): array
+    /**
+     * The restaurant / venue / spa entities shown on a facility page (none for other pages).
+     */
+    public function getFacilitySchemas(string $slug): array
     {
-        return [
+        return collect($this->facts()->facilities(app()->getLocale()))
+            ->where('page', $slug)
+            ->map(fn (array $facility) => $this->facilitySchema($facility, true))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * A room type and its nightly rate: HotelRoom + an Offer for it (offers isn't a
+     * property of HotelRoom, so the Offer points to the room with itemOffered).
+     */
+    public function getRoomSchema(Room $room): array
+    {
+        $locale = app()->getLocale();
+        $facts = $this->facts()->room($room, $locale);
+        $id = route('rooms.show', $room).'#room';
+
+        $hotelRoom = $this->filled([
             '@context' => 'https://schema.org',
             '@type' => 'HotelRoom',
-            'name' => $room->name,
-            'description' => strip_tags($room->description ?? ''),
+            '@id' => $id,
+            'name' => $facts['name'],
+            'description' => Str::limit($this->facts()->clean($room->getTranslation('description', $locale) ?: $room->getTranslation('short_description', $locale)), 500),
+            'url' => $facts['url'],
             'image' => PublicAsset::url($room->featured_image),
-            'occupancy' => [
-                '@type' => 'QuantitativeValue',
-                'maxValue' => $room->max_guests ?? 2,
-            ],
-            'bed' => [
-                '@type' => 'BedDetails',
-                'typeOfBed' => $room->bed_type ?? 'King',
-                'numberOfBeds' => $room->beds ?? 1,
-            ],
-            'amenityFeature' => collect($room->amenities ?? [])->map(fn ($a) => [
-                '@type' => 'LocationFeatureSpecification',
-                'name' => $a,
-                'value' => true,
-            ])->values()->toArray(),
-            'offers' => [
-                '@type' => 'Offer',
-                'price' => $room->price_per_night,
+            'floorSize' => $facts['square_meters'] ? ['@type' => 'QuantitativeValue', 'value' => $facts['square_meters'], 'unitCode' => 'MTK'] : null,
+            'occupancy' => $facts['max_guests'] ? ['@type' => 'QuantitativeValue', 'maxValue' => $facts['max_guests']] : null,
+            'numberOfBedrooms' => $facts['bedrooms'],
+            'numberOfBathroomsTotal' => $facts['bathrooms'],
+            'bed' => $facts['bed_type'] ? ['@type' => 'BedDetails', 'typeOfBed' => $facts['bed_type']] : null,
+            'amenityFeature' => $this->amenityFeatures($facts['amenities']),
+            'containedInPlace' => ['@id' => $this->hotelId()],
+        ]);
+
+        if (! $facts['price']) {
+            return [$hotelRoom];
+        }
+
+        return [$hotelRoom, [
+            '@context' => 'https://schema.org',
+            '@type' => 'Offer',
+            'name' => $facts['name'],
+            'url' => $facts['url'],
+            'itemOffered' => ['@id' => $id],
+            'offeredBy' => ['@id' => $this->hotelId()],
+            'priceCurrency' => 'EUR',
+            'price' => $facts['price'],
+            'priceSpecification' => [
+                '@type' => 'UnitPriceSpecification',
+                'price' => $facts['price'],
                 'priceCurrency' => 'EUR',
-                'availability' => 'https://schema.org/InStock',
-                'validFrom' => now()->toIso8601String(),
+                'unitCode' => 'DAY',
+                'unitText' => 'night',
             ],
-        ];
+        ]];
     }
 
-    public function getArticleSchema($article): array
+    public function getArticleSchema($article, ?string $url = null): array
     {
-        return [
+        $url ??= url()->current();
+
+        return $this->filled([
             '@context' => 'https://schema.org',
             '@type' => 'Article',
-            'headline' => $article->title,
-            'description' => strip_tags($article->excerpt ?? $article->content ?? ''),
+            'headline' => $this->clean($article->title),
+            'description' => Str::limit($this->clean($article->excerpt ?: $article->content), 300),
             'image' => PublicAsset::url($article->featured_image) ?? $this->defaultImage(),
             'datePublished' => $article->published_at?->toIso8601String(),
             'dateModified' => $article->updated_at?->toIso8601String(),
+            'inLanguage' => app()->getLocale(),
+            'url' => $url,
             'author' => [
                 '@type' => 'Organization',
                 'name' => $this->siteName(),
+                'url' => $this->homeUrl(),
             ],
             'publisher' => [
                 '@type' => 'Organization',
@@ -262,9 +386,9 @@ class SeoService
             ],
             'mainEntityOfPage' => [
                 '@type' => 'WebPage',
-                '@id' => url()->current(),
+                '@id' => $url,
             ],
-        ];
+        ]);
     }
 
     public function getBreadcrumbSchema(array $items): array
@@ -297,63 +421,22 @@ class SeoService
         ];
     }
 
-    public function getLocalBusinessSchema(): array
-    {
-        $s = $this->settings;
-
-        return array_filter([
-            '@context' => 'https://schema.org',
-            '@type' => 'LodgingBusiness',
-            'name' => $this->siteName(),
-            'description' => $s->get('meta_description') ?? $s->get('site_description', ''),
-            'url' => $this->homeUrl(),
-            'image' => $this->defaultImage(),
-            'telephone' => $s->get('phone', ''),
-            'email' => $s->get('email', ''),
-            'address' => $this->postalAddress(),
-            'geo' => $this->geo(),
-            'openingHoursSpecification' => [
-                '@type' => 'OpeningHoursSpecification',
-                'dayOfWeek' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-                'opens' => '00:00',
-                'closes' => '23:59',
-            ],
-        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
-    }
-
     /**
-     * WebSite schema. (The SearchAction pointing to a non-existent /search was removed.)
+     * WebSite schema (home page): name + alternateName feed Google's site name.
+     * (The SearchAction pointing to a non-existent /search was removed.)
      */
     public function getWebsiteSchema(): array
     {
-        return [
+        return $this->filled([
             '@context' => 'https://schema.org',
             '@type' => 'WebSite',
+            '@id' => $this->homeUrl().'#website',
             'name' => $this->siteName(),
+            'alternateName' => $this->alternateNames(),
             'url' => $this->homeUrl(),
             'inLanguage' => Locales::all(),
-        ];
-    }
-
-    public function getOrganizationSchema(): array
-    {
-        $s = $this->settings;
-
-        return array_filter([
-            '@context' => 'https://schema.org',
-            '@type' => 'Organization',
-            'name' => $this->siteName(),
-            'url' => $this->homeUrl(),
-            'logo' => PublicAsset::url($s->get('logo', 'img/logo.png')),
-            'contactPoint' => array_filter([
-                '@type' => 'ContactPoint',
-                'telephone' => $s->get('phone', ''),
-                'email' => $s->get('email', ''),
-                'contactType' => 'reservations',
-                'availableLanguage' => array_values(array_map(fn (array $def) => $def['label'], Locales::definitions())),
-            ]),
-            'sameAs' => $this->sameAs(),
-        ], fn ($value) => $value !== null && $value !== '' && $value !== []);
+            'publisher' => ['@id' => $this->hotelId()],
+        ]);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -365,6 +448,25 @@ class SeoService
         }
 
         return $this->pages[$slug];
+    }
+
+    /**
+     * One translatable SEO field of a registered page (see the priority in the class doc).
+     */
+    private function pageText(string $slug, string $column, string $key, string $locale, array $defaults = []): ?string
+    {
+        $page = $this->page($slug);
+        $registry = SeoPages::get($slug) ?? [];
+        $fallback = Locales::fallback();
+        $stored = $page ? $page->getTranslations($column) : [];
+
+        return $this->firstFilled([
+            $stored[$locale] ?? null,
+            $defaults[$key] ?? null,
+            $registry[$key][$locale] ?? null,
+            $stored[$fallback] ?? null,
+            $registry[$key][$fallback] ?? null,
+        ]);
     }
 
     private function build(array $defaults, array $core): array
@@ -388,6 +490,14 @@ class SeoService
         }
 
         return null;
+    }
+
+    /**
+     * Drops null / '' / [] values (schema.org objects never contain empty properties).
+     */
+    private function filled(array $values): array
+    {
+        return array_filter($values, fn ($value) => $value !== null && $value !== '' && $value !== []);
     }
 
     private function clean(?string $value): string
@@ -471,14 +581,31 @@ class SeoService
             : $base.'?locale='.$locale;
     }
 
-    private function siteName(): string
+    private function siteName(?string $locale = null): string
     {
-        return (string) ($this->settings->get('site_name') ?? config('app.name'));
+        return (string) ($this->settings->get('site_name', null, $locale) ?? config('app.name'));
+    }
+
+    /**
+     * Other names the hotel is known and searched by (all languages + Admin -> Settings
+     * "Other names"), without the name used in `name`.
+     */
+    private function alternateNames(): array
+    {
+        return array_values(array_diff($this->facts()->names(), [$this->siteName()]));
     }
 
     private function homeUrl(): string
     {
         return rtrim(url('/'), '/').'/';
+    }
+
+    /**
+     * Stable id of the hotel entity, so every page's schema refers to the same hotel.
+     */
+    private function hotelId(): string
+    {
+        return $this->homeUrl().'#hotel';
     }
 
     private function homeLabel(): string
@@ -506,14 +633,14 @@ class SeoService
         $lat = $this->settings->get('latitude');
         $lng = $this->settings->get('longitude');
 
-        if (! $lat || ! $lng) {
+        if (! is_numeric($lat) || ! is_numeric($lng)) {
             return null;
         }
 
         return [
             '@type' => 'GeoCoordinates',
-            'latitude' => $lat,
-            'longitude' => $lng,
+            'latitude' => (float) $lat,
+            'longitude' => (float) $lng,
         ];
     }
 
@@ -527,25 +654,40 @@ class SeoService
         ));
     }
 
-    private function getAmenities(): array
+    /**
+     * @param  array<int, string>  $labels
+     */
+    private function amenityFeatures(array $labels): array
     {
-        $amenities = [
-            'Free WiFi',
-            'Swimming Pool',
-            'Spa',
-            'Restaurant',
-            'Bar',
-            'Room Service',
-            'Parking',
-            'Air Conditioning',
-            'Fitness Center',
-            'Conference Rooms',
-        ];
-
-        return collect($amenities)->map(fn ($a) => [
+        return array_map(fn (string $label) => [
             '@type' => 'LocationFeatureSpecification',
-            'name' => $a,
+            'name' => $label,
             'value' => true,
-        ])->toArray();
+        ], array_values($labels));
+    }
+
+    /**
+     * Restaurant / EventVenue / DaySpa ... of the hotel. Standalone (on its own page) it
+     * also names the hotel it is in and the address; nested in the Hotel it doesn't.
+     */
+    private function facilitySchema(array $facility, bool $standalone): array
+    {
+        return $this->filled([
+            '@context' => $standalone ? 'https://schema.org' : null,
+            '@type' => $facility['type'],
+            '@id' => $facility['id'],
+            'name' => $facility['name'],
+            'description' => $facility['description'],
+            'url' => $facility['url'],
+            'telephone' => $facility['telephone'],
+            'address' => $standalone && $facility['type'] !== 'EventVenue' ? $this->postalAddress() : null,
+            'openingHoursSpecification' => array_map(fn (array $hours) => [
+                '@type' => 'OpeningHoursSpecification',
+                'dayOfWeek' => $hours['days'],
+                'opens' => $hours['opens'],
+                'closes' => $hours['closes'],
+            ], $facility['hours']),
+            'containedInPlace' => $standalone ? ['@id' => $this->hotelId()] : null,
+        ]);
     }
 }

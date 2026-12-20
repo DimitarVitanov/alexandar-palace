@@ -38,8 +38,8 @@ class SeoTest extends AdminTestCase
         app()->setLocale('en');
         $seo = $this->seo()->forPage('congress-center');
 
-        $this->assertSame('Congress Center', $seo['title']);
-        $this->assertStringStartsWith('Hotel Aleksandar Palace has established', $seo['description']);
+        $this->assertSame('Congress & Conference Center in Skopje', $seo['title']);
+        $this->assertStringStartsWith('Conference venue in Skopje', $seo['description']);
         $this->assertSame(url('/congress-center'), $seo['canonical']);
         $this->assertFalse($seo['noindex']);
         $this->assertFalse($seo['noIndex']);
@@ -74,7 +74,7 @@ class SeoTest extends AdminTestCase
         app()->setLocale('mk');
         $mk = $this->seo()->forPage('about');
         $this->assertSame('За нас MK', $mk['title']);
-        $this->assertStringStartsWith('Запознајте го Александар Палас', $mk['description']); // registry Macedonian default before English
+        $this->assertSame(SeoPages::get('about')['description']['mk'], $mk['description']); // registry Macedonian default before English
         $this->assertSame(asset('assets/paradise/uploads/2026/12/about-share.jpg'), $mk['image']);
         $this->assertSame(url('/about-us').'?locale=mk', $mk['canonical']); // each language is its own canonical
         $this->assertTrue($mk['noindex']);

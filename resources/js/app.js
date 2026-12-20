@@ -8,12 +8,24 @@ import { createI18n } from 'vue-i18n';
 
 import defaultMessages from '@/i18n/messages';
 import { vDefer } from './theme/defer';
+import DesignSwitcher from './Components/DesignSwitcher.vue';
 
 // Site name for <title>: Admin → Settings (site_name), shared by the server
 let siteName = import.meta.env.VITE_APP_NAME || 'Alexandar Palace';
 const pageComponents = import.meta.glob('./Pages/**/*.vue');
 
+// Public design (config/designs.php), set on <html data-design> by app.blade.php. Redesigns live
+// in ./Designs/<Dir>/Pages; pages a design doesn't have (and all admin pages) use ./Pages.
+const designDirs = { a: 'A', b: 'B' };
+const designDir = designDirs[document.documentElement.dataset.design];
+const designPages = import.meta.glob('./Designs/*/Pages/**/*.vue');
+
 const resolvePage = (name) => {
+    const designed = designDir && designPages[`./Designs/${designDir}/Pages/${name}.vue`];
+    if (designed) {
+        return designed();
+    }
+
     if (name === 'Booking') {
         return import('./Pages/Booking.vue');
     }
@@ -56,7 +68,9 @@ createInertiaApp({
             messages,
         });
 
-        const app = createApp({ render: () => h(App, props) })
+        // Design preview (staging/local): a floating switcher next to the page
+        const preview = initial.design?.preview && !props.initialPage.component.startsWith('Admin/');
+        const app = createApp({ render: () => (preview ? [h(App, props), h(DesignSwitcher)] : h(App, props)) })
             .use(plugin)
             .use(ZiggyVue)
             .use(i18n)
@@ -72,6 +86,7 @@ createInertiaApp({
         });
 
         app.mount(el);
+        document.getElementById('crawler-content')?.remove(); // server-rendered text copy for crawlers (partials/crawler-content)
     },
     progress: {
         color: '#4B5563',

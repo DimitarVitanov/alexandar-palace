@@ -127,6 +127,7 @@ class SiteSettings
             'checkin_time' => ['group' => 'hotel', 'type' => 'time', 'label' => 'Check-in from', 'default' => '14:00'],
             'checkout_time' => ['group' => 'hotel', 'type' => 'time', 'label' => 'Check-out until', 'default' => '11:00'],
             'total_rooms' => ['group' => 'hotel', 'type' => 'number', 'label' => 'Total rooms', 'default' => '120'],
+            'alternate_names' => ['group' => 'hotel', 'type' => 'textarea', 'label' => 'Other names of the hotel', 'default' => "Hotel Aleksandar Palace\nХотел Александар Палас\nAleksandar Palace\nAlexandar Palace\nAleksander Palace", 'description' => 'One per line: spellings guests and search engines use. Used in structured data (schema.org alternateName) and /llms.txt.'],
 
             // Analytics
             'google_analytics_id' => ['group' => 'analytics', 'type' => 'text', 'label' => 'Google Analytics ID', 'default' => ''],

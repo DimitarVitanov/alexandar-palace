@@ -42,7 +42,8 @@ class HeroImage
 
     private static function bookingImage(array $props): string
     {
-        $roomId = (int) request()->query('room');
+        // BookingController resolves ?room=<slug> to selectedRoomId
+        $roomId = (int) Arr::get($props, 'selectedRoomId');
         $room = collect(Arr::get($props, 'rooms', []))->first(fn ($room) => (int) Arr::get($room, 'id') === $roomId);
 
         return Arr::get($room, 'featured_image') ?: 'img/about-us-modified.webp';

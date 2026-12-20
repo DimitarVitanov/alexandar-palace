@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Room;
 use App\Models\Translation;
 use App\Services\SiteSettings;
+use App\Support\Design;
 use App\Support\Locales;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -42,6 +43,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'locale' => fn () => app()->getLocale(),
             'onlineBooking' => fn () => (bool) config('booking.online'),
+            // Public design (config/designs.php); options are listed only in preview mode
+            'design' => fn () => Design::payload(),
             // Admin-edited UI text, current language only (app.js merges it over messages.js)
             'dbTranslations' => fn () => Translation::payloadFor(),
             // Contact details, social links, opening hours, logos (Admin → Settings)

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveDesign;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // and before HandleInertiaRequests (so the shared locale prop is correct).
         $middleware->web(append: [
             SetLocale::class,
+            ResolveDesign::class,
             HandleInertiaRequests::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ]);

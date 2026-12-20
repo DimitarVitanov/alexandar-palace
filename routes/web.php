@@ -16,11 +16,16 @@ use App\Http\Controllers\ActivitiesController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\AmenitiesController;
+use App\Http\Controllers\Seo\LlmsTxtController;
 use App\Http\Controllers\Seo\SitemapController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
-Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+// Files for crawlers: no session, cookies or locale detection (same response for every bot)
+Route::withoutMiddleware('web')->group(function () {
+    Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+    Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+    Route::get('/llms.txt', LlmsTxtController::class)->name('llms');
+});
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
 Route::post('/login', [AuthController::class, 'login'])->middleware('guest');
@@ -31,7 +36,13 @@ Route::get('/locale/{locale}', function (string $locale) {
         session(['locale' => $locale, 'locale_set_by_user' => true]);
         app()->setLocale($locale);
     }
-    return back();
+
+    // Back to the same page on this site, without a ?locale= that would override the choice
+    $previous = parse_url(url()->previous());
+    parse_str($previous['query'] ?? '', $query);
+    unset($query['locale']);
+
+    return redirect(($previous['path'] ?? '/').($query ? '?'.http_build_query($query) : ''));
 })->name('locale');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');

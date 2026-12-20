@@ -30,7 +30,7 @@ class ContactController extends Controller
             'sections' => $page?->sections->keyBy('key'),
             'rooms' => $rooms,
             'settings' => $settings,
-            'seo' => $this->seoService->forPage('contacts', ['schema' => [$this->seoService->getLocalBusinessSchema()]]),
+            'seo' => $this->seoService->forPage('contacts'),
         ]);
     }
 
