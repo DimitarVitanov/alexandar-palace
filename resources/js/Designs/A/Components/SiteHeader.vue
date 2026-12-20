@@ -52,7 +52,7 @@ const closeMenu = async () => {
     <header class="a-header" :class="{ 'is-solid': solid }">
         <div class="a-header__bar">
             <div class="a-header__left">
-                <button ref="toggle" type="button" class="a-header__menu" aria-controls="a-menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="openMenu">
+                <button ref="toggle" type="button" class="a-header__menu" :aria-label="copy.menu" aria-controls="a-menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="openMenu">
                     <span class="a-burger" aria-hidden="true"><i></i><i></i><i></i></span>
                     <span class="a-header__menu-label">{{ copy.menu }}</span>
                 </button>

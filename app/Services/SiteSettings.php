@@ -26,7 +26,7 @@ class SiteSettings
 {
     public const CACHE_KEY = 'site_settings.values';
 
-    public const PUBLIC_CACHE_PREFIX = 'site_settings.public.';
+    public const PUBLIC_CACHE_PREFIX = 'site_settings.public.v2.';
 
     /**
      * Settings groups in display order.
@@ -237,7 +237,7 @@ class SiteSettings
             $locale = Locales::fallback();
         }
 
-        return Cache::rememberForever(self::PUBLIC_CACHE_PREFIX.$locale, function () use ($locale) {
+        $payload = Cache::rememberForever(self::PUBLIC_CACHE_PREFIX.$locale, function () use ($locale) {
             $get = fn (string $key, mixed $default = null) => $this->get($key, $default, $locale);
 
             $address = (string) $get('address', '');
@@ -265,9 +265,10 @@ class SiteSettings
             return [
                 'site_name' => $get('site_name', config('app.name')),
                 'tagline' => $get('site_description', ''),
-                'logo' => PublicAsset::url($get('logo', 'img/logo.png')),
-                'logo_sticky' => PublicAsset::url($get('logo_sticky', 'img/logo_sticky.png')),
-                'default_og_image' => PublicAsset::url($get('og_image', 'img/hero_home_1.jpg')),
+                // Stored paths; made absolute below, per request
+                'logo' => $get('logo', 'img/logo.png'),
+                'logo_sticky' => $get('logo_sticky', 'img/logo_sticky.png'),
+                'default_og_image' => $get('og_image', 'img/hero_home_1.jpg'),
                 'contact' => [
                     'phone' => $phone,
                     'phone_href' => static::telHref($phone),
@@ -314,6 +315,14 @@ class SiteSettings
                 ],
             ];
         });
+
+        // Absolute URLs are built for the current request: a cached one would keep the host
+        // of whatever built the cache first (e.g. http://localhost from a console command)
+        foreach (['logo', 'logo_sticky', 'default_og_image'] as $key) {
+            $payload[$key] = PublicAsset::url($payload[$key]);
+        }
+
+        return $payload;
     }
 
     /**

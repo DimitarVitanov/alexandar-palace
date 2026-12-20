@@ -126,7 +126,8 @@
 .a-site p {
     margin: 0;
 }
-.a-site a {
+/* :where() keeps this reset weaker than component classes (e.g. .a-btn--gold on an <a>) */
+:where(.a-site) a {
     color: inherit;
     text-decoration: none;
 }
