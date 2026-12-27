@@ -85,13 +85,10 @@
         width: 100%;
         margin: 0;
     }
+    /* Not just visually hidden: a clipped <thead> keeps its full width, and a browser that
+       does not clip table sections would let the card scroll sideways. */
     .admin-main table[data-stack] > thead {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
+        display: none;
     }
     .admin-main table[data-stack] > tbody {
         display: block;
@@ -213,4 +210,10 @@
     .admin-main :is(.overflow-x-auto, .table-responsive) > table[data-stack] {
         min-width: min(calc(var(--admin-cols, 1) * 120px), 1100px);
     }
+}
+
+/* iOS Safari gives date and time fields a fixed minimum width; let them shrink with their column */
+.admin-panel input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+    min-width: 0;
+    max-width: 100%;
 }

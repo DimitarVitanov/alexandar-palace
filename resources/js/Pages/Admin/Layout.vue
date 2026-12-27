@@ -247,7 +247,7 @@ const isActive = (item) => item.href === activeHref.value;
             </div>
 
             <!-- Navigation -->
-            <nav class="flex-1 overflow-y-auto py-3" style="scrollbar-width: thin; scrollbar-color: #1e293b transparent; overscroll-behavior: contain;">
+            <nav class="flex-1 overflow-y-auto py-3" style="scrollbar-width: thin; scrollbar-color: #1e293b transparent; overscroll-behavior: contain; overflow-x: hidden;">
                 <div v-for="(section, sectionIndex) in visibleSections" :key="section.title || `section-${sectionIndex}`" class="mb-1">
                     <div v-if="!railOnly && section.title" class="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-widest" style="color: #64748b; letter-spacing: 0.1em;">
                         {{ section.title }}
@@ -449,6 +449,7 @@ const isActive = (item) => item.href === activeHref.value;
     }
     .admin-sidebar {
         width: min(300px, 86vw);
+        overflow-x: hidden;
         transform: translateX(-100%);
         visibility: hidden;
         transition: transform 0.25s ease, visibility 0s linear 0.25s;
