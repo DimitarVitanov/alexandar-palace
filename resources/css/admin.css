@@ -75,11 +75,15 @@
         overflow-wrap: break-word;
     }
 
-    /*
-     * List tables become a stack of cards: one card per row, the column heading shown
-     * above each value. Layout.vue marks the tables and cells (data-stack, data-label);
-     * add data-no-stack to a <table> to keep it as a table.
-     */
+}
+
+/*
+ * Below 1024px (phones, foldables, tablets: wherever the sidebar is a drawer) list tables
+ * become a stack of cards, one card per row with the column heading above each value, so
+ * nothing ever scrolls sideways. Layout.vue marks the tables and cells (data-stack,
+ * data-label); add data-no-stack to a <table> to keep it as a table.
+ */
+@media (max-width: 1023.98px) {
     .admin-main table[data-stack] {
         display: block;
         width: 100%;
@@ -96,7 +100,7 @@
     .admin-main table[data-stack] > tbody > tr {
         position: relative;
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
         gap: 12px 16px;
         padding: 16px;
         border-top: 1px solid #e2e8f0;
@@ -159,7 +163,7 @@
  * so these resets live in `base`, which is ordered before `bootstrap` (see app.css).
  */
 @layer base {
-    @media (max-width: 639.98px) {
+    @media (max-width: 1023.98px) {
         .admin-main table[data-stack] {
             min-width: 0 !important;
         }
@@ -178,18 +182,13 @@
 
 /*
  * Section tabs beside a form (Settings, Homepage, Rooms, News, Pages): a vertical list
- * on desktop, one scrollable row of tabs above the form on phones and tablets.
+ * on desktop, tabs that wrap above the form on phones and tablets.
  */
 @media (max-width: 1023.98px) {
     .admin-tabs {
         display: flex;
+        flex-wrap: wrap;
         gap: 4px;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scrollbar-width: none;
-    }
-    .admin-tabs::-webkit-scrollbar {
-        display: none;
     }
     .admin-tabs > button {
         flex: 0 0 auto;
@@ -202,11 +201,11 @@
 }
 
 /*
- * Tablets and up: a list table keeps about 120px per column and scrolls sideways inside
+ * Desktop: a list table keeps about 120px per column and scrolls sideways inside
  * its wrapper when that does not fit, instead of squeezing every column until dates and
  * references wrap letter by letter. Layout.vue sets --admin-cols to the number of columns.
  */
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
     .admin-main :is(.overflow-x-auto, .table-responsive) > table[data-stack] {
         min-width: min(calc(var(--admin-cols, 1) * 120px), 1100px);
     }
