@@ -76,7 +76,7 @@ const submit = () => {
         </div>
 
         <!-- Right Panel - Login Form -->
-        <div class="w-full lg:w-1/2 flex items-center justify-center p-8" style="background: #f8fafc;">
+        <div class="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8" style="background: #f8fafc;">
             <div class="w-full max-w-md">
                 <!-- Mobile logo -->
                 <div class="flex items-center gap-3 mb-8 lg:hidden">
@@ -87,7 +87,7 @@ const submit = () => {
                 </div>
 
                 <!-- Form card -->
-                <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-8">
+                <div class="bg-white rounded-2xl shadow-xl border border-slate-100 p-6 sm:p-8">
                     <div class="mb-8">
                         <h2 class="text-2xl font-bold text-slate-900">Sign in</h2>
                         <p class="text-slate-500 mt-1">Enter your credentials to access the admin panel</p>

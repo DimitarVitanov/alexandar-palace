@@ -135,14 +135,14 @@ const facilityIcons = [
             </button>
         </template>
 
-        <div class="flex gap-6">
+        <div class="flex flex-col lg:flex-row gap-6">
             <!-- Tabs Sidebar -->
-            <div class="w-64 flex-shrink-0">
+            <div class="lg:w-64 flex-shrink-0">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="p-4 border-b border-slate-200">
+                    <div class="hidden lg:block p-4 border-b border-slate-200">
                         <h3 class="font-semibold text-slate-800">Sections</h3>
                     </div>
-                    <nav class="p-2">
+                    <nav class="admin-tabs p-2">
                         <button
                             v-for="tab in tabs"
                             :key="tab.key"
@@ -168,7 +168,7 @@ const facilityIcons = [
             </div>
 
             <!-- Content Area -->
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
                 <form @submit.prevent="submit">
                     <!-- Hero Section -->
                     <div v-show="activeTab === 'hero'" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">

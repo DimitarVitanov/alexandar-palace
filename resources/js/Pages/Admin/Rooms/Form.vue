@@ -138,11 +138,11 @@ const bedTypes = [
             </button>
         </template>
 
-        <div class="flex gap-6">
+        <div class="flex flex-col lg:flex-row gap-6">
             <!-- Tabs Sidebar -->
-            <div class="w-56 flex-shrink-0">
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden sticky top-24">
-                    <nav class="p-2">
+            <div class="lg:w-56 flex-shrink-0">
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-6">
+                    <nav class="admin-tabs p-2">
                         <button
                             v-for="tab in tabs"
                             :key="tab.key"
@@ -162,7 +162,7 @@ const bedTypes = [
             </div>
 
             <!-- Content Area -->
-            <div class="flex-1 max-w-3xl">
+            <div class="flex-1 min-w-0 max-w-3xl">
                 <form @submit.prevent="submit">
                     <!-- Basic Info Tab -->
                     <div v-show="activeTab === 'basic'" class="space-y-6">

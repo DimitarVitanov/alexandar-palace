@@ -86,7 +86,7 @@ const submit = () => {
         <div class="flex flex-col lg:flex-row gap-6">
             <div class="lg:w-56 flex-shrink-0">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-6">
-                    <nav class="p-2">
+                    <nav class="admin-tabs p-2">
                         <button
                             v-for="tab in tabs"
                             :key="tab.key"

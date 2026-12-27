@@ -81,11 +81,11 @@ const serviceName = (service) => (typeof service.name === 'object' ? (service.na
 
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6">
             <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
                     <button class="p-2 hover:bg-slate-100 rounded-lg transition-colors" @click="goToMonth(-1)">
                         <i class="bi bi-chevron-left"></i>
                     </button>
-                    <h2 class="text-xl font-semibold text-slate-800 min-w-[200px] text-center">{{ monthName }}</h2>
+                    <h2 class="text-lg sm:text-xl font-semibold text-slate-800 flex-1 sm:flex-none sm:min-w-[200px] text-center">{{ monthName }}</h2>
                     <button class="p-2 hover:bg-slate-100 rounded-lg transition-colors" @click="goToMonth(1)">
                         <i class="bi bi-chevron-right"></i>
                     </button>
@@ -93,12 +93,12 @@ const serviceName = (service) => (typeof service.name === 'object' ? (service.na
                         Today
                     </button>
                 </div>
-                <div class="flex items-center gap-4">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
                     <select v-model="selectedService" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
                         <option value="">All services</option>
                         <option v-for="service in services" :key="service.id" :value="service.id">{{ serviceName(service) }}</option>
                     </select>
-                    <div class="flex items-center gap-3 text-sm">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                         <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-500"></span> Pending</span>
                         <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-green-500"></span> Confirmed</span>
                         <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-blue-500"></span> Completed</span>

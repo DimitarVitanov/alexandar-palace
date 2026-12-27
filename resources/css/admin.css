@@ -19,3 +19,198 @@
         accent-color: #d97706;
     }
 }
+
+/*
+ * Buttons used in the page header by several admin pages (class="btn-primary" /
+ * "btn-secondary" without Bootstrap's "btn"). Same look as the Tailwind buttons
+ * on the other pages.
+ */
+@layer components {
+    .btn-primary:not(.btn),
+    .btn-secondary:not(.btn) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem 1rem;
+        border-radius: 0.5rem;
+        border: 1px solid transparent;
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn-primary:not(.btn) {
+        background: #f59e0b;
+        color: #fff;
+    }
+    .btn-primary:not(.btn):hover {
+        background: #d97706;
+        color: #fff;
+    }
+    .btn-secondary:not(.btn) {
+        background: #fff;
+        border-color: #cbd5e1;
+        color: #334155;
+    }
+    .btn-secondary:not(.btn):hover {
+        background: #f8fafc;
+        color: #0f172a;
+    }
+}
+
+/*
+ * Phones (< 640px). These rules are unlayered on purpose: they have to win over
+ * the Tailwind utilities the pages put on table cells (padding, text-right, widths).
+ */
+@media (max-width: 639.98px) {
+    /* iOS zooms the page when a focused field has text smaller than 16px */
+    .admin-panel :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
+        font-size: 16px;
+    }
+
+    /* Long emails, URLs and keys wrap instead of pushing the page wider */
+    .admin-main {
+        overflow-wrap: break-word;
+    }
+
+    /*
+     * List tables become a stack of cards: one card per row, the column heading shown
+     * above each value. Layout.vue marks the tables and cells (data-stack, data-label);
+     * add data-no-stack to a <table> to keep it as a table.
+     */
+    .admin-main table[data-stack] {
+        display: block;
+        width: 100%;
+        margin: 0;
+    }
+    .admin-main table[data-stack] > thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .admin-main table[data-stack] > tbody {
+        display: block;
+    }
+    .admin-main table[data-stack] > tbody > tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 16px;
+        padding: 16px;
+        border-top: 1px solid #e2e8f0;
+    }
+    .admin-main table[data-stack] > tbody > tr:first-child {
+        border-top: 0;
+    }
+    .admin-main table[data-stack] > tbody > tr > td {
+        display: block;
+        min-width: 0;
+        white-space: normal;
+    }
+    .admin-main td[data-stack='field']::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    /* Content the pages centre or right-align in a column lines up left in a card */
+    .admin-main td[data-stack='field'] > :is(div, span, a).flex,
+    .admin-main td[data-stack='field'] > .inline-flex,
+    .admin-main td[data-stack='actions'] > .flex {
+        justify-content: flex-start;
+    }
+    .admin-main td[data-stack='primary'],
+    .admin-main td[data-stack='actions'],
+    .admin-main td[data-stack='full'] {
+        grid-column: 1 / -1;
+    }
+    .admin-main td[data-stack='actions'] > .flex {
+        flex-wrap: wrap;
+    }
+    .admin-main td[data-stack='marker']:empty {
+        display: none;
+    }
+    /* Avatars and thumbnails keep their size; the text beside them wraps */
+    .admin-main td[data-stack] .flex > * {
+        min-width: 0;
+    }
+    .admin-main td[data-stack] .flex > :is(img, .rounded-full, .rounded-lg, .rounded-xl):not(:has(*)),
+    .admin-main td[data-stack] .flex > :is(img, [class*='w-8'], [class*='w-10'], [class*='w-12'], [class*='w-16']) {
+        flex-shrink: 0;
+    }
+    /* A leading column without a heading (unread dot, checkbox) sits in the card's corner */
+    .admin-main td[data-stack='marker'] {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+    }
+}
+
+/*
+ * The cells' own spacing and alignment come from utility classes, and Bootstrap's (py-4,
+ * text-center, w-25...) are !important. Among !important rules an earlier cascade layer wins,
+ * so these resets live in `base`, which is ordered before `bootstrap` (see app.css).
+ */
+@layer base {
+    @media (max-width: 639.98px) {
+        .admin-main table[data-stack] {
+            min-width: 0 !important;
+        }
+        .admin-main table[data-stack] > tbody > tr > td {
+            width: auto !important;
+            padding: 0 !important;
+            border: 0 !important;
+            text-align: left !important;
+        }
+        .admin-main table[data-stack] > tbody > tr > td[data-stack='full'] {
+            padding: 16px 0 !important;
+            text-align: center !important;
+        }
+    }
+}
+
+/*
+ * Section tabs beside a form (Settings, Homepage, Rooms, News, Pages): a vertical list
+ * on desktop, one scrollable row of tabs above the form on phones and tablets.
+ */
+@media (max-width: 1023.98px) {
+    .admin-tabs {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+    }
+    .admin-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    .admin-tabs > button {
+        flex: 0 0 auto;
+        width: auto;
+        white-space: nowrap;
+    }
+    .admin-tabs > button > .ml-auto {
+        margin-left: 4px;
+    }
+}
+
+/*
+ * Tablets and up: a list table keeps about 120px per column and scrolls sideways inside
+ * its wrapper when that does not fit, instead of squeezing every column until dates and
+ * references wrap letter by letter. Layout.vue sets --admin-cols to the number of columns.
+ */
+@media (min-width: 640px) {
+    .admin-main :is(.overflow-x-auto, .table-responsive) > table[data-stack] {
+        min-width: min(calc(var(--admin-cols, 1) * 120px), 1100px);
+    }
+}

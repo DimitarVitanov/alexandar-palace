@@ -7,6 +7,11 @@ const props = defineProps({
     unit: Object,
 });
 
+// The edit page sends the room's name as { en, mk, ... }, the create page as text.
+const roomName = typeof props.room?.name === 'object' && props.room?.name
+    ? (props.room.name.en || Object.values(props.room.name).find(Boolean) || '')
+    : (props.room?.name || '');
+
 const form = useForm({
     unit_code: props.unit?.unit_code || '',
     floor: props.unit?.floor || '',
@@ -38,7 +43,7 @@ const submit = () => {
                 <h1 class="text-xl font-bold text-slate-800 mb-2">
                     {{ unit ? 'Edit Room Unit' : 'Add Room Unit' }}
                 </h1>
-                <p class="text-slate-600 mb-6">Room Type: <strong>{{ room.name }}</strong></p>
+                <p class="text-slate-600 mb-6">Room Type: <strong>{{ roomName }}</strong></p>
 
                 <form @submit.prevent="submit" class="space-y-6">
                     <div>

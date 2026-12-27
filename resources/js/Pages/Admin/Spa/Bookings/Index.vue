@@ -215,7 +215,7 @@ const getServiceName = (service) => {
                         </tr>
                         <tr v-for="item in bookings.data" :key="item.id" class="hover:bg-slate-50 transition-colors">
                             <td class="px-4 py-3">
-                                <span class="font-mono text-sm text-purple-600 font-medium">{{ item.booking_reference }}</span>
+                                <span class="font-mono text-sm text-purple-600 font-medium whitespace-nowrap">{{ item.booking_reference }}</span>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="font-medium text-slate-800 text-sm">{{ item.name }}</div>
@@ -225,7 +225,7 @@ const getServiceName = (service) => {
                                 {{ getServiceName(item.spa_service) }}
                             </td>
                             <td class="px-4 py-3">
-                                <div class="text-sm text-slate-800">{{ formatDate(item.booking_date) }}</div>
+                                <div class="text-sm text-slate-800 whitespace-nowrap">{{ formatDate(item.booking_date) }}</div>
                                 <div class="text-xs text-slate-500">{{ item.start_time }} - {{ item.end_time }}</div>
                             </td>
                             <td class="px-4 py-3 text-right text-sm font-medium text-slate-800">

@@ -160,8 +160,8 @@ const submitBoost = () => {
         </div>
 
         <template v-else>
-            <div class="grid gap-6 lg:grid-cols-3">
-                <div class="lg:col-span-2 rounded-lg bg-white border border-slate-200 p-5">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <div class="lg:col-span-2 min-w-0 rounded-lg bg-white border border-slate-200 p-4 sm:p-5">
                     <h2 class="font-semibold text-slate-800 mb-1">
                         Availability calendar — <span class="text-amber-700">{{ selectedRoomName }}</span>
                     </h2>
@@ -178,7 +178,7 @@ const submitBoost = () => {
                     />
                 </div>
 
-                <div class="rounded-lg bg-white border border-slate-200 p-5">
+                <div class="min-w-0 rounded-lg bg-white border border-slate-200 p-4 sm:p-5">
                     <h2 class="font-semibold text-slate-800 mb-1">
                         {{ periodForm.id ? 'Edit availability period' : 'Release rooms for a period' }}
                     </h2>
@@ -220,6 +220,7 @@ const submitBoost = () => {
                 <div class="px-5 py-4 border-b border-slate-200">
                     <h2 class="font-semibold text-slate-800">Availability periods — {{ selectedRoomName }}</h2>
                 </div>
+                <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 text-slate-500">
                         <tr>
@@ -254,10 +255,11 @@ const submitBoost = () => {
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </template>
 
-        <div v-if="modalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="modalOpen = false">
+        <div v-if="modalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto" @click.self="modalOpen = false">
             <div class="w-full max-w-md rounded-lg bg-white p-6">
                 <h3 class="text-lg font-semibold text-slate-800">Change room quantity</h3>
                 <p class="text-sm text-slate-500 mb-4">

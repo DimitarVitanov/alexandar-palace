@@ -108,18 +108,18 @@ const confirmedCount = computed(() => {
 
 <template>
     <AdminLayout title="Court Bookings Calendar">
-        <div class="min-h-screen bg-slate-50 p-6">
+        <div class="min-h-screen bg-slate-50 lg:p-6">
             <!-- Header -->
             <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div>
-                    <h1 class="text-2xl font-bold text-slate-800">Court Schedule</h1>
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Court Schedule</h1>
                     <p class="text-slate-500">Visual overview of all court bookings</p>
                 </div>
-                <div class="flex items-center gap-3">
-                    <Link v-if="can('courts.manage')" href="/admin/court-settings" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
+                <div class="flex flex-wrap items-center gap-3">
+                    <Link v-if="can('courts.manage')" href="/admin/court-settings" class="whitespace-nowrap px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
                         <i class="bi bi-gear mr-2"></i> Courts & Pricing
                     </Link>
-                    <Link href="/admin/tennis-court-bookings" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
+                    <Link href="/admin/tennis-court-bookings" class="whitespace-nowrap px-4 py-2 bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors">
                         <i class="bi bi-list-ul mr-2"></i> List View
                     </Link>
                 </div>
@@ -129,16 +129,16 @@ const confirmedCount = computed(() => {
             <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
                 <!-- Date Picker -->
                 <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                    <div class="flex items-center gap-4">
+                    <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
                         <button @click="changeDate(-1)" class="p-2 hover:bg-slate-100 rounded-lg transition-colors">
                             <i class="bi bi-chevron-left text-xl"></i>
                         </button>
-                        <div class="flex-1 text-center">
+                        <div class="flex-1 min-w-[150px] text-center">
                             <input 
                                 type="date" 
                                 v-model="currentDate" 
                                 @change="goToDate"
-                                class="text-lg font-semibold text-slate-800 border-0 bg-transparent text-center cursor-pointer focus:outline-none"
+                                class="max-w-full text-lg font-semibold text-slate-800 border-0 bg-transparent text-center cursor-pointer focus:outline-none"
                             >
                             <p class="text-slate-500 text-sm">{{ formatDate(currentDate) }}</p>
                         </div>
@@ -209,20 +209,20 @@ const confirmedCount = computed(() => {
                 <div v-for="(data, key) in filteredSchedule" :key="key" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                     <!-- Court Header with Illustration -->
                     <div :class="['bg-gradient-to-r p-4 text-white', getCourtColor(data.court.court_type)]">
-                        <div class="flex items-center gap-4">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                             <!-- Court Illustration -->
-                            <div class="w-20 h-20 bg-white/20 rounded-xl flex items-center justify-center text-4xl backdrop-blur-sm">
+                            <div class="w-14 h-14 sm:w-20 sm:h-20 flex-shrink-0 bg-white/20 rounded-xl flex items-center justify-center text-3xl sm:text-4xl backdrop-blur-sm">
                                 {{ getCourtIcon(data.court.court_type) }}
                             </div>
-                            <div class="flex-1">
+                            <div class="flex-1 min-w-[55%] sm:min-w-0">
                                 <h3 class="text-xl font-bold">{{ data.court.name || data.court.display_name }}</h3>
                                 <p class="text-white/80">
                                     {{ data.court.slot_duration }} min slots • Capacity {{ data.court.capacity }} • Max {{ data.court.max_players }} players
                                     <span v-if="data.court.price_per_slot"> • from {{ Number(data.court.price_per_slot) }} MKD/hour</span>
                                 </p>
                             </div>
-                            <div class="text-right">
-                                <p class="text-3xl font-bold">{{ data.bookings_count }}</p>
+                            <div class="flex items-baseline gap-2 sm:block sm:text-right">
+                                <p class="text-2xl sm:text-3xl font-bold">{{ data.bookings_count }}</p>
                                 <p class="text-white/80 text-sm">bookings this day</p>
                                 <p v-if="data.blocked" class="mt-1 inline-block px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-bold uppercase">Blocked</p>
                             </div>

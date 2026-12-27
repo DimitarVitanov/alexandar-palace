@@ -87,7 +87,7 @@ const submit = () => {
         <div class="flex flex-col lg:flex-row gap-6">
             <div class="lg:w-56 flex-shrink-0">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-6">
-                    <nav class="p-2">
+                    <nav class="admin-tabs p-2">
                         <button
                             v-for="tab in tabs"
                             :key="tab.key"
@@ -105,7 +105,7 @@ const submit = () => {
                 </div>
             </div>
 
-            <form @submit.prevent="submit" class="flex-1 max-w-4xl space-y-6">
+            <form @submit.prevent="submit" class="flex-1 min-w-0 max-w-4xl space-y-6">
                 <div v-show="activeTab === 'content'" class="space-y-6">
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                         <h3 class="text-lg font-semibold text-slate-800 mb-4">Article Content</h3>

@@ -43,13 +43,13 @@ const loadPreview = async () => {
 
 <template>
     <Layout title="Edit Email Template">
-        <div class="p-6">
-            <div class="flex justify-between items-center mb-6">
-                <div>
-                    <h1 class="text-2xl font-bold text-slate-800">Edit Email Template</h1>
+        <div class="lg:p-6">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
+                <div class="min-w-0">
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Edit Email Template</h1>
                     <p class="text-slate-500">{{ template.name }}</p>
                 </div>
-                <Link href="/admin/email-templates" class="text-slate-600 hover:text-slate-800">
+                <Link href="/admin/email-templates" class="text-slate-600 hover:text-slate-800 whitespace-nowrap">
                     <i class="bi bi-arrow-left"></i> Back to Templates
                 </Link>
             </div>

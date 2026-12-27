@@ -121,17 +121,17 @@ const deleteItem = (item) => {
 
 <template>
     <Layout title="Restaurant Menu">
-        <div class="p-6">
-            <div class="flex justify-between items-center mb-6">
-                <h1 class="text-2xl font-bold text-slate-800">Restaurant Menu Management</h1>
-                <button @click="openCategoryModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg flex items-center gap-2">
+        <div class="lg:p-6">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Restaurant Menu Management</h1>
+                <button @click="openCategoryModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 whitespace-nowrap">
                     <i class="bi bi-plus-lg"></i> Add Category
                 </button>
             </div>
 
             <div v-for="category in categories" :key="category.id" class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6">
-                <div class="p-4 border-b border-slate-200 flex justify-between items-center">
-                    <div>
+                <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                    <div class="min-w-0">
                         <h2 class="text-lg font-semibold text-slate-800">{{ category.name?.en }} / {{ category.name?.mk }}</h2>
                         <p class="text-sm text-slate-500">{{ category.items?.length || 0 }} items</p>
                     </div>
@@ -147,7 +147,7 @@ const deleteItem = (item) => {
                         </button>
                     </div>
                 </div>
-                <div class="p-4">
+                <div class="sm:p-4 overflow-x-auto">
                     <table class="w-full">
                         <thead>
                             <tr class="text-left text-sm text-slate-500 border-b">
@@ -202,8 +202,8 @@ const deleteItem = (item) => {
 
         <!-- Category Modal -->
         <Teleport to="body">
-            <div v-if="showCategoryModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" @click.self="showCategoryModal = false">
-                <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div v-if="showCategoryModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="showCategoryModal = false">
+                <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-full overflow-y-auto overscroll-contain">
                     <div class="p-6 border-b border-slate-200">
                         <h3 class="text-lg font-semibold">{{ editingCategory ? 'Edit Category' : 'Add Category' }}</h3>
                     </div>
@@ -238,8 +238,8 @@ const deleteItem = (item) => {
 
         <!-- Item Modal -->
         <Teleport to="body">
-            <div v-if="showItemModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" @click.self="showItemModal = false">
-                <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div v-if="showItemModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="showItemModal = false">
+                <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-full overflow-y-auto overscroll-contain">
                     <div class="p-6 border-b border-slate-200">
                         <h3 class="text-lg font-semibold">{{ editingItem ? 'Edit Menu Item' : 'Add Menu Item' }}</h3>
                     </div>
@@ -250,7 +250,7 @@ const deleteItem = (item) => {
                             <label class="block text-sm font-medium mb-1">Price</label>
                             <input v-model="itemForm.price" type="number" step="0.01" min="0" class="w-full border border-slate-300 rounded-lg px-3 py-2" required />
                         </div>
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <ImagePicker v-model="itemForm.image" label="Image" aspect="square" placeholder="img/restaurant/1.jpg" :error="itemForm.errors.image" />
                             <ImagePicker v-model="itemForm.large_image" label="Large Image" aspect="square" placeholder="img/restaurant/large/1.jpg" :error="itemForm.errors.large_image" />
                         </div>

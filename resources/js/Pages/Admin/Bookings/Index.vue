@@ -191,7 +191,7 @@ const getRoomName = (room) => {
 
         <!-- Filters -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4">
                 <div>
                     <input 
                         v-model="search" 
@@ -229,9 +229,9 @@ const getRoomName = (room) => {
                 <div>
                     <input v-model="dateFrom" @change="applyFilters" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500" placeholder="From">
                 </div>
-                <div class="flex gap-2">
-                    <input v-model="dateTo" @change="applyFilters" type="date" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500" placeholder="To">
-                    <button @click="clearFilters" class="px-3 py-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Clear filters">
+                <div class="flex gap-2 min-w-0">
+                    <input v-model="dateTo" @change="applyFilters" type="date" class="flex-1 min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500" placeholder="To">
+                    <button @click="clearFilters" class="flex-shrink-0 px-3 py-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Clear filters">
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
@@ -264,7 +264,7 @@ const getRoomName = (room) => {
                         </tr>
                         <tr v-for="item in bookings.data" :key="item.id" class="hover:bg-slate-50 transition-colors">
                             <td class="px-4 py-3">
-                                <span class="font-mono text-sm text-amber-600 font-medium">{{ item.booking_reference || '-' }}</span>
+                                <span class="font-mono text-sm text-amber-600 font-medium whitespace-nowrap">{{ item.booking_reference || '-' }}</span>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-3">
@@ -284,7 +284,7 @@ const getRoomName = (room) => {
                                 </div>
                             </td>
                             <td class="px-4 py-3">
-                                <div class="text-sm">
+                                <div class="text-sm whitespace-nowrap">
                                     <div class="text-slate-800">{{ formatDate(item.check_in) }}</div>
                                     <div class="text-slate-500 text-xs">to {{ formatDate(item.check_out) }}</div>
                                 </div>

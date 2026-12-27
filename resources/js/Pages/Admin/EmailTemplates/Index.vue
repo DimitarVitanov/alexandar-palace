@@ -9,12 +9,12 @@ defineProps({
 
 <template>
     <Layout title="Email Templates">
-        <div class="p-6">
+        <div class="lg:p-6">
             <div class="flex justify-between items-center mb-6">
-                <h1 class="text-2xl font-bold text-slate-800">Email Templates</h1>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Email Templates</h1>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-slate-200">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
                 <table class="w-full">
                     <thead>
                         <tr class="text-left text-sm text-slate-500 border-b">

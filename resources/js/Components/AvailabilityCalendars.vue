@@ -160,11 +160,12 @@ const titleFor = (cell) => {
 .dot.is-high { border: 2px solid #e0a800; }
 .dot.is-full { border: 2px solid #d64545; }
 .dot.is-closed { background: #e5e5e5; border: 2px solid #bdbdbd; }
-.avail-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.avail-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .avail-month { background: #fff; border: 1px solid #ece7de; padding: 12px; }
 .avail-month h5 { font-size: .95rem; margin-bottom: 10px; text-align: center; text-transform: capitalize; }
-.avail-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); font-size: .65rem; color: #999; text-align: center; margin-bottom: 4px; }
-.avail-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.avail-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: .65rem; color: #999; text-align: center; margin-bottom: 4px; }
+.avail-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 400px) { .avail-days { gap: 3px; } .avail-month { padding: 10px 8px; } }
 .avail-day { align-items: center; background: transparent; border: 2px solid transparent; border-radius: 50%; display: flex; flex-direction: column; font-size: .8rem; justify-content: center; aspect-ratio: 1; line-height: 1; padding: 0; width: 100%; max-width: 42px; justify-self: center; }
 .avail-day.is-blank { border: none; }
 .avail-day-count { font-size: .55rem; opacity: .7; }
