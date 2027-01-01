@@ -320,6 +320,11 @@ const bedTypes = [
                                 </div>
                             </div>
 
+                            <p class="mt-4 text-sm text-slate-600">
+                                This is the standard price for every night. For holidays, weekends or seasons, set a different price per date in
+                                <Link href="/admin/room-prices" class="text-amber-700 underline">Room prices</Link>.
+                            </p>
+
                             <div v-if="form.discounted_price && form.price_per_night" class="mt-4 p-4 bg-green-50 rounded-lg border border-green-200">
                                 <div class="flex items-center gap-2 text-green-700">
                                     <i class="bi bi-tag-fill"></i>

@@ -57,7 +57,12 @@ return [
                     'label' => 'Rooms',
                     'description' => 'Room types: texts, photos, prices.',
                     'route' => 'admin.rooms.index',
-                    'implies' => ['media.upload'],
+                    'implies' => ['media.upload', 'room_prices.manage'],
+                ],
+                'room_prices.manage' => [
+                    'label' => 'Room prices by date',
+                    'description' => 'Price calendar: a different price per night for chosen dates. Included with Rooms.',
+                    'route' => 'admin.room-prices.index',
                 ],
                 'room_availability.manage' => [
                     'label' => 'Room units & availability',

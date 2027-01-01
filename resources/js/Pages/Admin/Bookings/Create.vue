@@ -2,6 +2,7 @@
 import { Link, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AdminLayout from '../Layout.vue';
+import { useStayQuote } from '@/composables/useStayQuote';
 
 const props = defineProps({
     rooms: Array,
@@ -47,8 +48,12 @@ const nightlyRate = (room) => {
 };
 
 // Estimate only: leave the field empty and the server calculates the price itself.
+// The server's figure includes the prices set for specific dates (Room prices).
+const quote = useStayQuote(() => ({ roomId: form.room_id, checkIn: form.check_in, checkOut: form.check_out, roomsCount: form.rooms_count }));
+
 const estimatedTotal = computed(() => {
     if (!selectedRoom.value || nights.value < 1) return null;
+    if (quote.value) return Number(quote.value.total_price).toFixed(2);
     return (nightlyRate(selectedRoom.value) * nights.value * Math.max(1, Number(form.rooms_count) || 1)).toFixed(2);
 });
 

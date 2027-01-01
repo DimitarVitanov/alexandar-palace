@@ -122,6 +122,7 @@ const menuSections = [
             { label: 'Homepage', href: '/admin/homepage', route: 'admin.homepage.index', can: 'homepage.manage', icon: 'bi-house' },
             { label: 'Pages', href: '/admin/pages', route: 'admin.pages.index', can: 'pages.manage', icon: 'bi-file-text' },
             { label: 'Rooms', href: '/admin/rooms', route: 'admin.rooms.index', can: 'rooms.manage', icon: 'bi-door-open' },
+            { label: 'Room prices', href: '/admin/room-prices', route: 'admin.room-prices.index', can: 'room_prices.manage', icon: 'bi-tags', indent: true },
             { label: 'Room units', href: '/admin/room-units', route: 'admin.room-units.index', can: 'room_availability.manage', icon: 'bi-grid-3x3', indent: true },
             { label: 'Room availability', href: '/admin/room-availability', route: 'admin.room-availability.index', can: 'room_availability.manage', icon: 'bi-calendar3-range', indent: true },
             { label: 'Restaurant menu', href: '/admin/menu', route: 'admin.menu.index', can: 'menu.manage', icon: 'bi-cup-hot' },

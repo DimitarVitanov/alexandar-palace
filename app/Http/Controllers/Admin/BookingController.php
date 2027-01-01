@@ -119,6 +119,21 @@ class BookingController extends Controller
             ->with('success', __('Booking created successfully.'));
     }
 
+    /**
+     * Price of a stay for the booking forms (date prices included). Unlike the public
+     * availability endpoint it also answers for inactive rooms and past dates.
+     */
+    public function quote(Request $request, Room $room)
+    {
+        $validated = $request->validate([
+            'check_in' => 'required|date_format:Y-m-d',
+            'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in', new MaxStayLength(maxNights: Room::MAX_QUERY_NIGHTS)],
+            'rooms_count' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        return response()->json($room->quoteFor($validated['check_in'], $validated['check_out'], (int) ($validated['rooms_count'] ?? 1)));
+    }
+
     public function show(Booking $booking)
     {
         return Inertia::render('Admin/Bookings/Show', [

@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\CongressContactController;
 use App\Http\Controllers\Admin\CelebrationContactController;
 use App\Http\Controllers\Admin\TennisCourtBookingController;
 use App\Http\Controllers\Admin\RoomInventoryController;
+use App\Http\Controllers\Admin\RoomPriceController;
 use App\Http\Controllers\Admin\RoomUnitController;
 use App\Http\Middleware\AdminMiddleware;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', AdminMiddleware::cla
     Route::resource('pages', PageController::class)->except(['show'])->middleware('can:pages.manage');
     Route::resource('rooms', RoomController::class)->except(['show'])->middleware('can:rooms.manage');
 
+    // Room prices by date (price calendar)
+    Route::middleware('can:room_prices.manage')->group(function () {
+        Route::get('room-prices', [RoomPriceController::class, 'index'])->name('room-prices.index');
+        Route::post('rooms/{room:id}/prices', [RoomPriceController::class, 'store'])->name('room-prices.store');
+        Route::delete('rooms/{room:id}/prices', [RoomPriceController::class, 'destroy'])->name('room-prices.destroy');
+    });
+
     Route::middleware('can:room_availability.manage')->group(function () {
         // Room Availability (quantity based inventory)
         Route::get('room-availability', [RoomInventoryController::class, 'index'])->name('room-availability.index');
@@ -85,6 +93,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', AdminMiddleware::cla
     // Room Bookings: list/show/calendar = view; everything that changes a booking = manage
     Route::middleware('can:bookings.view')->group(function () {
         Route::get('bookings/calendar', [BookingController::class, 'calendar'])->name('bookings.calendar');
+        Route::get('bookings/quote/{room:id}', [BookingController::class, 'quote'])->name('bookings.quote');
         Route::resource('bookings', BookingController::class)->except(['edit'])
             ->middlewareFor(['create', 'store', 'update', 'destroy'], 'can:bookings.manage');
 

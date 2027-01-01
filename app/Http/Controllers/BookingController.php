@@ -129,11 +129,19 @@ class BookingController extends Controller
                 : 'Not available for selected dates';
         }
 
+        // Price of the stay: nights with their own price (Admin -> Room prices) are charged that price.
+        $quote = $room->quoteFor($checkIn, $checkOut, $roomsCount);
+
         return response()->json([
             'available' => $isAvailable,
             'available_rooms' => $availableRooms,
             'requested_rooms' => $roomsCount,
             'message' => $message,
+            'nights' => $quote['nights'],
+            'total_price' => $quote['total_price'],
+            'rate_min' => $quote['rate_min'],
+            'rate_max' => $quote['rate_max'],
+            'nightly_rates' => $quote['nightly_rates'],
         ]);
     }
 }

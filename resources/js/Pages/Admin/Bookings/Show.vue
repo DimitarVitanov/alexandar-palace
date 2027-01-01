@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '../Layout.vue';
 import { useCan } from '@/composables/useCan';
+import { useStayQuote } from '@/composables/useStayQuote';
 
 // View-only staff (bookings.view without bookings.manage) see the booking read-only
 const { can } = useCan();
@@ -112,9 +113,13 @@ const nights = computed(() => {
     return Math.max(0, Math.round((new Date(form.check_out) - new Date(form.check_in)) / 86400000));
 });
 
+// The server's figure includes the prices set for specific dates (Room prices)
+const quote = useStayQuote(() => ({ roomId: form.room_id, checkIn: form.check_in, checkOut: form.check_out, roomsCount: form.rooms_count }));
+
 const estimatedTotal = computed(() => {
     const room = selectedRoom.value;
     if (!room || nights.value < 1) return null;
+    if (quote.value) return Number(quote.value.total_price).toFixed(2);
     const price = Number(room.discounted_price) > 0 && Number(room.discounted_price) < Number(room.price_per_night)
         ? Number(room.discounted_price)
         : Number(room.price_per_night);

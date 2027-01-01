@@ -138,14 +138,35 @@ const nights = computed(() => {
     return difference > 0 ? difference : 0;
 });
 
+const formatPrice = (price) => Number(price).toFixed(2);
+
+// Price of the stay as the server will charge it: nights with their own price (set in the
+// admin price calendar) are included. It arrives with the availability check.
+const quote = computed(() => {
+    const status = availabilityStatus.value;
+    const matches = status.total_price != null
+        && status.nights === nights.value
+        && status.requested_rooms === Math.max(1, form.rooms_count || 1);
+    return matches ? status : null;
+});
+
+const quoteLoading = computed(() => availabilityStatus.value.checking);
+
 const totalPrice = computed(() => {
     if (!selectedRoom.value || !nights.value) return 0;
+    if (quote.value) return quote.value.total_price;
     return effectivePrice(selectedRoom.value)
         * nights.value
         * Math.max(1, form.rooms_count || 1);
 });
 
-const formatPrice = (price) => Number(price).toFixed(2);
+// "€100.00", or "€100.00 – €140.00" when the nights of the stay have different prices
+const rateLabel = computed(() => {
+    if (quote.value && quote.value.rate_min !== quote.value.rate_max) {
+        return `€${formatPrice(quote.value.rate_min)} – €${formatPrice(quote.value.rate_max)}`;
+    }
+    return `€${formatPrice(quote.value?.rate_min ?? effectivePrice(selectedRoom.value))}`;
+});
 
 const submit = () => {
     form.post('/bookings', { preserveScroll: true });
@@ -213,8 +234,8 @@ const submit = () => {
                         <div v-if="selectedRoom && nights > 0" class="price-breakdown">
                             <div><span>{{ t.totalRooms }}</span><strong>{{ form.rooms_count }}</strong></div>
                             <div><span>{{ t.nights }}</span><strong>{{ nights }}</strong></div>
-                            <div><span>{{ t.ratePerNight }}</span><strong>€{{ formatPrice(effectivePrice(selectedRoom)) }}</strong></div>
-                            <div class="total"><span>{{ t.estimatedTotal }}</span><strong>€{{ formatPrice(totalPrice) }}</strong></div>
+                            <div><span>{{ t.ratePerNight }}</span><strong>{{ quoteLoading ? '…' : rateLabel }}</strong></div>
+                            <div class="total"><span>{{ t.estimatedTotal }}</span><strong>{{ quoteLoading ? '…' : `€${formatPrice(totalPrice)}` }}</strong></div>
                         </div>
                         <p class="mb-0">{{ t.reservationNote }}</p>
                     </div>

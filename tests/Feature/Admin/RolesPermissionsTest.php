@@ -37,6 +37,7 @@ class RolesPermissionsTest extends AdminTestCase
             '/admin/pages' => 'pages.manage',
             '/admin/rooms' => 'rooms.manage',
             '/admin/rooms/create' => 'rooms.manage',
+            '/admin/room-prices' => 'room_prices.manage',
             '/admin/room-units' => 'room_availability.manage',
             '/admin/room-availability' => 'room_availability.manage',
             '/admin/menu' => 'menu.manage',

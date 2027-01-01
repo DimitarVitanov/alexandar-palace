@@ -365,13 +365,114 @@ class Room extends Model
     }
 
     /**
-     * Total price for a stay: nights x rooms x effective nightly rate.
+     * Prices set for specific dates (Admin -> Room prices) between two dates, inclusive:
+     * [Y-m-d => float]. Dates that are missing use the standard rate.
+     */
+    public function datePrices($from, $to): array
+    {
+        $from = Carbon::parse($from)->format('Y-m-d');
+        $to = Carbon::parse($to)->format('Y-m-d');
+
+        if ($to < $from) {
+            return [];
+        }
+
+        return $this->pricing()
+            ->whereDate('date', '>=', $from)
+            ->whereDate('date', '<=', $to)
+            ->get(['date', 'price'])
+            ->mapWithKeys(fn (RoomPricing $row) => [$row->date->format('Y-m-d') => (float) $row->price])
+            ->all();
+    }
+
+    /**
+     * Rate of one room for every night of a stay: [Y-m-d => float], check-out day excluded.
+     * A night with its own price uses it; every other night uses the standard rate
+     * (the discounted price when one is set).
+     */
+    public function nightlyRates($checkIn, $checkOut): array
+    {
+        $checkInDate = Carbon::parse($checkIn)->startOfDay();
+        $checkOutDate = Carbon::parse($checkOut)->startOfDay();
+
+        if ($checkOutDate->lte($checkInDate) || $checkInDate->diffInDays($checkOutDate) > self::MAX_QUERY_NIGHTS) {
+            return [];
+        }
+
+        $lastNight = $checkOutDate->copy()->subDay();
+        $special = $this->datePrices($checkInDate, $lastNight);
+        $standard = $this->effective_price_per_night;
+        $rates = [];
+
+        foreach (CarbonPeriod::create($checkInDate, $lastNight) as $night) {
+            $date = $night->format('Y-m-d');
+            $rates[$date] = $special[$date] ?? $standard;
+        }
+
+        return $rates;
+    }
+
+    /**
+     * Total price for a stay: the sum of the nightly rates x rooms.
      */
     public function priceFor($checkIn, $checkOut, int $roomsCount = 1): float
     {
-        $nights = (int) Carbon::parse($checkIn)->startOfDay()->diffInDays(Carbon::parse($checkOut)->startOfDay());
+        return round(array_sum($this->nightlyRates($checkIn, $checkOut)) * max(1, $roomsCount), 2);
+    }
 
-        return round($this->effective_price_per_night * max(0, $nights) * max(1, $roomsCount), 2);
+    /**
+     * Price summary of a stay for the booking forms.
+     *
+     * @return array{nights: int, rooms_count: int, total_price: float, rate_min: float|null, rate_max: float|null, standard_rate: float, nightly_rates: array<int, array{date: string, price: float}>}
+     */
+    public function quoteFor($checkIn, $checkOut, int $roomsCount = 1): array
+    {
+        $rates = $this->nightlyRates($checkIn, $checkOut);
+        $roomsCount = max(1, $roomsCount);
+
+        return [
+            'nights' => count($rates),
+            'rooms_count' => $roomsCount,
+            'total_price' => round(array_sum($rates) * $roomsCount, 2),
+            'rate_min' => $rates ? min($rates) : null,
+            'rate_max' => $rates ? max($rates) : null,
+            'standard_rate' => $this->effective_price_per_night,
+            'nightly_rates' => collect($rates)
+                ->map(fn (float $price, string $date) => ['date' => $date, 'price' => $price])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * Per-date prices used by the admin price calendar.
+     * Returns [ 'Y-m-d' => ['date','price','standard','special'] ]
+     */
+    public function getPriceCalendar($startDate, $endDate): array
+    {
+        $start = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate)->startOfDay();
+
+        if ($end->lt($start) || $start->diffInDays($end) > self::MAX_QUERY_NIGHTS) {
+            return [];
+        }
+
+        $special = $this->datePrices($start, $end);
+        $standard = $this->effective_price_per_night;
+        $calendar = [];
+
+        foreach (CarbonPeriod::create($start, $end) as $date) {
+            $dateStr = $date->format('Y-m-d');
+
+            $calendar[$dateStr] = [
+                'date' => $dateStr,
+                'price' => $special[$dateStr] ?? $standard,
+                'standard' => $standard,
+                'special' => array_key_exists($dateStr, $special),
+            ];
+        }
+
+        return $calendar;
     }
 
     /**
